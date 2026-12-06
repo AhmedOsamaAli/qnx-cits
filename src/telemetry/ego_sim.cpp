@@ -12,6 +12,7 @@
 #include <fcntl.h>
 #include <pthread.h>
 #include <sched.h>
+#include <sys/socket.h>
 #include <unistd.h>
 
 namespace {
@@ -79,6 +80,31 @@ int run_cpu_hog(int num_threads, int secs) noexcept {
     return 0;
 }
 
+int run_egosim_breakout_probes() noexcept {
+    std::printf("EGOSIM_BREAKOUT_PROBES uid=%u secpol=%d\n",
+                static_cast<unsigned>(::geteuid()), is_secpol_enforced() ? 1 : 0);
+    {
+        const int sfd = ::socket(AF_INET, SOCK_DGRAM, 0);
+        const int e = (sfd < 0) ? errno : 0;
+        if (sfd >= 0) ::close(sfd);
+        std::printf("  probe_socket_udp:   rc=%d errno=%d (%s)\n", sfd, e, std::strerror(e));
+    }
+    const auto probe_open = [](const char* label, const char* path, int flags) {
+        const int fd = ::open(path, flags, 0600);
+        const int e = (fd < 0) ? errno : 0;
+        if (fd >= 0) {
+            ::close(fd);
+            if ((flags & O_CREAT) != 0) ::unlink(path);
+        }
+        std::printf("  %-20s rc=%d errno=%d (%s)\n", label, fd, e, std::strerror(e));
+    };
+    probe_open("probe_write_ingest:", kPathIngest, O_WRONLY);
+    probe_open("probe_open_ctl:",     kPathCtl,    O_RDWR);
+    probe_open("probe_write_data:",   "/data/pwn_ego", O_CREAT | O_WRONLY | O_TRUNC);
+    std::fflush(stdout);
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -87,6 +113,8 @@ int main(int argc, char** argv) {
     std::int32_t speed_cmps = 2500;     // 25.0 m/s = 90 km/h
     std::int32_t heading_cdeg = 0;      // Due North
     bool loop = false;
+    bool stdin_mode = false;
+    bool probe_breakout = false;
     int hog_threads = 0;
     int hog_secs = 0;
 
@@ -101,6 +129,10 @@ int main(int argc, char** argv) {
             heading_cdeg = static_cast<std::int32_t>(std::strtol(argv[++i], nullptr, 10));
         } else if (std::strcmp(argv[i], "--loop") == 0) {
             loop = true;
+        } else if (std::strcmp(argv[i], "--stdin") == 0) {
+            stdin_mode = true;
+        } else if (std::strcmp(argv[i], "--probe-breakout") == 0) {
+            probe_breakout = true;
         } else if (std::strcmp(argv[i], "--cpu-hog") == 0 && i + 2 < argc) {
             hog_threads = std::atoi(argv[++i]);
             hog_secs = std::atoi(argv[++i]);
@@ -117,11 +149,40 @@ int main(int argc, char** argv) {
     constexpr std::array<unsigned, 0> kNoAbilities{};
     (void)drop_privileges_and_lock(kUidEgoSim, kUidEgoSim, kNoAbilities);
 
+    if (probe_breakout) {
+        return run_egosim_breakout_probes();
+    }
+
     UniqueFd fd(::open(kPathEgo, O_WRONLY));
     if (!fd.valid()) {
         std::fprintf(stderr, "cits-egosim: open(%s) as uid=%u failed: %s\n",
                      kPathEgo, static_cast<unsigned>(::geteuid()), std::strerror(errno));
         return 1;
+    }
+
+    if (stdin_mode) {
+        // Persistent live ego-pose streamer (reads "lat lon speed heading" lines over stdin;
+        // zero process respawns and still zero network access under cits_ego_sim_t secpol!).
+        std::array<char, 128> line{};
+        while (!g_stop && std::fgets(line.data(), static_cast<int>(line.size()), stdin) != nullptr) {
+            long la = lat_1e7;
+            long lo = lon_1e7;
+            long sp = speed_cmps;
+            long hd = heading_cdeg;
+            if (std::sscanf(line.data(), "%ld %ld %ld %ld", &la, &lo, &sp, &hd) >= 3) {
+                EgoPoseUpdate p{};
+                p.magic = kContractMagic;
+                p.version = kContractVersion;
+                p.ts_mono_ns = monotonic_now_ns();
+                p.latitude_1e7 = static_cast<std::int32_t>(la);
+                p.longitude_1e7 = static_cast<std::int32_t>(lo);
+                p.speed_cmps = static_cast<std::int32_t>(sp);
+                p.heading_cdeg = static_cast<std::int32_t>(hd);
+                stamp_crc(p);
+                (void)send_devctl_in(fd.get(), kDcmdSetEgoPose, p);
+            }
+        }
+        return 0;
     }
 
     do {

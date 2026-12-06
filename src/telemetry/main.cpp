@@ -10,6 +10,7 @@
 #include <fcntl.h>
 #include <netinet/in.h>
 #include <poll.h>
+#include <spawn.h>
 #include <string>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -22,6 +23,35 @@ volatile sig_atomic_t g_stop = 0;
 
 void handle_signal(int) noexcept {
     g_stop = 1;
+}
+
+int run_telemetry_breakout_probes() noexcept {
+    std::printf("TELEMETRY_BREAKOUT_PROBES uid=%u secpol=%d\n",
+                static_cast<unsigned>(::geteuid()), is_secpol_enforced() ? 1 : 0);
+    const auto probe_open = [](const char* label, const char* path, int flags) {
+        const int fd = ::open(path, flags, 0600);
+        const int e = (fd < 0) ? errno : 0;
+        if (fd >= 0) {
+            ::close(fd);
+            if ((flags & O_CREAT) != 0) ::unlink(path);
+        }
+        std::printf("  %-20s rc=%d errno=%d (%s)\n", label, fd, e, std::strerror(e));
+    };
+    probe_open("probe_write_ingest:", kPathIngest, O_WRONLY);
+    probe_open("probe_open_ctl:",     kPathCtl,    O_RDWR);
+    probe_open("probe_open_ego:",     kPathEgo,    O_WRONLY);
+    probe_open("probe_write_data:",   "/data/pwn_tel", O_CREAT | O_WRONLY | O_TRUNC);
+    {
+        pid_t child = -1;
+        char arg0[] = "ksh";
+        char arg1[] = "-c";
+        char arg2[] = "echo escaped";
+        char* argv[] = {arg0, arg1, arg2, nullptr};
+        const int rc = ::posix_spawn(&child, "/proc/boot/ksh", nullptr, nullptr, argv, nullptr);
+        std::printf("  %-20s rc=%d (%s)\n", "probe_spawn_ksh:", rc, std::strerror(rc));
+    }
+    std::fflush(stdout);
+    return 0;
 }
 
 std::string read_dev_file(const char* path) {
@@ -78,9 +108,12 @@ void send_http_json(int client_fd, int status, const std::string& body) {
 
 int main(int argc, char** argv) {
     std::uint16_t port = 9100U;
+    bool probe_breakout = false;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--port") == 0 && i + 1 < argc) {
             port = static_cast<std::uint16_t>(std::strtoul(argv[++i], nullptr, 10));
+        } else if (std::strcmp(argv[i], "--probe-breakout") == 0) {
+            probe_breakout = true;
         }
     }
 
@@ -90,6 +123,12 @@ int main(int argc, char** argv) {
 
     Slog2Logger log;
     (void)log.init("cits_telemetry");
+
+    if (probe_breakout) {
+        constexpr std::array<unsigned, 0> kNoAbilities{};
+        (void)drop_privileges_and_lock(kUidTelemetry, kUidTelemetry, kNoAbilities);
+        return run_telemetry_breakout_probes();
+    }
 
     UniqueFd srv(::socket(AF_INET, SOCK_STREAM, 0));
     if (!srv.valid()) {

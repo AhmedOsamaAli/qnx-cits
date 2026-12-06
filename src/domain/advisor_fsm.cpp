@@ -343,7 +343,44 @@ void AdvisorEngine::upsert_denm(const ipc::CitsEventEnvelope& env,
             hazards_.swap_erase(existing_idx);
             ++metrics_.hazards_cancelled;
         }
+        // Record cancellation tombstone so delayed/replayed wireless copies cannot resurrect hazard.
+        CancelledDenm tomb{};
+        tomb.origin_station_id = env.denm_origin_station_id;
+        tomb.seq_number = env.denm_seq_number;
+        tomb.cancel_ref_time_ms = env.etsi_ref_time_ms;
+        tomb.expires_mono_ns = now_mono_ns + kCancelledDenmTtlNs;
+        bool updated = false;
+        for (auto& c : cancelled_denms_) {
+            if (c.origin_station_id == tomb.origin_station_id &&
+                c.seq_number == tomb.seq_number) {
+                if (tomb.cancel_ref_time_ms >= c.cancel_ref_time_ms) {
+                    c = tomb;
+                }
+                updated = true;
+                break;
+            }
+        }
+        if (!updated) {
+            if (cancelled_denms_.full()) {
+                cancelled_denms_.swap_erase(0U);
+            }
+            (void)cancelled_denms_.push_back(tomb);
+        }
         return;
+    }
+
+    // Reject delayed/replayed active DENMs for an already-cancelled ActionID.
+    for (const auto& c : cancelled_denms_) {
+        if (c.origin_station_id == env.denm_origin_station_id &&
+            c.seq_number == env.denm_seq_number &&
+            now_mono_ns < c.expires_mono_ns) {
+            if (c.cancel_ref_time_ms == 0ULL ||
+                env.etsi_ref_time_ms == 0ULL ||
+                env.etsi_ref_time_ms <= c.cancel_ref_time_ms) {
+                ++metrics_.rejected_stale;
+                return;
+            }
+        }
     }
 
     const std::uint64_t validity_s = (env.validity_duration_s == 0U)
@@ -413,6 +450,15 @@ void AdvisorEngine::prune_expired(std::uint64_t now_mono_ns) noexcept {
         if (now_mono_ns >= hazards_[i].expires_mono_ns) {
             hazards_.swap_erase(i);
             ++metrics_.hazards_expired;
+        } else {
+            ++i;
+        }
+    }
+
+    i = 0U;
+    while (i < cancelled_denms_.size()) {
+        if (now_mono_ns >= cancelled_denms_[i].expires_mono_ns) {
+            cancelled_denms_.swap_erase(i);
         } else {
             ++i;
         }

@@ -1,0 +1,32 @@
+=== QNX-CITS COMPLETE 5/5 SECPOL + LIVE MALFORMED IPC AUDIT (2026-12-06T17:17:32Z) ===
+[1] cits_advisor_t (uid 2003):
+ADVISOR_SECPOL_PROBE uid=2003 secpol=1 socket_rc=-1 errno=1 (Operation not permitted)
+[2] cits_parser_t (uid 2002):
+PARSER_BREAKOUT_PROBES uid=2002 secpol=1
+  probe_write_data: rc=-1 errno=1 (Operation not permitted)
+  probe_open_ctl:   rc=-1 errno=13 (Permission denied)
+  probe_open_ego:   rc=-1 errno=13 (Permission denied)
+  probe_spawn_ksh:  rc=1 (Operation not permitted)
+[3] cits_telemetry_t (uid 2004):
+TELEMETRY_BREAKOUT_PROBES uid=2004 secpol=1
+  probe_write_ingest:  rc=-1 errno=13 (Permission denied)
+  probe_open_ctl:      rc=-1 errno=13 (Permission denied)
+  probe_open_ego:      rc=-1 errno=13 (Permission denied)
+  probe_write_data:    rc=-1 errno=1 (Operation not permitted)
+  probe_spawn_ksh:     rc=1 (Operation not permitted)
+[4] cits_ego_sim_t (uid 2005):
+EGOSIM_BREAKOUT_PROBES uid=2005 secpol=1
+  probe_socket_udp:   rc=-1 errno=1 (Operation not permitted)
+  probe_write_ingest:  rc=-1 errno=13 (Permission denied)
+  probe_open_ctl:      rc=-1 errno=13 (Permission denied)
+  probe_write_data:    rc=-1 errno=1 (Operation not permitted)
+[5] user_root_t anti-impostor (uid 0):
+IMPOSTOR_ATTACH_PROBE uid=0 secpol=1 path=/dev/cits/ingest rc=-1 errno=1 (Operation not permitted)
+[6] Live malformed devctl() attacks straight into /dev/cits/ingest:
+METRICS_BEFORE: {"tick_count":144,"ingest_accepted":27,"ingest_rate_limited":0,"rejected_length":0,"rejected_crc":0,"rejected_epoch":0,"rejected_stale":0,"rejected_bounds":0,"rejected_sig":0,"rejected_other":0,"stations_evicted":0,"hazards_cancelled":0,"hazards_expired":0,"parser_crashes":0,"last_parser_signal":0,"last_recovery_us":0,"max_tick_jitter_us":4105}
+PARSER_MALFORMED_IPC_PROBES uid=2002 secpol=1
+  probe_bad_crc:      rc=0 (No error)
+  probe_bad_epoch:    rc=0 (No error)
+  probe_truncated:    rc=22 (Invalid argument)
+  probe_bad_bounds:   rc=0 (No error)
+METRICS_AFTER : {"tick_count":150,"ingest_accepted":28,"ingest_rate_limited":0,"rejected_length":0,"rejected_crc":1,"rejected_epoch":1,"rejected_stale":0,"rejected_bounds":1,"rejected_sig":0,"rejected_other":0,"stations_evicted":0,"hazards_cancelled":0,"hazards_expired":0,"parser_crashes":0,"last_parser_signal":0,"last_recovery_us":0,"max_tick_jitter_us":4105}

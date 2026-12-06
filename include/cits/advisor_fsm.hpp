@@ -87,6 +87,13 @@ struct TrackedHazard {
     bool          has_ttc{false};
 };
 
+struct CancelledDenm {
+    std::uint32_t origin_station_id{0};
+    std::uint16_t seq_number{0};
+    std::uint64_t cancel_ref_time_ms{0};
+    std::uint64_t expires_mono_ns{0};
+};
+
 struct AdvisorMetrics {
     std::uint64_t tick_count{0};
     std::uint64_t ingest_accepted{0};
@@ -130,6 +137,8 @@ class AdvisorEngine {
 public:
     static constexpr std::size_t   kMaxStations              = 32U;
     static constexpr std::size_t   kMaxHazards               = 16U;
+    static constexpr std::size_t   kMaxCancelledDenms        = 32U;
+    static constexpr std::uint64_t kCancelledDenmTtlNs       = 60'000'000'000ULL;
     static constexpr std::uint32_t kMaxIngestsPerTick        = 16U;
     static constexpr std::uint64_t kParserHeartbeatTimeoutNs = 250'000'000ULL;
     static constexpr std::uint64_t kEgoPoseStaleTimeoutNs    = 2'000'000'000ULL;
@@ -203,10 +212,11 @@ private:
     double        held_ttc_s_{0.0};
     bool          held_has_ttc_{false};
 
-    FixedVector<TrackedStation, kMaxStations> stations_{};
-    FixedVector<TrackedHazard, kMaxHazards>   hazards_{};
-    AdvisorySnapshot                          snap_{};
-    AdvisorMetrics                            metrics_{};
+    FixedVector<TrackedStation, kMaxStations>        stations_{};
+    FixedVector<TrackedHazard, kMaxHazards>          hazards_{};
+    FixedVector<CancelledDenm, kMaxCancelledDenms>   cancelled_denms_{};
+    AdvisorySnapshot                                 snap_{};
+    AdvisorMetrics                                   metrics_{};
 };
 
 } // namespace cits

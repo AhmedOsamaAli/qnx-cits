@@ -64,6 +64,38 @@ if(CITS_BUILD_TESTS AND NOT CMAKE_SYSTEM_NAME STREQUAL "QNX")
     target_compile_options(cits_fuzz_harness PRIVATE ${CITS_STRICT_WARNINGS})
     add_test(NAME cits_fuzz_100k COMMAND cits_fuzz_harness 100000)
 
+    # Host adversarial & 5,000-case fuzz suite for our Vanetza ETSI decoder wrapper (under ASan+UBSan).
+    set(CITS_HOST_VANETZA_SRC "$ENV{HOME}/src/vanetza")
+    set(CITS_HOST_VANETZA_LIB "$ENV{HOME}/build/vanetza-linux/lib/static")
+    if(EXISTS "${CITS_HOST_VANETZA_LIB}/libvanetza_geonet.a")
+        add_executable(cits_decoder_tests
+            tests/unit/test_vanetza_decoder.cpp
+            src/parser/vanetza_decoder.cpp
+        )
+        target_include_directories(cits_decoder_tests PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}/include
+        )
+        target_include_directories(cits_decoder_tests SYSTEM PRIVATE
+            ${CITS_HOST_VANETZA_SRC}
+            ${CITS_HOST_VANETZA_SRC}/vanetza/asn1/support
+        )
+        target_link_libraries(cits_decoder_tests PRIVATE
+            cits_domain
+            Catch2::Catch2WithMain
+            ${CITS_HOST_VANETZA_LIB}/libvanetza_geonet.a
+            ${CITS_HOST_VANETZA_LIB}/libvanetza_btp.a
+            ${CITS_HOST_VANETZA_LIB}/libvanetza_asn1.a
+            ${CITS_HOST_VANETZA_LIB}/libvanetza_asn1_its.a
+            ${CITS_HOST_VANETZA_LIB}/libvanetza_asn1_support.a
+            ${CITS_HOST_VANETZA_LIB}/libvanetza_net.a
+            ${CITS_HOST_VANETZA_LIB}/libvanetza_common.a
+            ${CITS_HOST_VANETZA_LIB}/libvanetza_access.a
+            boost_date_time
+        )
+        target_compile_options(cits_decoder_tests PRIVATE -Wall -Wextra -Werror)
+        add_test(NAME cits_decoder_tests COMMAND cits_decoder_tests)
+    endif()
+
     # Dedicated zero-allocation tripwire (no ASan so linker --wrap=malloc/calloc/realloc works cleanly).
     if(NOT CITS_ENABLE_SANITIZERS)
         add_executable(cits_zero_alloc_test
@@ -147,7 +179,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "QNX")
 
     # [5] cits-egosim: writes deterministic ego pose to /dev/cits/ego
     add_executable(cits-egosim src/telemetry/ego_sim.cpp)
-    target_link_libraries(cits-egosim PRIVATE cits_qnx_os secpol slog2)
+    target_link_libraries(cits-egosim PRIVATE cits_qnx_os secpol slog2 socket)
     target_compile_options(cits-egosim PRIVATE ${CITS_STRICT_WARNINGS} -fno-exceptions -fno-rtti)
 
     # [6] cits-baseline-monolith: identical Vanetza + Advisor in 1 process (A/B crash baseline)

@@ -297,3 +297,134 @@ TEST_CASE("Stationary ego alerts on ambulance from behind; per-tick cap & Sybil 
     REQUIRE(eng.format_metrics_json(jmetrics) > 50U);
     REQUIRE(std::string_view(jstate.data()).find("EMERGENCY_VEHICLE") != std::string_view::npos);
 }
+
+TEST_CASE("Delayed replay of a cancelled DENM is rejected by tombstone, while newer ActionID ref_time succeeds", "[advisor][denm][adversarial]") {
+    AdvisorEngine eng(1U);
+    std::uint64_t t = 40'000'000'000ULL;
+
+    REQUIRE(eng.on_supervisor_ctl(as_bytes(make_sup_req(SupervisorParserEvent::ParserStarting, 1U, 600U)), t).has_value());
+    REQUIRE(eng.on_ego_pose(as_bytes(make_ego(481371540, 115761240, 2500, 0, t)), t).has_value());
+
+    const auto d1 = make_denm(1U, 1U, 7001U, 10U, etsi_cause::kDangerousSituation,
+                              etsi_cause::kSubDangerousEebl, 481376940, 115761240, t, 500000ULL, 60U);
+    REQUIRE(eng.on_ingest(as_bytes(d1), t).has_value());
+    REQUIRE(eng.snapshot().level == AdvisoryLevel::BrakeAdvisory);
+
+    // Cancel ActionID (7001, 10) at ref_time = 500100.
+    const auto cancel = make_denm(1U, 2U, 7001U, 10U, etsi_cause::kDangerousSituation,
+                                  etsi_cause::kSubDangerousEebl, 481376940, 115761240,
+                                  t, 500100ULL, 60U, DenmTermination::Cancellation);
+    REQUIRE(eng.on_ingest(as_bytes(cancel), t).has_value());
+    REQUIRE(eng.hazards().empty());
+    REQUIRE(eng.snapshot().level == AdvisoryLevel::ClearNominal);
+
+    // Adversarial delayed wireless copy (ref_time = 500000 <= 500100) arrives 40ms later: MUST NOT resurrect!
+    t += 40'000'000ULL;
+    const auto replay = make_denm(1U, 3U, 7001U, 10U, etsi_cause::kDangerousSituation,
+                                  etsi_cause::kSubDangerousEebl, 481376940, 115761240, t, 500000ULL, 60U);
+    REQUIRE(eng.on_ingest(as_bytes(replay), t).has_value());
+    REQUIRE(eng.hazards().empty());
+    REQUIRE(eng.snapshot().level == AdvisoryLevel::ClearNominal);
+    REQUIRE(eng.metrics().rejected_stale >= 1ULL);
+
+    // A genuinely NEW event with strictly newer ref_time (500500 > 500100) IS accepted.
+    t += 40'000'000ULL;
+    const auto newer = make_denm(1U, 4U, 7001U, 10U, etsi_cause::kDangerousSituation,
+                                 etsi_cause::kSubDangerousEebl, 481376940, 115761240, t, 500500ULL, 60U);
+    REQUIRE(eng.on_ingest(as_bytes(newer), t).has_value());
+    REQUIRE(eng.hazards().size() == 1U);
+    REQUIRE(eng.snapshot().level == AdvisoryLevel::BrakeAdvisory);
+}
+
+TEST_CASE("Simultaneous 3-way multi-hazard preemption selects highest severity and cascades cleanly", "[advisor][priority]") {
+    AdvisorEngine eng(1U);
+    std::uint64_t t = 50'000'000'000ULL;
+
+    REQUIRE(eng.on_supervisor_ctl(as_bytes(make_sup_req(SupervisorParserEvent::ParserStarting, 1U, 601U)), t).has_value());
+    REQUIRE(eng.on_ego_pose(as_bytes(make_ego(481371540, 115761240, 2500, 0, t)), t).has_value());
+
+    // 1) Roadworks ahead (280m) -> ROADWORKS
+    const auto rw = make_denm(1U, 1U, 43005U, 3U, etsi_cause::kRoadworks, 0U,
+                              481396740, 115761240, t, 600000ULL, 10U);
+    REQUIRE(eng.on_ingest(as_bytes(rw), t).has_value());
+    REQUIRE(eng.snapshot().level == AdvisoryLevel::Roadworks);
+
+    // 2) Ambulance behind (110m, closing) -> preempts to EMERGENCY_VEHICLE
+    const auto amb = make_cam(1U, 2U, 91101U, 481361540, 115761240, 3500, 0, 0, 100U, t,
+                              SpecialVehicleRole::Emergency);
+    REQUIRE(eng.on_ingest(as_bytes(amb), t).has_value());
+    REQUIRE(eng.snapshot().level == AdvisoryLevel::EmergencyVehicle);
+
+    // 3) EEBL hard brake (60m ahead) -> preempts to BRAKE_ADVISORY
+    const auto eebl = make_denm(1U, 3U, 42007U, 7U, etsi_cause::kDangerousSituation,
+                                etsi_cause::kSubDangerousEebl, 481376940, 115761240, t, 600000ULL, 10U);
+    REQUIRE(eng.on_ingest(as_bytes(eebl), t).has_value());
+    REQUIRE(eng.snapshot().level == AdvisoryLevel::BrakeAdvisory);
+
+    // 4) Cancel EEBL -> MUST cascade cleanly to EMERGENCY_VEHICLE (not CLEAR!)
+    const auto c_eebl = make_denm(1U, 4U, 42007U, 7U, etsi_cause::kDangerousSituation,
+                                  etsi_cause::kSubDangerousEebl, 481376940, 115761240,
+                                  t, 600100ULL, 10U, DenmTermination::Cancellation);
+    REQUIRE(eng.on_ingest(as_bytes(c_eebl), t).has_value());
+    REQUIRE(eng.snapshot().level == AdvisoryLevel::EmergencyVehicle);
+
+    // 5) Advance >1.5s while keeping parser & ego alive -> Ambulance CAM expires, MUST cascade to ROADWORKS!
+    std::uint32_t seq = 5U;
+    for (std::uint32_t i = 0U; i < 90U; ++i) { // 1.8s at 50Hz
+        t += 20'000'000ULL;
+        if (i % 10U == 0U) {
+            REQUIRE(eng.on_ego_pose(as_bytes(make_ego(481371540, 115761240, 2500, 0, t)), t).has_value());
+            // Keep parser heartbeat fresh with a distant non-hazardous CAM
+            const auto hb = make_cam(1U, seq++, 11111U, 481600000, 115761240, 2500, 0, 0,
+                                     static_cast<std::uint16_t>((200U + i * 20U) & 0xFFFFU), t);
+            REQUIRE(eng.on_ingest(as_bytes(hb), t).has_value());
+        }
+        eng.on_tick_50hz(t, 5ULL);
+    }
+    REQUIRE(eng.snapshot().level == AdvisoryLevel::Roadworks);
+}
+
+TEST_CASE("Stale ego GPS pose degrades safety authority; epoch rollback and lockout reject attacks", "[advisor][adversarial]") {
+    AdvisorEngine eng(1U);
+    std::uint64_t t = 60'000'000'000ULL;
+
+    REQUIRE(eng.on_supervisor_ctl(as_bytes(make_sup_req(SupervisorParserEvent::ParserStarting, 5U, 700U)), t).has_value());
+    REQUIRE(eng.on_ego_pose(as_bytes(make_ego(481371540, 115761240, 2500, 0, t)), t).has_value());
+    const auto cam1 = make_cam(5U, 1U, 41001U, 481390000, 115761240, 2500, 0, 0, 100U, t);
+    REQUIRE(eng.on_ingest(as_bytes(cam1), t).has_value());
+    REQUIRE(eng.snapshot().health == HealthState::Nominal);
+    REQUIRE(eng.snapshot().level == AdvisoryLevel::ClearNominal);
+
+    // Epoch rollback attack (new_epoch 4 < active_epoch 5) MUST be rejected!
+    const auto rollback = eng.on_supervisor_ctl(
+        as_bytes(make_sup_req(SupervisorParserEvent::ParserStarting, 4U, 701U)), t);
+    REQUIRE_FALSE(rollback.has_value());
+    REQUIRE(rollback.error() == Err::StaleEpoch);
+    REQUIRE(eng.snapshot().active_epoch == 5U);
+
+    // Freeze ego GPS updates for >2.0s while parser keeps sending heartbeats -> MUST degrade!
+    std::uint32_t seq = 2U;
+    for (std::uint32_t i = 0U; i < 110U; ++i) { // 2.2s
+        t += 20'000'000ULL;
+        if (i % 5U == 0U) {
+            const auto hb = make_cam(5U, seq++, 41001U, 481390000, 115761240, 2500, 0, 0,
+                                     static_cast<std::uint16_t>((200U + i * 20U) & 0xFFFFU), t);
+            REQUIRE(eng.on_ingest(as_bytes(hb), t).has_value());
+        }
+        eng.on_tick_50hz(t, 5ULL);
+    }
+    REQUIRE(eng.snapshot().health == HealthState::DegradedNoEgoPose);
+    REQUIRE(eng.snapshot().level == AdvisoryLevel::UnknownDegraded);
+
+    // Fresh ego pose restores Nominal immediately.
+    REQUIRE(eng.on_ego_pose(as_bytes(make_ego(481371540, 115761240, 2500, 0, t)), t).has_value());
+    REQUIRE(eng.snapshot().health == HealthState::Nominal);
+
+    // Crash-storm lockout rejects all further ingests even with matching epoch!
+    REQUIRE(eng.on_supervisor_ctl(as_bytes(make_sup_req(SupervisorParserEvent::ParserLockedOut, 6U, 0U, 5U, 11)), t).has_value());
+    REQUIRE(eng.snapshot().health == HealthState::DegradedLockedOut);
+    const auto blocked = make_cam(6U, 1U, 41001U, 481390000, 115761240, 2500, 0, 0, 999U, t);
+    const auto res = eng.on_ingest(as_bytes(blocked), t);
+    REQUIRE_FALSE(res.has_value());
+    REQUIRE(res.error() == Err::StaleEpoch);
+}

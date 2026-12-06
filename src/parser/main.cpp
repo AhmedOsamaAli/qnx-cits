@@ -81,6 +81,68 @@ int run_breakout_probes() noexcept {
     return 0;
 }
 
+int run_malformed_ipc_probes() noexcept {
+    std::printf("PARSER_MALFORMED_IPC_PROBES uid=%u secpol=%d\n",
+                static_cast<unsigned>(::geteuid()), is_secpol_enforced() ? 1 : 0);
+    UniqueFd fd(::open(kPathIngest, O_WRONLY));
+    if (!fd.valid()) {
+        std::printf("  open_ingest_failed: errno=%d (%s)\n", errno, std::strerror(errno));
+        return 1;
+    }
+
+    const std::uint64_t now_ns = monotonic_now_ns();
+    auto make_base = [&]() {
+        CitsEventEnvelope env{};
+        env.magic = kContractMagic;
+        env.version = kContractVersion;
+        env.parser_epoch = 1U;
+        env.seq_no = 999901U;
+        env.rx_mono_ns = now_ns;
+        env.kind = static_cast<std::uint8_t>(MsgKind::CamEvent);
+        env.sig_status = static_cast<std::uint8_t>(SigStatus::UnsignedTestProfile);
+        env.station_id = 88001U;
+        env.latitude_1e7 = 481371540;
+        env.longitude_1e7 = 115761240;
+        env.speed_cmps = 2000;
+        env.heading_cdeg = 0;
+        env.valid_mask = kValidPosition | kValidSpeed | kValidHeading;
+        stamp_crc(env);
+        return env;
+    };
+
+    // 1) Corrupted CRC-32C -> MUST be rejected by live cits-advisor
+    {
+        auto bad_crc = make_base();
+        bad_crc.crc32c ^= 0xDEADBEEFU;
+        const int rc = send_devctl_in(fd.get(), kDcmdIngestEvent, bad_crc);
+        std::printf("  probe_bad_crc:      rc=%d (%s)\n", rc, std::strerror(rc));
+    }
+    // 2) Stale / invalid epoch 0 -> MUST be rejected
+    {
+        auto bad_ep = make_base();
+        bad_ep.parser_epoch = 0U;
+        stamp_crc(bad_ep);
+        const int rc = send_devctl_in(fd.get(), kDcmdIngestEvent, bad_ep);
+        std::printf("  probe_bad_epoch:    rc=%d (%s)\n", rc, std::strerror(rc));
+    }
+    // 3) Truncated 16-byte struct -> MUST be rejected
+    {
+        std::array<std::uint8_t, 16> trunc{};
+        const int rc = ::devctl(fd.get(), kDcmdIngestEvent, trunc.data(), trunc.size(), nullptr);
+        std::printf("  probe_truncated:    rc=%d (%s)\n", rc, std::strerror(rc));
+    }
+    // 4) Out-of-bounds heading (99999 >= 36000) -> MUST be rejected
+    {
+        auto bad_hdg = make_base();
+        bad_hdg.heading_cdeg = 99999;
+        stamp_crc(bad_hdg);
+        const int rc = send_devctl_in(fd.get(), kDcmdIngestEvent, bad_hdg);
+        std::printf("  probe_bad_bounds:   rc=%d (%s)\n", rc, std::strerror(rc));
+    }
+    std::fflush(stdout);
+    return 0;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -88,6 +150,7 @@ int main(int argc, char** argv) {
     std::uint16_t udp_port = 8947U;
     bool allow_fault_inject = false;
     bool probe_breakout = false;
+    bool probe_malformed_ipc = false;
 
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--epoch") == 0 && i + 1 < argc) {
@@ -98,6 +161,8 @@ int main(int argc, char** argv) {
             allow_fault_inject = true;
         } else if (std::strcmp(argv[i], "--probe-breakout") == 0) {
             probe_breakout = true;
+        } else if (std::strcmp(argv[i], "--probe-malformed-ipc") == 0) {
+            probe_malformed_ipc = true;
         }
     }
 
@@ -114,6 +179,9 @@ int main(int argc, char** argv) {
 
     if (probe_breakout) {
         return run_breakout_probes();
+    }
+    if (probe_malformed_ipc) {
+        return run_malformed_ipc_probes();
     }
 
     UniqueFd ingest_fd;

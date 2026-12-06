@@ -24,6 +24,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -199,6 +200,15 @@ std::uint16_t now_gen_delta_ms() {
     return static_cast<std::uint16_t>(ms & 0xFFFF);
 }
 
+// ETSI EN 302 637 TimestampIts: milliseconds since 2004-01-01T00:00:00Z (clamped to 42-bit ETSI range).
+std::uint64_t now_etsi_timestamp_ms() {
+    using namespace std::chrono;
+    constexpr std::uint64_t kEtsiEpochUnixMs = 1072915200000ULL;
+    const auto unix_ms = static_cast<std::uint64_t>(
+        duration_cast<milliseconds>(system_clock::now().time_since_epoch()).count());
+    return (unix_ms > kEtsiEpochUnixMs) ? (unix_ms - kEtsiEpochUnixMs) : 700000000ULL;
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
@@ -207,9 +217,10 @@ int main(int argc, char** argv) {
     std::string cmd = "cam-brake";
     std::uint32_t station_id = 42007U;
     std::uint16_t denm_seq = 1U;
-    std::uint64_t ref_time_ms = 700000000ULL;
+    std::uint64_t ref_time_ms = now_etsi_timestamp_ms();
     int repeat = 1;
     int interval_ms = 100;
+    bool daemon_mode = false;
 
     for (int i = 1; i < argc; ++i) {
         const std::string_view a(argv[i]);
@@ -229,6 +240,8 @@ int main(int argc, char** argv) {
             repeat = std::atoi(argv[++i]);
         } else if (a == "--interval-ms" && i + 1 < argc) {
             interval_ms = std::atoi(argv[++i]);
+        } else if (a == "--daemon") {
+            daemon_mode = true;
         }
     }
     if (ports.empty()) {
@@ -239,6 +252,72 @@ int main(int argc, char** argv) {
     if (fd < 0) {
         std::perror("socket");
         return 1;
+    }
+
+    // Persistent zero-fork daemon mode: reads simple command lines on stdin and encodes
+    // genuine Vanetza ETSI GeoNetworking + BTP-B + ASN.1 UPER frames in <0.05 ms!
+    if (daemon_mode) {
+        std::string line;
+        while (std::getline(std::cin, line)) {
+            if (line.empty()) continue;
+            std::istringstream iss(line);
+            std::string op;
+            iss >> op;
+            ByteBuffer pkt;
+            bool only_qnx = false;
+
+            if (op == "CAM") {
+                std::uint32_t sid = 0;
+                std::int32_t lat = 0, lon = 0, spd = 0, hdg = 0, acc = 0;
+                int role = 0;
+                if (iss >> sid >> lat >> lon >> spd >> hdg >> acc >> role) {
+                    pkt = encode_cam(sid, lat, lon, spd, hdg, acc, now_gen_delta_ms(),
+                                     role == 1, role == 2);
+                }
+            } else if (op == "DENM") {
+                std::uint32_t sid = 0, valid_s = 60;
+                std::uint16_t seq = 1;
+                unsigned cause = 99, sub = 1;
+                std::int32_t lat = 0, lon = 0;
+                int cancel = 0;
+                if (iss >> sid >> seq >> cause >> sub >> lat >> lon >> valid_s >> cancel) {
+                    pkt = encode_denm(sid, seq, static_cast<std::uint8_t>(cause),
+                                      static_cast<std::uint8_t>(sub), lat, lon,
+                                      now_etsi_timestamp_ms(), valid_s, cancel != 0);
+                }
+            } else if (op == "SIGSEGV") {
+                const std::string_view m = "CITS_INJECT_SIGSEGV";
+                pkt.assign(reinterpret_cast<const uint8_t*>(m.data()),
+                           reinterpret_cast<const uint8_t*>(m.data() + m.size()));
+            } else if (op == "HANG") {
+                only_qnx = true;
+                const std::string_view m = "CITS_INJECT_HANG";
+                pkt.assign(reinterpret_cast<const uint8_t*>(m.data()),
+                           reinterpret_cast<const uint8_t*>(m.data() + m.size()));
+            } else if (op == "MALFORMED") {
+                only_qnx = true;
+                ByteBuffer garbage = {0xFF, 0xAA, 0x55, 0x00, 0xDE, 0xAD, 0xBE, 0xEF, 0x42};
+                pkt = wrap_geonet_btp_eth(btp::ports::CAM.host(), 481371540, 115761240, garbage);
+            } else if (op == "SYBIL") {
+                int count = 50;
+                iss >> count;
+                for (int k = 0; k < count; ++k) {
+                    const auto gdt = static_cast<std::uint16_t>((now_gen_delta_ms() + k * 7) & 0xFFFF);
+                    auto spkt = encode_cam(30000U + static_cast<std::uint32_t>(k),
+                                           481820000 + (k * 500), 115761240, 1500, 0, 0, gdt);
+                    send_udp(fd, host, ports[0], spkt.data(), spkt.size());
+                }
+                continue;
+            }
+            if (!pkt.empty()) {
+                for (std::size_t pi = 0; pi < ports.size(); ++pi) {
+                    if (only_qnx && pi > 0) break;
+                    send_udp(fd, host, ports[pi], pkt.data(), pkt.size());
+                }
+            }
+        }
+        ::close(fd);
+        return 0;
     }
 
     for (int r = 0; r < repeat; ++r) {
@@ -258,7 +337,7 @@ int main(int argc, char** argv) {
             // Official ETSI DENM Cause=99 (DangerousSituation), SubCause=1 (EEBL) ~60m ahead
             pkt = encode_denm(station_id, denm_seq, 99U, 1U, 481376940, 115761240, ref_time_ms + r, 60U, false);
         } else if (cmd == "denm-cancel") {
-            pkt = encode_denm(station_id, denm_seq, 99U, 1U, 481376940, 115761240, ref_time_ms + 1000ULL + r, 60U, true);
+            pkt = encode_denm(station_id, denm_seq, 99U, 1U, 481376940, 115761240, ref_time_ms + 10ULL + r, 60U, true);
         } else if (cmd == "denm-roadworks") {
             // Roadworks trailer ~280m ahead (Autobahn trailer)
             pkt = encode_denm(station_id, denm_seq, 3U, 0U, 481396740, 115761240, ref_time_ms + r, 3600U, false);

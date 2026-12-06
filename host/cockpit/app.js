@@ -199,7 +199,10 @@ function renderInspector(traces, secpol, metrics, slog2) {
   }
 }
 
+let pollBusy = false;
 async function pollLive() {
+  if (pollBusy) return;
+  pollBusy = true;
   try {
     const res = await fetch('/api/live', { cache: 'no-store' });
     const data = await res.json();
@@ -234,6 +237,8 @@ async function pollLive() {
     }
   } catch (_) {
     $('live-dot').className = 'led led-dead';
+  } finally {
+    pollBusy = false;
   }
 }
 
@@ -251,5 +256,5 @@ function animate(nowMs) {
 }
 
 pollLive();
-setInterval(pollLive, 220);
+setInterval(pollLive, 110);
 requestAnimationFrame(animate);

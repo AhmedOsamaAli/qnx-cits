@@ -13,13 +13,16 @@ import * as THREE from './vendor/three.module.min.js';
 // Monotonic corridor distance compression so distant 110m-280m targets remain sculpted & legible
 // while their HUD / 3D callout tags always display exact QNX-computed meters.
 function compressForwardZ(dzMeters) {
-  if (dzMeters <= 45) return dzMeters;
-  return 45 + Math.log1p((dzMeters - 45) / 28) * 32;
+  if (dzMeters <= 50) return dzMeters;
+  return 50 + Math.log1p((dzMeters - 50) / 30) * 34;
 }
 
 function compressRearZ(absDzMeters) {
-  return -(6.5 + Math.log1p(absDzMeters / 25) * 4.5);
+  if (absDzMeters <= 12) return -absDzMeters;
+  return -(12 + Math.log1p((absDzMeters - 12) / 28) * 6.5);
 }
+
+const BASE_LON_1E7 = 115761240; // Center lane reference longitude (Munich Autobahn)
 
 // Procedural studio softbox reflection environment (PMREM) — crisp clearcoat car reflections.
 function buildStudioEnv(renderer) {
@@ -552,6 +555,9 @@ export class Road3DRenderer {
     this.scrollM = 0;
     this.smoothSpeedMps = 25;
     this.smoothStopM = 89.6;
+    this.smoothEgoX = 0;
+    this.prevEgoX = 0;
+    this.peerLerp = new Map(); // station/hazard id -> { x, z } for silky 60 FPS motion
     this.lastTs = performance.now();
 
     this.camMode = 'chase'; // 'chase' | 'orbit' | 'top'
@@ -692,7 +698,7 @@ export class Road3DRenderer {
     this.stopLineMesh.position.set(0, 0.035, 50);
     this.scene.add(this.stopLineMesh);
 
-    // Ego soft volumetric headlight beam cone
+    // Ego soft volumetric headlight beam cone (follows Ego during lane changes!)
     const beamC = document.createElement('canvas');
     beamC.width = 256; beamC.height = 256;
     const bCtx = beamC.getContext('2d');
@@ -705,13 +711,13 @@ export class Road3DRenderer {
     bCtx.moveTo(86, 256); bCtx.lineTo(170, 256);
     bCtx.lineTo(256, 0); bCtx.lineTo(0, 0);
     bCtx.closePath(); bCtx.fill();
-    const beamMesh = new THREE.Mesh(
+    this.beamMesh = new THREE.Mesh(
       new THREE.PlaneGeometry(5.8, 30),
       new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(beamC), transparent: true, depthWrite: false })
     );
-    beamMesh.rotation.x = -Math.PI / 2;
-    beamMesh.position.set(0, 0.025, 17.5);
-    this.scene.add(beamMesh);
+    this.beamMesh.rotation.x = -Math.PI / 2;
+    this.beamMesh.position.set(0, 0.025, 17.5);
+    this.scene.add(this.beamMesh);
 
     // Distant Sybil-flood horizon radar blips (shown when >12 distant stations flood table)
     this.sybilGroup = new THREE.Group();
@@ -739,12 +745,17 @@ export class Road3DRenderer {
     this.eeblRf.group.visible = false;
     this.scene.add(this.eeblRf.group);
 
-    this.cruiseCar = buildSportsSedan({ bodyColor: 0x4b5563, accentColor: null, brakeOn: false }, shadowTex);
-    this.cruiseCar.group.visible = false;
-    this.scene.add(this.cruiseCar.group);
-    this.cruiseRf = buildRfRings(0x38bdf8);
-    this.cruiseRf.group.visible = false;
-    this.scene.add(this.cruiseRf.group);
+    // Pool of 4 simultaneous multi-car Autobahn traffic sedans (distinct metallic OEM paints!)
+    this.cruisePool = [];
+    for (const col of [0x525b6a, 0x334155, 0x64748b, 0x3f495a]) {
+      const car = buildSportsSedan({ bodyColor: col, accentColor: null, brakeOn: false }, shadowTex);
+      car.group.visible = false;
+      this.scene.add(car.group);
+      const rf = buildRfRings(0x38bdf8);
+      rf.group.visible = false;
+      this.scene.add(rf.group);
+      this.cruisePool.push({ car, rf });
+    }
 
     this.ambulance = buildAmbulance(shadowTex);
     this.ambulance.group.visible = false;
@@ -836,43 +847,67 @@ export class Road3DRenderer {
     this.calloutLayer.innerHTML = html.join('');
   }
 
+  _smoothPeerPos(key, tx, tz, dt) {
+    let cur = this.peerLerp.get(key);
+    if (!cur || Math.abs(tz - cur.z) > 45) {
+      cur = { x: tx, z: tz };
+      this.peerLerp.set(key, cur);
+      return cur;
+    }
+    const k = Math.min(1, dt * 10);
+    cur.x += (tx - cur.x) * k;
+    cur.z += (tz - cur.z) * k;
+    return cur;
+  }
+
   render(nowMs) {
     const dt = Math.min(0.05, (nowMs - this.lastTs) * 0.001);
     this.lastTs = nowMs;
     const tSec = nowMs * 0.001;
 
+    const egoLat = this.state?.ego_lat_1e7 || 481371540;
+    const egoLon = this.state?.ego_lon_1e7 || BASE_LON_1E7;
+    const targetEgoX = Math.max(-4.1, Math.min(4.1, -((egoLon - BASE_LON_1E7) * 1e-7 * 74300.0)));
+
     const targetSpeed = this.state ? (this.state.ego_speed_cmps || 0) * 0.01 : 0;
     const targetStop = this.state ? (this.state.ego_stopping_m || 0) : 0;
-    this.smoothSpeedMps += (targetSpeed - this.smoothSpeedMps) * Math.min(1, dt * 6);
-    this.smoothStopM += (targetStop - this.smoothStopM) * Math.min(1, dt * 6);
+    this.smoothSpeedMps += (targetSpeed - this.smoothSpeedMps) * Math.min(1, dt * 8);
+    this.smoothStopM += (targetStop - this.smoothStopM) * Math.min(1, dt * 8);
+    this.prevEgoX = this.smoothEgoX;
+    this.smoothEgoX += (targetEgoX - this.smoothEgoX) * Math.min(1, dt * 9);
+    const latVel = (dt > 0.001) ? (this.smoothEgoX - this.prevEgoX) / dt : 0;
     this.scrollM += this.smoothSpeedMps * dt;
 
     // Seamless highway & guardrail scroll synced to live QNX Ego velocity
     this.asphaltTex.offset.y = (this.scrollM / 14.16) % 1;
     this.postsGroup.position.z = -(this.scrollM % this.postSpacing);
 
-    // Ego wheel rotation + brake light & suspension pitch micro-dive on BRAKE_ADVISORY
+    // Ego position, wheel spin, realistic steering yaw & body roll on lane changes, brake dive!
     const isBrake = this.state && this.state.advisory === 'BRAKE_ADVISORY';
     const isDegraded = this.state && (this.state.health !== 'NOMINAL' || this.state.unverified_hold);
     const wheelDelta = (this.smoothSpeedMps * dt) / 0.35;
     for (const w of this.egoCar.wheels) w.rotation.x += wheelDelta;
+    this.egoCar.group.position.x = this.smoothEgoX;
+    this.egoCar.group.rotation.y = Math.max(-0.18, Math.min(0.18, latVel * 0.065));
+    this.egoCar.group.rotation.z = Math.max(-0.04, Math.min(0.04, latVel * 0.014));
     this.egoCar.tailMat.color.setHex(isBrake ? 0xff2222 : 0xb91c1c);
     this.egoCar.chmslMat.color.setHex(isBrake ? 0xff2a2a : 0x260909);
     this.egoCar.tailLight.intensity = isBrake ? 8.5 : 1.5;
     const targetPitch = isBrake ? 0.032 : 0.0;
     this.egoCar.group.rotation.x += (targetPitch - this.egoCar.group.rotation.x) * Math.min(1, dt * 8);
+    this.beamMesh.position.x = this.smoothEgoX;
 
     // ADAS corridor rails tint by QNX safety authority state
     this.laneRailMat.color.setHex(isBrake ? 0xef4444 : (isDegraded ? 0xf59e0b : 0x38bdf8));
 
-    // Dynamic 3D Stopping-Distance Threat Carpet
+    // Dynamic 3D Stopping-Distance Threat Carpet (tracks Ego laterally across lanes!)
     if (this.smoothStopM > 3.5) {
       const zStopVis = compressForwardZ(this.smoothStopM);
       const len = Math.max(4, zStopVis - 2.6);
       this.carpetMesh.visible = true;
       this.stopLineMesh.visible = true;
       this.carpetMesh.scale.set(1, len, 1);
-      this.carpetMesh.position.z = 2.6 + len * 0.5;
+      this.carpetMesh.position.set(this.smoothEgoX, 0.03, 2.6 + len * 0.5);
       const activeTex = isBrake ? this.carpetTexDanger : this.carpetTexWarn;
       if (this.carpetMat.map !== activeTex) {
         this.carpetMat.map = activeTex;
@@ -880,7 +915,7 @@ export class Road3DRenderer {
       }
       activeTex.offset.y = -((tSec * (isBrake ? 2.4 : 1.1)) % 1);
       activeTex.repeat.set(1, Math.max(2, len / 10));
-      this.stopLineMesh.position.z = 2.6 + len;
+      this.stopLineMesh.position.set(this.smoothEgoX, 0.035, 2.6 + len);
       this.stopLineMat.color.setHex(isBrake ? 0xef4444 : 0xf59e0b);
     } else {
       this.carpetMesh.visible = false;
@@ -892,52 +927,66 @@ export class Road3DRenderer {
 
     // Reset peer visibility each frame before applying live QNX tracked table
     this.eeblCar.group.visible = false; this.eeblRf.group.visible = false;
-    this.cruiseCar.group.visible = false; this.cruiseRf.group.visible = false;
+    for (const slot of this.cruisePool) {
+      slot.car.group.visible = false;
+      slot.rf.group.visible = false;
+    }
     this.ambulance.group.visible = false; this.ambRf.group.visible = false;
     this.roadworks.group.visible = false; this.rwRf.group.visible = false;
 
-    const egoLat = this.state?.ego_lat_1e7 || 481371540;
-    const egoLon = this.state?.ego_lon_1e7 || 115761240;
     const callouts = [];
+    const seenKeys = new Set();
     let hasRearAmb = false;
 
     // Live DENM hazards (EEBL Hard Brake & Autobahn Roadworks)
     for (const h of (this.tracked.hazards || [])) {
       const dz = (h.lat_1e7 - egoLat) * 1e-7 * 111195.0;
-      const dx = -((h.lon_1e7 - egoLon) * 1e-7 * 74300.0); // world -X = East/Right
-      if (dz <= 2 || dz > 400) continue;
-      const zVis = compressForwardZ(dz);
+      const worldX = -((h.lon_1e7 - BASE_LON_1E7) * 1e-7 * 74300.0);
+      if (dz < -50 || dz > 400) continue;
+      const zRaw = dz >= 0 ? compressForwardZ(dz) : compressRearZ(Math.abs(dz));
+      const key = `H_${h.origin_id}_${h.cause}`;
+      seenKeys.add(key);
+      const pos = this._smoothPeerPos(key, worldX, zRaw, dt);
+
       if (h.cause === 3) {
         this.roadworks.group.visible = true;
-        this.roadworks.group.position.set(dx, 0, zVis);
+        this.roadworks.group.position.set(pos.x, 0, pos.z);
         drawArrowBoard(this.roadworks.arrowBoard, tSec);
         const blink = Math.floor(tSec * 6) % 2 === 0;
         this.roadworks.beaconMat.color.setHex(blink ? 0xfde047 : 0x78350f);
         this.roadworks.amberLight.intensity = blink ? 18 : 6;
-        this._updateRf(this.rwRf, dx, zVis, tSec + 0.3);
-        callouts.push({ x: dx, y: 3.7, z: zVis, kind: 'warn', label: `ROADWORKS #${h.origin_id} · ${h.dist_m.toFixed(1)} m` });
+        this._updateRf(this.rwRf, pos.x, pos.z, tSec + 0.3);
+        callouts.push({ x: pos.x, y: 3.7, z: pos.z, kind: 'warn', label: `ROADWORKS #${h.origin_id} · ${h.dist_m.toFixed(1)} m` });
       } else {
         this.eeblCar.group.visible = true;
-        this.eeblCar.group.position.set(dx, 0, zVis);
+        this.eeblCar.group.position.set(pos.x, 0, pos.z);
         const hazBlink = Math.floor(tSec * 4.5) % 2 === 0;
         this.eeblCar.hazardMat.color.setHex(hazBlink ? 0xf59e0b : 0x3b2406);
-        this._updateRf(this.eeblRf, dx, zVis, tSec);
-        callouts.push({ x: dx, y: 1.9, z: zVis, kind: 'danger', label: `EEBL #${h.origin_id} · ${h.dist_m.toFixed(1)} m` });
+        this._updateRf(this.eeblRf, pos.x, pos.z, tSec);
+        callouts.push({ x: pos.x, y: 1.9, z: pos.z, kind: 'danger', label: `EEBL #${h.origin_id} · ${h.dist_m.toFixed(1)} m` });
       }
     }
 
-    // Live CAM peers (European Rescue Ambulance & Normal Cruise Sedan)
+    // Live CAM peers (European Rescue Ambulance + up to 4 simultaneous cruising Autobahn sedans!)
+    let cruiseIdx = 0;
     for (const s of (this.tracked.stations || [])) {
+      // Skip duplicate CAM for active EEBL lead car (already rendered with DENM hazard visuals)
+      if (s.id === 42007 && this.eeblCar.group.visible) continue;
       const dz = (s.lat_1e7 - egoLat) * 1e-7 * 111195.0;
-      const dx = -((s.lon_1e7 - egoLon) * 1e-7 * 74300.0);
+      const worldX = -((s.lon_1e7 - BASE_LON_1E7) * 1e-7 * 74300.0);
+      if (dz < -160 || dz > 360) continue;
+
       if (s.role === 1) {
-        const isRear = dz < 0;
+        const isRear = dz < -4.0;
         if (isRear) hasRearAmb = true;
-        const zVis = isRear ? compressRearZ(Math.abs(dz)) : compressForwardZ(dz);
-        // Autobahn left passing lane is +3.7m (viewer LEFT)
-        const xVis = Math.abs(dx) < 0.5 && isRear ? 3.7 : dx;
+        const zRaw = dz >= 0 ? compressForwardZ(dz) : compressRearZ(Math.abs(dz));
+        const xTarget = Math.abs(worldX) < 0.5 && isRear ? 3.7 : worldX;
+        const key = `AMB_${s.id}`;
+        seenKeys.add(key);
+        const pos = this._smoothPeerPos(key, xTarget, zRaw, dt);
+
         this.ambulance.group.visible = true;
-        this.ambulance.group.position.set(xVis, 0, zVis);
+        this.ambulance.group.position.set(pos.x, 0, pos.z);
         const ambWheel = ((s.speed_cmps || 3200) * 0.01 * dt) / 0.40;
         for (const w of this.ambulance.wheels) w.rotation.x += ambWheel;
         const phase = Math.floor(tSec * 9) % 2 === 0;
@@ -945,19 +994,29 @@ export class Road3DRenderer {
         this.ambulance.redMat.color.setHex(!phase ? 0xff2244 : 0x3f0a14);
         this.ambulance.strobeLight.color.setHex(phase ? 0x38bdf8 : 0xff2244);
         this.ambulance.strobeLight.intensity = 24;
-        this._updateRf(this.ambRf, xVis, zVis, tSec + 0.15);
+        this._updateRf(this.ambRf, pos.x, pos.z, tSec + 0.15);
         const kph = Math.round((s.speed_cmps || 0) * 0.036);
-        callouts.push({ x: xVis, y: 2.95, z: zVis, kind: 'info', label: `AMBULANCE #${s.id} · ${s.dist_m.toFixed(1)} m · ${kph} km/h` });
-      } else if (dz > 3 && dz < 360 && !this.cruiseCar.group.visible) {
-        const zVis = compressForwardZ(dz);
-        // Place normal cruising peer cleanly in right lane (-3.7m = viewer RIGHT)
-        const xVis = Math.abs(dx) < 0.5 ? -3.7 : dx;
-        this.cruiseCar.group.visible = true;
-        this.cruiseCar.group.position.set(xVis, 0, zVis);
-        for (const w of this.cruiseCar.wheels) w.rotation.x += wheelDelta;
-        this._updateRf(this.cruiseRf, xVis, zVis, tSec + 0.5);
-        callouts.push({ x: xVis, y: 1.9, z: zVis, kind: 'ok', label: `CAM #${s.id} · ${s.dist_m.toFixed(1)} m` });
+        callouts.push({ x: pos.x, y: 2.95, z: pos.z, kind: 'info', label: `AMBULANCE #${s.id} · ${s.dist_m.toFixed(1)} m · ${kph} km/h` });
+      } else if (cruiseIdx < this.cruisePool.length && dz > -45 && dz < 260) {
+        const slot = this.cruisePool[cruiseIdx++];
+        const zRaw = dz >= 0 ? compressForwardZ(dz) : compressRearZ(Math.abs(dz));
+        const xTarget = Math.abs(worldX) < 0.5 ? -3.7 : worldX;
+        const key = `CAM_${s.id}`;
+        seenKeys.add(key);
+        const pos = this._smoothPeerPos(key, xTarget, zRaw, dt);
+
+        slot.car.group.visible = true;
+        slot.car.group.position.set(pos.x, 0, pos.z);
+        const cw = ((s.speed_cmps || 2400) * 0.01 * dt) / 0.35;
+        for (const w of slot.car.wheels) w.rotation.x += cw;
+        this._updateRf(slot.rf, pos.x, pos.z, tSec + cruiseIdx * 0.35);
+        callouts.push({ x: pos.x, y: 1.9, z: pos.z, kind: 'ok', label: `CAM #${s.id} · ${s.dist_m.toFixed(1)} m` });
       }
+    }
+
+    // Prune stale interpolation entries
+    for (const k of this.peerLerp.keys()) {
+      if (!seenKeys.has(k)) this.peerLerp.delete(k);
     }
 
     // Smooth camera choreography across Chase / Orbit 360° / Top Map
@@ -970,15 +1029,15 @@ export class Road3DRenderer {
       const cx = Math.sin(this.orbitYaw) * Math.cos(this.orbitPitch) * r;
       const cy = Math.max(1.2, Math.sin(this.orbitPitch) * r);
       const cz = -Math.cos(this.orbitYaw) * Math.cos(this.orbitPitch) * r;
-      desiredPos = new THREE.Vector3(cx, cy, cz + 4);
-      desiredTarget = new THREE.Vector3(0, 1.0, 4);
+      desiredPos = new THREE.Vector3(cx + this.smoothEgoX * 0.5, cy, cz + 4);
+      desiredTarget = new THREE.Vector3(this.smoothEgoX * 0.5, 1.0, 4);
     } else if (hasRearAmb) {
-      // Dramatic 3/4 rear-corridor chase shot showing BOTH strobing Ambulance behind + Ego ahead!
+      // Dramatic 3/4 rear-corridor chase shot showing BOTH strobing Ambulance overtaking + Ego yielding right!
       desiredPos = new THREE.Vector3(-5.8, 7.6, -28.5);
-      desiredTarget = new THREE.Vector3(1.6, 1.3, -6.5);
+      desiredTarget = new THREE.Vector3(1.2, 1.3, -5.0);
     } else {
-      desiredPos = new THREE.Vector3(0, 5.2, -12.6);
-      desiredTarget = new THREE.Vector3(0, 1.1, 22.0);
+      desiredPos = new THREE.Vector3(this.smoothEgoX * 0.45, 5.2, -12.8);
+      desiredTarget = new THREE.Vector3(this.smoothEgoX * 0.35, 1.1, 22.0);
     }
 
     const lerpK = Math.min(1, dt * 5.2);

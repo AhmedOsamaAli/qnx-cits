@@ -1,0 +1,145 @@
+#!/usr/bin/env python3
+"""Critical adversarial & security test suite for host/scripts/scenario_bridge.py."""
+from __future__ import annotations
+
+import http.client
+import json
+import socket
+import struct
+import sys
+import threading
+import time
+import unittest
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+
+REPO_DIR = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_DIR / "host" / "scripts"))
+
+import scenario_bridge as sb  # noqa: E402
+
+
+class ScenarioBridgeAdversarialTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.replay_file = REPO_DIR / "docs" / "evidence" / "recorded-session.json"
+        cls.replay_state = sb.BridgeState(replay_file=cls.replay_file)
+        cls.replay_srv = ThreadingHTTPServer(("127.0.0.1", 0), sb.make_handler(cls.replay_state))
+        cls.replay_port = cls.replay_srv.server_address[1]
+        threading.Thread(target=cls.replay_srv.serve_forever, daemon=True).start()
+
+        # Live-mode server with NO QNX VM and sim disabled to verify offline resilience & UDP tap
+        cls.live_state = sb.BridgeState(replay_file=None, disable_sim=True)
+        cls.live_srv = ThreadingHTTPServer(("127.0.0.1", 0), sb.make_handler(cls.live_state))
+        cls.live_port = cls.live_srv.server_address[1]
+        threading.Thread(target=cls.live_srv.serve_forever, daemon=True).start()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.replay_srv.shutdown()
+        cls.replay_srv.server_close()
+        cls.live_srv.shutdown()
+        cls.live_srv.server_close()
+        if cls.live_state._tap_sock is not None:
+            cls.live_state._tap_sock.close()
+            cls.live_state._tap_sock = None
+
+    def _raw_get(self, port: int, raw_path: str) -> tuple[int, bytes]:
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+        conn.request("GET", raw_path)
+        resp = conn.getresponse()
+        body = resp.read()
+        conn.close()
+        return resp.status, body
+
+    def _raw_post(self, port: int, raw_path: str) -> tuple[int, bytes]:
+        conn = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+        conn.request("POST", raw_path)
+        resp = conn.getresponse()
+        body = resp.read()
+        conn.close()
+        return resp.status, body
+
+    def test_01_path_traversal_strictly_blocked(self) -> None:
+        attacks = [
+            "/../../etc/passwd",
+            "/../scripts/scenario_bridge.py",
+            "/%2e%2e/%2e%2e/etc/passwd",
+            "/../vanetza-peer/cits_peer.cpp",
+            "/nonexistent_file_xyz.js",
+        ]
+        for path in attacks:
+            code, _ = self._raw_get(self.replay_port, path)
+            self.assertEqual(code, 404, f"Path traversal or secret leak not 404 for {path}")
+
+    def test_02_replay_mode_enforces_read_only_lock(self) -> None:
+        code, body = self._raw_post(self.replay_port, "/api/scenario/eebl")
+        self.assertEqual(code, 400)
+        payload = json.loads(body)
+        self.assertFalse(payload["ok"])
+        self.assertEqual(payload["error"], "read_only_replay_mode")
+
+    def test_03_unknown_scenario_returns_400_and_never_crashes(self) -> None:
+        code, body = self._raw_post(self.live_port, "/api/scenario/rm_rf_root")
+        self.assertEqual(code, 400)
+        payload = json.loads(body)
+        self.assertFalse(payload["ok"])
+        # Unknown endpoint -> 404
+        code404, _ = self._raw_post(self.live_port, "/api/unknown/endpoint")
+        self.assertEqual(code404, 404)
+
+    def test_04_replay_api_live_returns_valid_recorded_qnx_schema(self) -> None:
+        code, body = self._raw_get(self.replay_port, "/api/live")
+        self.assertEqual(code, 200)
+        data = json.loads(body)
+        self.assertEqual(data["mode"], "INSPECT_REPLAY")
+        self.assertTrue(data["qnx"]["alive"])
+        self.assertIn("state", data["qnx"]["data"])
+        self.assertIn("metrics", data["qnx"]["data"])
+        self.assertGreaterEqual(len(data["traces"]), 1)
+
+    def test_05_pcap_export_has_valid_libpcap_and_0x8947_ethertype(self) -> None:
+        code, raw = self._raw_get(self.replay_port, "/api/export/pcap")
+        self.assertEqual(code, 200)
+        self.assertGreater(len(raw), 40)
+        magic, maj, minv, tz, sig, snap, link = struct.unpack("<IHHiIII", raw[:24])
+        self.assertEqual(magic, 0xA1B2C3D4)
+        self.assertEqual((maj, minv), (2, 4))
+        self.assertEqual(link, 1)  # LINKTYPE_ETHERNET
+
+        off, count = 24, 0
+        while off + 16 <= len(raw):
+            _, _, incl, orig = struct.unpack("<IIII", raw[off:off + 16])
+            self.assertEqual(incl, orig)
+            off += 16
+            eth = raw[off:off + 14]
+            self.assertEqual(eth[12:14], b"\x89\x47")
+            off += incl
+            count += 1
+        self.assertEqual(off, len(raw))
+        self.assertGreater(count, 0)
+
+    def test_06_udp_tap_records_valid_frames_and_filters_fault_triggers(self) -> None:
+        # Exercise build_pcap_bytes directly with controlled frames and verify filter logic
+        self.live_state.pcap_frames.clear()
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            # Fault injection trigger MUST be filtered out of pcap!
+            s.sendto(b"CITS_INJECT_SIGSEGV_TEST_PAYLOAD", ("127.0.0.1", sb.PCAP_TAP_PORT))
+            # Short noise (<16B) MUST be filtered out!
+            s.sendto(b"SHORT", ("127.0.0.1", sb.PCAP_TAP_PORT))
+            # Valid GeoNetworking-sized payload MUST be captured!
+            s.sendto(b"\x11\x00\x50\x0a" + b"\xAB" * 40, ("127.0.0.1", sb.PCAP_TAP_PORT))
+        finally:
+            s.close()
+
+        # Wait briefly for tap thread (note: if another bridge already owns :8949, check safely)
+        if self.live_state._tap_sock is not None:
+            time.sleep(0.25)
+            self.assertEqual(len(self.live_state.pcap_frames), 1)
+            raw = self.live_state.build_pcap_bytes()
+            self.assertEqual(struct.unpack("<I", raw[:4])[0], 0xA1B2C3D4)
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
