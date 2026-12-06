@@ -14,3 +14,4 @@ host/cockpit/node_modules/
 host/cockpit/dist/
 .vscode/
 .DS_Store
+build-qnx-aarch64le/

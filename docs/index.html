@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QNX-CITS // Interactive Recorded QNX OS 8.0 Workbench</title>
+  <link rel="stylesheet" href="./demo/styles.css" />
+  <style>
+    .nav-pill {
+      text-decoration: none;
+      padding: 4px 9px;
+      border-radius: 4px;
+      border: 1px solid rgba(56, 189, 248, 0.48);
+      background: rgba(56, 189, 248, 0.12);
+      color: #bae6fd;
+      font-family: var(--mono);
+      font-size: 10.5px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .nav-pill:hover { background: rgba(56, 189, 248, 0.24); }
+    .cbtn.active-scn {
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.45);
+    }
+  </style>
+</head>
+<body class="mode-lab">
+  <header class="chrome">
+    <div class="chrome-left">
+      <span class="brand-sig">QNX<span class="slash">//</span>CITS</span>
+      <span class="chrome-sep"></span>
+      <span class="chrome-spec">ETSI EN 302 637 CAM/DENM · vanetza v26.09</span>
+    </div>
+
+    <div class="chrome-center">
+      <span id="live-dot" class="led led-warn"></span>
+      <span id="mode-label" class="mono strong">INSPECT · RECORDED QNX 8.0</span>
+      <span class="chrome-sep"></span>
+      <span id="policy-label" class="mono muted">secpol 0xd36587ca (immutable)</span>
+      <span class="chrome-sep"></span>
+      <span id="jitter-label" class="mono muted">50 Hz · 1563/1563 soak ticks</span>
+    </div>
+
+    <div class="chrome-right">
+      <a class="nav-pill" href="./codelab/">Interactive Codelab ↗</a>
+      <div class="view-switch" role="group" aria-label="Workspace view">
+        <button id="btn-view-lab" class="seg active" title="Engineering Split (M)">Workbench</button>
+        <button id="btn-view-cockpit" class="seg" title="Full-Bleed Driver Cockpit (M)">Cockpit Focus</button>
+      </div>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <section class="viewport-pane">
+      <canvas id="road-canvas" aria-label="WebGL 3D highway replay driven by recorded QNX OS 8.0 telemetry"></canvas>
+      <div id="callout-layer" class="callout-layer" aria-hidden="true"></div>
+
+      <div class="hud-top-row">
+        <div class="hud-speed">
+          <div class="speed-num" id="hud-speed-val">90</div>
+          <div class="speed-meta">
+            <span class="speed-unit">km/h</span>
+            <span class="speed-stop" id="hud-stop-val">STOP 89.6 m</span>
+          </div>
+        </div>
+
+        <div id="hud-alert" class="hud-alert state-clear" role="status" aria-live="polite">
+          <div id="hud-alert-glyph" class="alert-glyph">✓</div>
+          <div class="alert-body">
+            <div class="alert-top">
+              <span id="hud-alert-kicker" class="mono">RECORDED QNX 8.0</span>
+              <span id="hud-alert-age" class="mono muted">-- ms</span>
+            </div>
+            <div id="hud-alert-title" class="alert-title">LOADING CAPTURE...</div>
+            <div id="hud-alert-sub" class="alert-sub">Real QNX OS 8.0 KVM QEMU evidence capture</div>
+          </div>
+        </div>
+
+        <div class="hud-kinematics mono">
+          <div class="kin-cell"><span>DISTANCE</span><strong id="hud-dist">-- m</strong></div>
+          <div class="kin-cell"><span>TTC</span><strong id="hud-ttc">-- s</strong></div>
+          <div class="kin-cell"><span>CLOSING</span><strong id="hud-closing">0.0 m/s</strong></div>
+          <div class="kin-cell"><span>PEERS</span><strong id="hud-peers">0 / 32</strong></div>
+        </div>
+      </div>
+
+      <div class="hud-footnote mono">
+        <span>RECORDED /dev/cits/state · QNX 8.0 KVM QEMU</span>
+        <span>·</span>
+        <span>DRIVER ADVISORY ONLY</span>
+      </div>
+
+      <div class="cam-dock" role="group" aria-label="3D camera mode">
+        <span class="cam-hint mono">DRAG ORBIT · SCROLL ZOOM</span>
+        <div class="cam-pills">
+          <button class="cseg active" data-cam="chase" title="Dynamic OEM Chase Camera (V)">Chase</button>
+          <button class="cseg" data-cam="orbit" title="360° Free Studio Orbit (V)">Orbit 360°</button>
+          <button class="cseg" data-cam="top" title="Tactical CANoe Top Map (V)">Top Map</button>
+        </div>
+      </div>
+    </section>
+
+    <aside class="inspector-pane">
+      <div class="pane-section airlock-section">
+        <div class="sec-head">
+          <span class="sec-title">MICROKERNEL ISOLATION &amp; A/B AUTHORITY</span>
+          <span id="airlock-status" class="mono tag-ok">4 PROCS · SECPOL ON</span>
+        </div>
+
+        <svg id="airlock-svg" viewBox="0 0 380 158" role="img" aria-label="QNX microkernel process isolation diagram">
+          <defs>
+            <marker id="arr-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8" />
+            </marker>
+            <marker id="arr-sup" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#71717a" />
+            </marker>
+          </defs>
+          <rect x="4" y="6" width="372" height="94" rx="4" fill="#090b0f" stroke="#232833" stroke-dasharray="4 3" />
+          <text x="12" y="20" fill="#52525b" font-size="9" font-family="ui-monospace, monospace">QNX 8.0 MICROKERNEL · SECPOL 0xd36587ca</text>
+          <g id="node-parser">
+            <rect id="box-parser" x="14" y="30" width="114" height="58" rx="4" fill="#13161d" stroke="#38bdf8" stroke-width="1.4" />
+            <text x="22" y="46" fill="#f4f4f5" font-size="10.5" font-weight="700" font-family="ui-monospace, monospace">cits-parser</text>
+            <text id="svg-parser-meta" x="22" y="60" fill="#a1a1aa" font-size="9" font-family="ui-monospace, monospace">uid 2002 | Ep 1</text>
+            <text id="svg-parser-pid" x="22" y="75" fill="#38bdf8" font-size="9" font-family="ui-monospace, monospace">PID --</text>
+          </g>
+          <line x1="128" y1="59" x2="176" y2="59" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#arr-ok)" />
+          <text x="152" y="48" text-anchor="middle" fill="#71717a" font-size="8.5" font-family="ui-monospace, monospace">96B IPC</text>
+          <text x="152" y="74" text-anchor="middle" fill="#52525b" font-size="8" font-family="ui-monospace, monospace">CRC-32C</text>
+          <circle id="ipc-packet-dot" cx="136" cy="59" r="3.2" fill="#38bdf8" />
+          <g id="node-advisor">
+            <rect id="box-advisor" x="180" y="30" width="122" height="58" rx="4" fill="#0d1914" stroke="#22c55e" stroke-width="1.5" />
+            <text x="188" y="46" fill="#f4f4f5" font-size="10.5" font-weight="700" font-family="ui-monospace, monospace">cits-advisor</text>
+            <text id="svg-advisor-meta" x="188" y="60" fill="#86efac" font-size="9" font-family="ui-monospace, monospace">uid 2003 · FIFO 30</text>
+            <text id="svg-advisor-tick" x="188" y="75" fill="#22c55e" font-size="9" font-family="ui-monospace, monospace">0 heap · NO NET</text>
+          </g>
+          <line x1="302" y1="59" x2="318" y2="59" stroke="#71717a" stroke-width="1.2" marker-end="url(#arr-sup)" />
+          <rect x="321" y="36" width="48" height="46" rx="4" fill="#13161d" stroke="#27272a" />
+          <text x="345" y="55" text-anchor="middle" fill="#d4d4d8" font-size="8.5" font-family="ui-monospace, monospace">/dev/</text>
+          <text x="345" y="68" text-anchor="middle" fill="#a1a1aa" font-size="8.5" font-family="ui-monospace, monospace">cits/*</text>
+          <rect x="4" y="108" width="182" height="44" rx="4" fill="#111318" stroke="#27272a" />
+          <text x="12" y="124" fill="#a1a1aa" font-size="9" font-family="ui-monospace, monospace">SUPERVISOR (uid 2001 · FIFO 25)</text>
+          <text id="svg-sup-stat" x="12" y="141" fill="#e4e4e7" font-size="10" font-weight="700" font-family="ui-monospace, monospace">0 faults · recovery 0.0 ms</text>
+          <rect id="box-monolith" x="194" y="108" width="182" height="44" rx="4" fill="#111318" stroke="#22c55e" stroke-width="1.2" />
+          <text x="202" y="124" fill="#a1a1aa" font-size="9" font-family="ui-monospace, monospace">A/B MONOLITH (1 PROCESS)</text>
+          <text id="svg-mono-stat" x="202" y="141" fill="#22c55e" font-size="10" font-weight="700" font-family="ui-monospace, monospace">ALIVE · PID --</text>
+        </svg>
+      </div>
+
+      <div class="pane-section inspector-tabs-section">
+        <div class="tab-bar">
+          <button class="itab active" data-tab="trace">ETSI ASN.1 Trace</button>
+          <button class="itab" data-tab="secpol">secpol Audit</button>
+          <button class="itab" data-tab="slog2">QNX slog2</button>
+        </div>
+
+        <div id="itab-trace" class="itab-body active">
+          <div class="trace-toolbar">
+            <span class="mono muted">EtherType 0x8947 · GeoNetworking / BTP</span>
+            <a id="btn-export-pcap" class="pcap-btn mono" href="./evidence/qnx-cits-etsi-capture.pcap" download="qnx-cits-etsi-0x8947.pcap">↓ Export .pcap (78)</a>
+          </div>
+          <div id="trace-list" class="trace-list"></div>
+        </div>
+
+        <div id="itab-secpol" class="itab-body">
+          <div id="secpol-list" class="audit-list"></div>
+          <div id="metrics-strip" class="metrics-strip mono"></div>
+        </div>
+
+        <div id="itab-slog2" class="itab-body">
+          <pre id="slog2-view" class="slog2-view"></pre>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <footer class="bottom-dock">
+    <div class="scope-pane">
+      <div class="scope-labels mono">
+        <div class="scope-ch ch-qnx">
+          <span class="ch-bar"></span>
+          <div>
+            <strong>CH1 · QNX-CITS 50 Hz</strong>
+            <span id="scope-qnx-readout">RECORDED</span>
+          </div>
+        </div>
+        <div class="scope-ch ch-mono">
+          <span class="ch-bar"></span>
+          <div>
+            <strong>CH2 · MONOLITH A/B</strong>
+            <span id="scope-mono-readout">RECORDED</span>
+          </div>
+        </div>
+      </div>
+      <div class="scope-canvas-wrap">
+        <canvas id="scope-canvas" aria-label="Dual-channel 50Hz heartbeat oscilloscope replaying recorded QNX-CITS vs Monolith"></canvas>
+      </div>
+    </div>
+
+    <div class="command-bar">
+      <div class="cmd-group">
+        <span class="cmd-label mono">RECORDED QNX 8.0 CHAPTERS</span>
+        <button class="cbtn" data-scn="nominal"><kbd>1</kbd> Cruise</button>
+        <button class="cbtn cbtn-warn" data-scn="eebl"><kbd>2</kbd> EEBL Brake</button>
+        <button class="cbtn cbtn-info" data-scn="ambulance"><kbd>3</kbd> Ambulance</button>
+        <button class="cbtn" data-scn="roadworks"><kbd>4</kbd> Roadworks</button>
+        <button class="cbtn cbtn-danger" data-scn="crash_ab"><kbd>C</kbd> SIGSEGV A/B Flatline</button>
+        <button class="cbtn" data-scn="sybil_flood"><kbd>F</kbd> 50× Sybil Flood</button>
+      </div>
+      <div class="cmd-group">
+        <button class="cbtn cbtn-muted" id="btn-autotour">▶ Auto-Tour</button>
+      </div>
+      <div class="cmd-status mono" id="cmd-status">INSPECT MODE</div>
+    </div>
+  </footer>
+
+  <script type="module" src="./demo/app-static.js"></script>
+</body>
+</html>

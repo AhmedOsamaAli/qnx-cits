@@ -248,15 +248,37 @@ int pulse_50hz_handler(message_context_t*, int, unsigned, void*) noexcept {
 int main(int argc, char** argv) {
     std::uint32_t advisor_gen = 1U;
     bool self_probe_secpol = false;
+    bool probe_impostor = false;
 
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--gen") == 0 && i + 1 < argc) {
             advisor_gen = static_cast<std::uint32_t>(std::strtoul(argv[++i], nullptr, 10));
         } else if (std::strcmp(argv[i], "--self-probe-secpol") == 0) {
             self_probe_secpol = true;
+        } else if (std::strcmp(argv[i], "--probe-impostor") == 0) {
+            probe_impostor = true;
         } else if (std::strcmp(argv[i], "--relaxed-uid") == 0) {
             g_rt.strict_uid_check = false;
         }
+    }
+
+    if (probe_impostor) {
+        dispatch_t* dpp = ::dispatch_create();
+        resmgr_connect_funcs_t cf{};
+        resmgr_io_funcs_t iof{};
+        iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &cf, _RESMGR_IO_NFUNCS, &iof);
+        iofunc_attr_t attr{};
+        iofunc_attr_init(&attr, S_IFCHR | 0220, nullptr, nullptr);
+        resmgr_attr_t ra{};
+        const int id = (dpp != nullptr)
+            ? ::resmgr_attach(dpp, &ra, kPathIngest, _FTYPE_ANY, 0, &cf, &iof, &attr)
+            : -1;
+        const int err = (id < 0) ? errno : 0;
+        std::printf("IMPOSTOR_ATTACH_PROBE uid=%u secpol=%d path=%s rc=%d errno=%d (%s)\n",
+                    static_cast<unsigned>(::geteuid()), is_secpol_enforced() ? 1 : 0,
+                    kPathIngest, id, err, std::strerror(err));
+        std::fflush(stdout);
+        return (id < 0) ? 0 : 1;
     }
 
     std::signal(SIGTERM, handle_signal);

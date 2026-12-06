@@ -227,6 +227,10 @@ async function pollLive() {
       road.update(st, tracked);
       scope.pushTelemetry(data.qnx.data, monoOk, data.monolith?.data);
       renderInspector(data.traces, data.secpol, metrics, data.slog2);
+      const pcapBtn = $('btn-export-pcap');
+      if (pcapBtn && typeof data.pcap_count === 'number') {
+        pcapBtn.textContent = data.pcap_count > 0 ? `↓ Export .pcap (${data.pcap_count})` : '↓ Export .pcap';
+      }
     }
   } catch (_) {
     $('live-dot').className = 'led led-dead';

@@ -12,7 +12,7 @@ type cits_ego_sim_t;
 # Allow SSH administrative shell (user_root_t) to start cits-supervisor,
 # inspect /dev/cits/{state,stations,metrics}, and run automated secpol probes.
 allow sshd_t self:ability {
-    gain_priv:setuid,setgid,wait,signal,priority,event,channel_connect,settypeid
+    gain_priv:setuid,setgid,wait,signal,priority,event,channel_connect,settypeid,trace
 };
 allow user_root_t self:ability {
     settypeid:cits_supervisor_t,cits_advisor_t,cits_parser_t,cits_telemetry_t,cits_ego_sim_t
@@ -21,6 +21,7 @@ allow user_root_t self:ability {
     signal
     priority
     event
+    trace
     setuid
     setgid
     nonroot

@@ -82,7 +82,9 @@ endif()
 
 # Native QNX OS 8.0 microkernel binaries (compiled with q++ -std=c++20 -D_QNX_SOURCE).
 if(CMAKE_SYSTEM_NAME STREQUAL "QNX")
-    if(DEFINED ENV{QNX_SYSROOT})
+    if(DEFINED QNX_SYSROOT)
+        set(CITS_QNX_SYSROOT "${QNX_SYSROOT}")
+    elseif(DEFINED ENV{QNX_SYSROOT})
         set(CITS_QNX_SYSROOT "$ENV{QNX_SYSROOT}")
     else()
         set(CITS_QNX_SYSROOT "$ENV{HOME}/qnx-sysroot/usr")
@@ -107,16 +109,18 @@ if(CMAKE_SYSTEM_NAME STREQUAL "QNX")
     target_link_libraries(cits_qnx_os PUBLIC cits_domain secpol slog2)
     target_compile_options(cits_qnx_os PRIVATE ${CITS_STRICT_WARNINGS} -fno-exceptions -fno-rtti)
 
-    add_library(cits_vanetza_decoder STATIC
-        src/parser/vanetza_decoder.cpp
-    )
-    target_include_directories(cits_vanetza_decoder PUBLIC
-        ${CMAKE_CURRENT_SOURCE_DIR}/include
-        ${CITS_QNX_SYSROOT}/include
-        ${CITS_QNX_SYSROOT}/include/vanetza/asn1/support
-    )
-    target_link_libraries(cits_vanetza_decoder PUBLIC cits_domain ${VANETZA_QNX_LIBS})
-    target_compile_options(cits_vanetza_decoder PRIVATE -Wall -Wextra -Werror)
+    if(EXISTS "${CITS_QNX_SYSROOT}/lib/libvanetza_geonet.a")
+        add_library(cits_vanetza_decoder STATIC
+            src/parser/vanetza_decoder.cpp
+        )
+        target_include_directories(cits_vanetza_decoder PUBLIC
+            ${CMAKE_CURRENT_SOURCE_DIR}/include
+            ${CITS_QNX_SYSROOT}/include
+            ${CITS_QNX_SYSROOT}/include/vanetza/asn1/support
+        )
+        target_link_libraries(cits_vanetza_decoder PUBLIC cits_domain ${VANETZA_QNX_LIBS})
+        target_compile_options(cits_vanetza_decoder PRIVATE -Wall -Wextra -Werror)
+    endif()
 
     # [1] cits-advisor: zero-alloc, exception-free 50Hz SCHED_FIFO resource manager (/dev/cits/*)
     add_executable(cits-advisor src/advisor/main.cpp)
@@ -124,10 +128,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "QNX")
     target_compile_options(cits-advisor PRIVATE ${CITS_STRICT_WARNINGS} -fno-exceptions -fno-rtti)
 
     # [2] cits-parser: sandboxed Vanetza CAM+DENM UDP decoder with 2 MiB main stack (-N 2048K)
-    add_executable(cits-parser src/parser/main.cpp)
-    target_link_libraries(cits-parser PRIVATE cits_vanetza_decoder cits_qnx_os secpol slog2 socket)
-    target_compile_options(cits-parser PRIVATE -Wall -Wextra -Werror)
-    target_link_options(cits-parser PRIVATE -N 2048K)
+    if(TARGET cits_vanetza_decoder)
+        add_executable(cits-parser src/parser/main.cpp)
+        target_link_libraries(cits-parser PRIVATE cits_vanetza_decoder cits_qnx_os secpol slog2 socket)
+        target_compile_options(cits-parser PRIVATE -Wall -Wextra -Werror)
+        target_link_options(cits-parser PRIVATE -N 2048K)
+    endif()
 
     # [3] cits-supervisor: single-reactor pulse supervisor (zero blocking waitpid deadlocks)
     add_executable(cits-supervisor src/supervisor/main.cpp)
@@ -145,8 +151,10 @@ if(CMAKE_SYSTEM_NAME STREQUAL "QNX")
     target_compile_options(cits-egosim PRIVATE ${CITS_STRICT_WARNINGS} -fno-exceptions -fno-rtti)
 
     # [6] cits-baseline-monolith: identical Vanetza + Advisor in 1 process (A/B crash baseline)
-    add_executable(cits-baseline-monolith src/monolith/main.cpp)
-    target_link_libraries(cits-baseline-monolith PRIVATE cits_vanetza_decoder cits_qnx_os socket)
-    target_compile_options(cits-baseline-monolith PRIVATE -Wall -Wextra -Werror)
-    target_link_options(cits-baseline-monolith PRIVATE -N 2048K)
+    if(TARGET cits_vanetza_decoder)
+        add_executable(cits-baseline-monolith src/monolith/main.cpp)
+        target_link_libraries(cits-baseline-monolith PRIVATE cits_vanetza_decoder cits_qnx_os socket)
+        target_compile_options(cits-baseline-monolith PRIVATE -Wall -Wextra -Werror)
+        target_link_options(cits-baseline-monolith PRIVATE -N 2048K)
+    endif()
 endif()

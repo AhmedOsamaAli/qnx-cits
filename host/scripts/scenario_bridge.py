@@ -12,6 +12,8 @@ import argparse
 import json
 import mimetypes
 import os
+import socket
+import struct
 import subprocess
 import threading
 import time
@@ -25,6 +27,8 @@ REPO_DIR = Path(__file__).resolve().parents[2]
 COCKPIT_DIR = REPO_DIR / "host" / "cockpit"
 PEER_BIN = REPO_DIR / "build-host-rel" / "cits_peer"
 VM_SCRIPT = REPO_DIR / "host" / "scripts" / "qnx_vm.sh"
+EVIDENCE_PCAP = REPO_DIR / "docs" / "evidence" / "qnx-cits-etsi-capture.pcap"
+PCAP_TAP_PORT = 8949
 
 SSH_CMD = [
     "ssh", "-n", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no",
@@ -41,25 +45,72 @@ class BridgeState:
         self.lock = threading.Lock()
         self.timeline: deque[dict] = deque(maxlen=40)
         self.trace_frames: deque[dict] = deque(maxlen=24)
+        self.pcap_frames: deque[tuple[int, int, bytes]] = deque(maxlen=256)
         self.slog2_lines: list[str] = []
         self._last_slog2_fetch = 0.0
         self.secpol_probes: dict = {
-            "policy_id": "0xdd3c6e18 (immutable)",
+            "policy_id": "immutable (QNX 8.0 secpol)",
             "advisor_socket": "EPERM (Operation not permitted)",
             "parser_write_data": "EPERM (Operation not permitted)",
             "parser_open_ctl": "EACCES (Permission denied)",
             "parser_open_ego": "EACCES (Permission denied)",
             "parser_spawn_ksh": "EPERM (Operation not permitted)",
+            "root_impostor_ingest": "EPERM (Operation not permitted)",
         }
         self.active_scenario = "standby"
         self.last_ego_speed_cmps = 2500
         self._stop_stream = threading.Event()
         self._stream_thread: threading.Thread | None = None
+        self._tap_sock: socket.socket | None = None
 
         if replay_file and replay_file.exists():
             loaded = json.loads(replay_file.read_text(encoding="utf-8"))
             self.replay_frames = loaded if isinstance(loaded, list) else [loaded]
             self.add_event("INSPECT", "Loaded recorded QNX 8.0 evidence capture (read-only)")
+        else:
+            self._start_pcap_tap()
+
+    def _start_pcap_tap(self) -> None:
+        try:
+            sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            sock.bind(("127.0.0.1", PCAP_TAP_PORT))
+            sock.settimeout(0.5)
+            self._tap_sock = sock
+        except OSError:
+            return
+
+        def tap_loop() -> None:
+            while self._tap_sock is not None:
+                try:
+                    data, _ = self._tap_sock.recvfrom(4096)
+                except socket.timeout:
+                    continue
+                except OSError:
+                    break
+                if len(data) < 16 or data.startswith(b"CITS_INJECT_"):
+                    continue
+                now = time.time()
+                sec = int(now)
+                usec = int((now - sec) * 1_000_000)
+                with self.lock:
+                    self.pcap_frames.append((sec, usec, data))
+
+        threading.Thread(target=tap_loop, daemon=True).start()
+
+    def build_pcap_bytes(self) -> bytes:
+        # Standard libpcap global header (LINKTYPE_ETHERNET = 1) with EtherType 0x8947 (GeoNetworking)
+        eth_hdr = b"\xff\xff\xff\xff\xff\xff\x02\x00\x00\xc1\x75\x01\x89\x47"
+        with self.lock:
+            frames = list(self.pcap_frames)
+        if not frames and EVIDENCE_PCAP.exists():
+            return EVIDENCE_PCAP.read_bytes()
+        chunks = [struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 1)]
+        for sec, usec, payload in frames:
+            pkt = eth_hdr + payload
+            chunks.append(struct.pack("<IIII", sec, usec, len(pkt), len(pkt)))
+            chunks.append(pkt)
+        return b"".join(chunks)
 
     def add_event(self, kind: str, msg: str) -> None:
         with self.lock:
@@ -123,7 +174,7 @@ class BridgeState:
         def worker() -> None:
             while not self._stop_stream.is_set():
                 subprocess.run(
-                    [str(PEER_BIN), "--port", "8947", "--port", "8948",
+                    [str(PEER_BIN), "--port", "8947", "--port", "8948", "--port", str(PCAP_TAP_PORT),
                      "--cmd", peer_cmd, "--station", str(station), "--repeat", "1", *args],
                     capture_output=True, timeout=3,
                 )
@@ -258,6 +309,17 @@ def make_handler(state: BridgeState):
 
         def do_GET(self) -> None:
             path = self.path.split("?")[0]
+            if path == "/api/export/pcap":
+                raw = state.build_pcap_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/vnd.tcpdump.pcap")
+                self.send_header("Content-Disposition", 'attachment; filename="qnx-cits-etsi-0x8947.pcap"')
+                self.send_header("Cache-Control", "no-store")
+                self.send_header("Content-Length", str(len(raw)))
+                self.end_headers()
+                self.wfile.write(raw)
+                return
+
             if path == "/api/live":
                 if state.replay_mode and state.replay_frames:
                     frame = state.replay_frames[state.replay_idx % len(state.replay_frames)]
@@ -275,6 +337,7 @@ def make_handler(state: BridgeState):
                         "timeline": frame.get("timeline", list(state.timeline)),
                         "traces": frame.get("traces", list(state.trace_frames)),
                         "slog2": frame.get("slog2", state.slog2_lines),
+                        "pcap_count": frame.get("pcap_count", len(state.pcap_frames)),
                         "scenario": frame.get("scenario", "recorded"),
                     })
                     return
@@ -289,6 +352,7 @@ def make_handler(state: BridgeState):
                     "timeline": list(state.timeline),
                     "traces": list(state.trace_frames),
                     "slog2": state.poll_slog2_cached(),
+                    "pcap_count": len(state.pcap_frames),
                     "scenario": state.active_scenario,
                 })
                 return

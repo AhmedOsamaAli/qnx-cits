@@ -1,0 +1,84 @@
+=== QNX OS 8.0 TRACELOGGER .KEV KERNEL TRACE SUMMARY ===
+Source file: docs/evidence/qnx-cits-fault-recovery.kev
+Total decoded kernel trace events: 3543
+Top kernel event classes:
+  THREAD                  : 1517
+  KER_CALL                : 313
+  KER_EXIT                : 300
+  SYSTEM                  : 259
+  COMM                    : 188
+  PROCESS                 : 141
+  INTERRUPT               : 87
+  CONTROL                 : 22
+
+Key process / signal / scheduling / IPC kernel events (excerpt):
+       TRACE_FILE_NAME:: /tmp/cits-fault.kev
+TRACE_TRACELOGGER_ARGS:: /proc/boot/tracelogger -n 1 -s 2 -f /tmp/cits-fault.kev
+t:0x7e757c936 CPU:01 THREAD          :THRUNNING          pid:737305 tid:1 
+t:0x7e758593b CPU:01 THREAD          :THREPLY            pid:737305 tid:1 
+t:0x7e758c341 CPU:01 COMM            :REPLY_MESSAGE      tid:1 pid:737305
+t:0x7e758c47d CPU:01 THREAD          :THREADY            pid:737305 tid:1 
+t:0x7e758ce48 CPU:00 THREAD          :THRUNNING          pid:737305 tid:1 
+t:0x7e759498e CPU:00 THREAD          :THSIGWAITINFO      pid:737305 tid:1 
+t:0x7e7598b12 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x7e759f200 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x7e759f5fc CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x7e75a0659 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x7e75a19e3 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x7e75a2b88 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x7e75a33e8 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x7e75a6de4 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x7e75a8205 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x7e75a9580 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x7e75a9ca4 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x7e75aa613 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x7e75d9136 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x7e75d9a2a CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x7e75d9e57 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x7e75da515 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x7e75daa7e CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x7e75dd2e3 CPU:03 PROCESS         :PROCCREATE_NAME   
+                      name:proc/boot/cits-supervisor
+t:0x7e75dd8f4 CPU:03 PROCESS         :PROCCREATE_NAME   
+                      name:proc/boot/cits-egosim
+t:0x7e75ddf02 CPU:03 PROCESS         :PROCCREATE_NAME   
+                       pid:737303
+                      name:proc/boot/cits-advisor
+t:0x7e75de0de CPU:03 THREAD          :THCREATE           pid:737303 tid:1
+t:0x7e75de24c CPU:03 THREAD          :THRECEIVE          pid:737303 tid:1 
+t:0x7e75de4c5 CPU:03 PROCESS         :PROCCREATE_NAME   
+                      name:proc/boot/cits-telemetry
+t:0x7e75dea9a CPU:03 PROCESS         :PROCCREATE_NAME   
+                       pid:737305
+                      name:proc/boot/cits-parser
+t:0x7e75deb7e CPU:03 THREAD          :THCREATE           pid:737305 tid:1
+t:0x7e75dec1a CPU:03 THREAD          :THSIGWAITINFO      pid:737305 tid:1 
+t:0x7e75decfe CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x7e75df6b4 CPU:03 PROCESS         :PROCCREATE_NAME   
+                      name:proc/boot/cits-baseline-monolith
+t:0x7e77b21a0 CPU:01 COMM            :SND_MESSAGE        rcvid:0x00000002 pid:737303
+t:0x7e77b2591 CPU:01 THREAD          :THRUNNING          pid:737303 tid:1 
+t:0x7e77b30ec CPU:01 COMM            :REC_MESSAGE        rcvid:0x00000002 pid:737303
+t:0x7e77c3252 CPU:01 THREAD          :THRECEIVE          pid:737303 tid:1 
+t:0x7e88f3da4 CPU:00 SYSTEM          :TIMER              pid:737303 tid:0 timer_id:0 flags:0x00000011 ACTIVE TARGET_PROCESS
+t:0x7e88f48ae CPU:00 COMM            :SND_PULSE_EXE      scoid:0x00010001 pid:737303
+t:0x7e88f4a7e CPU:00 THREAD          :THREADY            pid:737303 tid:1 
+t:0x7e891436e CPU:00 THREAD          :THRUNNING          pid:737303 tid:1 
+t:0x7e8914d13 CPU:00 COMM            :REC_PULSE          scoid:0x00010001 pid:737303
+t:0x7e891e8b8 CPU:00 THREAD          :THRECEIVE          pid:737303 tid:1 
+t:0x7eb5d5ec2 CPU:00 SYSTEM          :TIMER              pid:737303 tid:0 timer_id:0 flags:0x00000011 ACTIVE TARGET_PROCESS
+t:0x7eb5d79d8 CPU:00 COMM            :SND_PULSE_EXE      scoid:0x00010001 pid:737303
+t:0x7eb5d7d5e CPU:00 THREAD          :THREADY            pid:737303 tid:1 
+t:0x7eb60f9bb CPU:00 THREAD          :THRUNNING          pid:737303 tid:1 
+t:0x7eb6112de CPU:00 COMM            :REC_PULSE          scoid:0x00010001 pid:737303
+t:0x7eb62a189 CPU:00 THREAD          :THRECEIVE          pid:737303 tid:1 
+t:0x7ee1028f5 CPU:00 SYSTEM          :TIMER              pid:737303 tid:0 timer_id:0 flags:0x00000011 ACTIVE TARGET_PROCESS
+t:0x7ee105581 CPU:00 COMM            :SND_PULSE_EXE      scoid:0x00010001 pid:737303
+t:0x7ee105bcb CPU:00 THREAD          :THREADY            pid:737303 tid:1 
+t:0x7ee155edc CPU:00 THREAD          :THRUNNING          pid:737303 tid:1 
+t:0x7ee157ca1 CPU:00 COMM            :REC_PULSE          scoid:0x00010001 pid:737303
+t:0x7ee175fd1 CPU:00 THREAD          :THRECEIVE          pid:737303 tid:1 
+t:0x7ee4c8e6c CPU:00 SYSTEM          :TIMER              pid:737305 tid:1 timer_id:-1 flags:0x00000003 ACTIVE ABSOLUTE
+t:0x7ee4c92f4 CPU:00 THREAD          :THREADY            pid:737305 tid:1 
+t:0x7ee50daf9 CPU:00 THREAD          :THRUNNING          pid:737305 tid:1 
+t:0x7ee521596 CPU:00 COMM            :SND_MESSAGE        rcvid:0x00000004 pid:737303

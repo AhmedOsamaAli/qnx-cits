@@ -1,4 +1,4 @@
-# QNX-CITS Machine-Verified Evidence Ledger
+# QNX-CITS Machine-Verified Evidence Ledge
 
 All metrics, transcripts, and checksums below were captured directly from real test executions on **2026-12-06** (host Ubuntu 24.04 WSL2 + native **QNX OS 8.0.0 x86_64** KVM QEMU with immutable compiled `secpol`). Raw logs live in [`docs/evidence/`](evidence/).
 
@@ -64,15 +64,34 @@ Raw source: [`docs/evidence/live-qnx-verification.txt`](evidence/live-qnx-verifi
 
 ---
 
-## 5. Binary & Policy SHA-256 Checksums
+## 5. Additional Deep-Verification Evidence (Stress Soak, `.kev` Trace, Anti-Impostor `secpol`, Wireshark `.pcap`, ARM64)
 
-Recorded in [`docs/evidence/sha256sums.txt`](evidence/sha256sums.txt):
-```text
-d355853138d974a29fe373df12dd07f873c7f75b937ce44c476337e5f94b41e6  build-qnx/stage/cits-advisor
-e1caac0a5bff9486bec208626299a02cf105b9d4234d6b53c6fb162353a8593e  build-qnx/stage/cits-baseline-monolith
-ad5d2b58477c8f9fee813f4a193d14dc93291d8998b40fd07313df5819d25f36  build-qnx/stage/cits-egosim
-493b89713b2559fb361d9655fcf2bb9469ebefd8400b758e0b4a9ca8a6c962ea  build-qnx/stage/cits-parser
-6c5a4730f4f4984299dbd1eaa8749e65ac80e6f6c7a6be82d1d16418919fee07  build-qnx/stage/cits-supervisor
-9b258245555347e7cd9a06cfc53c8c391168bf3c3b44856c797e7a9ba0e88cff  build-qnx/stage/cits-telemetry
-e8e6b85cb9a5e83e7728b279b16483e600a96a5f9386e0103b6582486b4d3289  build-qnx/secpol.bin
-```
+### 5.1 Anti-Impostor `secpol` Probe #6 (Even `root` Blocked from Hijacking `/dev/cits/ingest`)
+Raw log: [`docs/evidence/stress-soak-qnx8.txt`](evidence/stress-soak-qnx8.txt) (`policy id:d36587ca (immutable)`):
+- **`root` (`uid=0`, `user_root_t`)** calling `resmgr_attach("/dev/cits/ingest")`: **`rc=-1 errno=1 (Operation not permitted)`**
+- **`cits_parser_t`** calling `resmgr_attach("/dev/cits/ingest")`: **`rc=-1 errno=1 (Operation not permitted)`**
+- Enforced at kernel `procnto` level via `allow_attach cits_advisor_t { /dev/cits/* }` — no process (not even UID 0) can impersonate the safety airlock during a restart.
+
+### 5.2 30-Second 4-vCPU `SCHED_RR(15)` CPU-Hog Stress Soak + Circuit Breaker Proof
+Raw log: [`docs/evidence/stress-soak-qnx8.txt`](evidence/stress-soak-qnx8.txt):
+- Ran 4 busy-spin threads (`cits-egosim --cpu-hog 4 30`, **45,600,469 iterations**) saturating all 4 vCPUs at priority 15 alongside live Linux Vanetza EEBL frames and 3 injected `SIGSEGV` crashes:
+  - **`cits-advisor` (`SCHED_FIFO 30`)**: **`1,563 / 1,563` 50 Hz ticks across `31,260 ms` (`ratio = 1.0000` — zero missed deadlines)**, `max_tick_jitter_us = 1,185 µs` (`1.185 ms`).
+  - **Fail-safe circuit breaker verified under parser starvation**: When priority-15 hogs starved priority-12 `cits-parser` for &gt;250 ms repeatedly, `cits-supervisor` cleanly triggered its 5-fault/10s lockout and transitioned the advisory to `UNKNOWN_DEGRADED` (`DEGRADED_LOCKED_OUT`) instead of emitting a false `CLEAR`.
+
+### 5.3 Native QNX `tracelogger` `.kev` Kernel Trace
+- Binary capture: [`docs/evidence/qnx-cits-fault-recovery.kev`](evidence/qnx-cits-fault-recovery.kev) (`58 KB`, captured via `/proc/boot/tracelogger -n 1 -s 2` on `procnto-smp-instr` during live EEBL + `SIGSEGV` crash recovery).
+- Decoded summary via QNX SDP `traceprinter`: [`docs/evidence/kev-trace-summary.txt`](evidence/kev-trace-summary.txt) (**3,543 kernel events**: `THREAD: 1,517`, `KER_CALL: 313`, `KER_EXIT: 300`, `COMM: 188`, `PROCESS: 141`, `INTERRUPT: 87`).
+
+### 5.4 Wireshark-Openable ETSI GeoNetworking (`0x8947`) `.pcap` Capture
+- File: [`docs/evidence/qnx-cits-etsi-capture.pcap`](evidence/qnx-cits-etsi-capture.pcap) (`10,289 bytes`, **78 real Vanetza GeoNetworking / BTP-B / ASN.1 UPER CAM & DENM frames**, `LINKTYPE_ETHERNET = 1`, EtherType `0x8947`). Exportable live from the Workbench `ETSI ASN.1 Trace` tab (`GET /api/export/pcap`).
+
+### 5.5 Portable ARM64 (`aarch64le` — Raspberry Pi 4/5) Full-Stack Cross-Build
+Raw proof: [`docs/evidence/aarch64le-crossbuild.txt`](evidence/aarch64le-crossbuild.txt):
+- Cross-compiled Boost 1.83 (`date_time`, `system`), `riebl/vanetza` v26.09, and **all 6 native QNX-CITS binaries** with `cmake/qnx800-aarch64le.cmake` (`q++ -Vgcc_ntoaarch64le_gpp -std=c++20 -D_QNX_SOURCE`):
+  - `cits-advisor`, `cits-parser`, `cits-supervisor`, `cits-telemetry`, `cits-egosim`, `cits-baseline-monolith` — all verified `ELF 64-bit LSB pie executable, ARM aarch64, interpreter /usr/lib/ldqnx-64.so.2`.
+
+---
+
+## 6. Evidence & Artifact SHA-256 Checksums
+
+All evidence files are hash-locked in [`docs/evidence/sha256sums.txt`](evidence/sha256sums.txt) (`cd docs/evidence && sha256sum -c sha256sums.txt`).

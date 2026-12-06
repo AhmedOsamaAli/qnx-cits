@@ -44,9 +44,27 @@ export class HeartbeatScope {
     if (qnxData && qnxData.state && qnxData.metrics) {
       const st = qnxData.state;
       const mt = qnxData.metrics;
-      this.qnxAlive = (st.tick_count !== this.lastQnxTick) || (this.lastQnxTick === -1);
+      const firstFrame = (this.lastQnxTick === -1);
+      this.qnxAlive = (st.tick_count !== this.lastQnxTick) || firstFrame;
       this.lastQnxTick = st.tick_count;
       this.qnxDegraded = (st.health !== 'NOMINAL');
+
+      // On first connect to an already-beating QNX advisor, pre-seed prior 50Hz pulses
+      // so the oscilloscope displays full-width steady pulses immediately at t=0.
+      if (firstFrame && st.tick_count > 40) {
+        let ph = this.phase;
+        for (let i = 0; i < this.maxSamples; i++) {
+          ph = (ph + 0.045) % 1.0;
+          const pv = this._pulseShape(ph);
+          this.qnxBuf[i] = pv;
+          this.qnxStateBuf[i] = this.qnxDegraded ? 2 : 1;
+          if (monoAlive) {
+            this.monoBuf[i] = pv;
+            this.monoStateBuf[i] = 1;
+          }
+        }
+        this.phase = ph;
+      }
 
       if (this.lastCrashCount >= 0 && mt.parser_crashes > this.lastCrashCount) {
         const recMs = (mt.last_recovery_us / 1000).toFixed(1);

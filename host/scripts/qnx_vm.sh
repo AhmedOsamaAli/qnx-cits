@@ -35,6 +35,8 @@ do_build_image() {
   done
   cp "$QNX_TARGET/x86_64/lib/libstdc++.so.6.0.30" build-qnx/stage/libstdc++.so.6
   ntox86_64-strip build-qnx/stage/libstdc++.so.6
+  cp "$QNX_TARGET/x86_64/usr/sbin/tracelogger" build-qnx/stage/tracelogger
+  ntox86_64-strip build-qnx/stage/tracelogger
 
   cat secpol/base_system.secpol secpol/cits_rules.secpol > secpol/cits_full.secpol
   secpolcompile -o build-qnx/secpol.bin secpol/cits_full.secpol
@@ -47,6 +49,7 @@ do_build_image() {
 [perms=0755] cits-telemetry=$REPO_DIR/build-qnx/stage/cits-telemetry
 [perms=0755] cits-egosim=$REPO_DIR/build-qnx/stage/cits-egosim
 [perms=0755] cits-baseline-monolith=$REPO_DIR/build-qnx/stage/cits-baseline-monolith
+[perms=0755] tracelogger=$REPO_DIR/build-qnx/stage/tracelogger
 [perms=0755] libstdc++.so.6=$REPO_DIR/build-qnx/stage/libstdc++.so.6
 EOF
 
