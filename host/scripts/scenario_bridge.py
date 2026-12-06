@@ -514,6 +514,8 @@ class BridgeState:
         if self.eebl is not None:
             la, lo = meters_to_gps(self.eebl["rel_z"], self.eebl["east"])
             self._pending_peer_cmds.append(f"DENM 42007 {self._denm_seq_eebl} 99 1 {la} {lo} 60 1")
+            # Clear lead-vehicle braking acceleration so CAM #42007 releases BRAKE_ADVISORY instantly!
+            self._pending_peer_cmds.append(f"CAM 42007 {la} {lo} 2500 0 0 0")
             self.eebl = None
         if self.roadworks is not None:
             la, lo = meters_to_gps(self.roadworks["rel_z"], self.roadworks["east"])

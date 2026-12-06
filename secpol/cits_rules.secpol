@@ -15,25 +15,26 @@ type cits_monolith_t;
 derive_type cits_advisor_t run cits_advisor_t__run;
 derive_type cits_parser_t  run cits_parser_t__run;
 
-# Allow SSH administrative shell (user_root_t) to start cits-supervisor, cits-egosim,
-# isolated cits-monolith, inspect /dev/cits/{state,stations,metrics}, and run automated probes.
+# SSH administrative shell (user_root_t) is STRICTLY denied settypeid into cits_supervisor_t,
+# cits_advisor_t, cits_parser_t, and cits_telemetry_t, and has NO unbounded setuid/setgid or
+# pathspace gain_priv! Boot-time post_start.custom launches cits-supervisor directly at boot.
 allow sshd_t self:ability {
     gain_priv:setuid,setgid,wait,signal,priority,event,channel_connect,settypeid,trace
 };
 allow user_root_t self:ability {
-    settypeid:cits_supervisor_t,cits_advisor_t,cits_advisor_t__run,cits_parser_t,cits_parser_t__run,cits_telemetry_t,cits_ego_sim_t,cits_monolith_t
+    settypeid:cits_ego_sim_t,cits_monolith_t
     channel_connect:cits_advisor_t,cits_advisor_t__run,io_sock_t,slogger_t,devb_t,random_t,pipe_t,devc_pty_t,devc_t
     wait
     signal
-    priority
+    priority:1-30
     event
     trace
-    setuid
-    setgid
+    setuid:2005
+    setgid:2005
     nonroot
 };
 allow user_root_t self:ability {
-    gain_priv:spawn,spawn_setuid,spawn_setgid,setuid,setgid,pathspace,prot_exec,map_fixed,public_channel
+    gain_priv:prot_exec,map_fixed
 };
 
 # --- [1] cits_supervisor_t (UID 2001, SCHED_FIFO prio 25) -------------------

@@ -53,6 +53,16 @@ do_build_image() {
 [perms=0755] libstdc++.so.6=$REPO_DIR/build-qnx/stage/libstdc++.so.6
 EOF
 
+  # Launch cits-supervisor (and its confined children) directly at QNX boot under kernel boot
+  # context so SSH user_root_t NEVER needs settypeid:cits_advisor_t or pathspace privileges!
+  cat > "$VM_DIR/local/snippets/post_start.custom" << 'EOF'
+echo "---> Starting QNX-CITS immutable secpol stack at boot"
+on -T cits_supervisor_t /proc/boot/cits-supervisor --bin-dir /proc/boot --allow-fault-inject > /tmp/sup.log 2>&1 &
+sleep 1
+on -T cits_ego_sim_t /proc/boot/cits-egosim --speed 2500 --heading 0 --loop >/dev/null 2>&1 &
+on -T cits_monolith_t /proc/boot/cits-baseline-monolith --udp-port 8948 --http-port 9101 --allow-fault-inject > /tmp/mono.log 2>&1 &
+EOF
+
   cd "$VM_DIR"
   mkqnximage --type=qemu --arch=x86_64 --data-size=512 \
     --secpol=secure \
@@ -99,11 +109,10 @@ do_up() {
   done
 
   ssh $SSH_OPTS root@127.0.0.1 '
-    on -T cits_supervisor_t /proc/boot/cits-supervisor --bin-dir /proc/boot --allow-fault-inject > /tmp/sup.log 2>&1 &
-    sleep 1
-    on -T cits_ego_sim_t /proc/boot/cits-egosim --speed 2500 --heading 0 --loop >/dev/null 2>&1 &
-    on -T cits_monolith_t /proc/boot/cits-baseline-monolith --udp-port 8948 --http-port 9101 --allow-fault-inject > /tmp/mono.log 2>&1 &
-    sleep 1
+    for _ in 1 2 3 4 5; do
+      [ -e /dev/cits/state ] && break
+      sleep 0.5
+    done
     cat /tmp/sup.log || true
     secpol -Q
   '
