@@ -56,11 +56,13 @@ class BridgeState:
         self.replay_mode = replay_file is not None
         self.replay_frames: list[dict] = []
         self.replay_idx = 0
-        self.lock = threading.Lock()
+        self.lock = threading.RLock()
         self.timeline: deque[dict] = deque(maxlen=40)
         self.trace_frames: deque[dict] = deque(maxlen=24)
         self.pcap_frames: deque[tuple[int, int, bytes]] = deque(maxlen=256)
         self.slog2_lines: list[str] = []
+        self._cached_qnx: dict = {"alive": False, "data": None}
+        self._cached_mono: dict = {"alive": False, "data": None}
         self.secpol_probes: dict = {
             "policy_id": "immutable (QNX 8.0 secpol)",
             "advisor_socket": "EPERM (Operation not permitted)",
@@ -79,6 +81,7 @@ class BridgeState:
         self._ego_proc: subprocess.Popen | None = None
         self._peer_lock = threading.Lock()
         self._ego_lock = threading.Lock()
+        self._ego_connecting = False
 
         # Live 10 Hz Multi-Vehicle Autobahn Kinematic World
         self.active_scenario = "nominal"
@@ -109,6 +112,7 @@ class BridgeState:
             if not disable_sim:
                 self._start_peer_daemon()
                 self._start_ego_pipe()
+                threading.Thread(target=self._telemetry_loop, daemon=True).start()
                 threading.Thread(target=self._sim_loop, daemon=True).start()
                 threading.Thread(target=self._slog2_loop, daemon=True).start()
 
@@ -182,6 +186,11 @@ class BridgeState:
                     self._peer_proc = None
 
     def _start_ego_pipe(self) -> None:
+        with self._ego_lock:
+            if self._ego_connecting:
+                return
+            self._ego_connecting = True
+
         def launcher() -> None:
             try:
                 cmd = SSH_CMD + [
@@ -199,10 +208,14 @@ class BridgeState:
                     self._ego_proc = proc
             except OSError:
                 pass
+            finally:
+                with self._ego_lock:
+                    self._ego_connecting = False
 
         threading.Thread(target=launcher, daemon=True).start()
 
     def _send_ego_pose(self, lat_1e7: int, lon_1e7: int, speed_cmps: int, heading_cdeg: int = 0) -> None:
+        need_restart = False
         with self._ego_lock:
             p = self._ego_proc
             if p is not None and p.poll() is None and p.stdin is not None:
@@ -211,6 +224,23 @@ class BridgeState:
                     p.stdin.flush()
                 except OSError:
                     self._ego_proc = None
+                    need_restart = True
+            elif p is None or p.poll() is not None:
+                need_restart = True
+        if need_restart:
+            self._start_ego_pipe()
+
+    def _telemetry_loop(self) -> None:
+        # Single 15 Hz background poller so N browser tabs never saturate QEMU SLiRP TCP forwarding!
+        while not self._stop.is_set():
+            t0 = time.monotonic()
+            qnx_ok, qnx_data = fetch_json("http://127.0.0.1:9100/api/snapshot", timeout=0.35)
+            mono_ok, mono_data = fetch_json("http://127.0.0.1:9101/api/snapshot", timeout=0.20)
+            with self.lock:
+                self._cached_qnx = {"alive": qnx_ok, "data": qnx_data if qnx_ok else None}
+                self._cached_mono = {"alive": mono_ok, "data": mono_data if mono_ok else None}
+            elapsed = time.monotonic() - t0
+            self._stop.wait(max(0.02, 0.065 - elapsed))
 
     def _slog2_loop(self) -> None:
         # Pure background daemon: NEVER blocks /api/live or button clicks!
@@ -521,23 +551,24 @@ def make_handler(state: BridgeState):
                     })
                     return
 
-                qnx_ok, qnx_data = fetch_json("http://127.0.0.1:9100/api/snapshot")
-                mono_ok, mono_data = fetch_json("http://127.0.0.1:9101/api/snapshot")
                 with state.lock:
+                    qnx_copy = state._cached_qnx
+                    mono_copy = state._cached_mono
                     slog_copy = list(state.slog2_lines)
                     traces_copy = list(state.trace_frames)
                     tl_copy = list(state.timeline)
                     pcap_n = len(state.pcap_frames)
+                    scn = state.active_scenario
                 self.send_json(200, {
                     "mode": "LIVE_QNX8",
-                    "qnx": {"alive": qnx_ok, "data": qnx_data if qnx_ok else None},
-                    "monolith": {"alive": mono_ok, "data": mono_data if mono_ok else None},
+                    "qnx": qnx_copy,
+                    "monolith": mono_copy,
                     "secpol": state.secpol_probes,
                     "timeline": tl_copy,
                     "traces": traces_copy,
                     "slog2": slog_copy,
                     "pcap_count": pcap_n,
-                    "scenario": state.active_scenario,
+                    "scenario": scn,
                 })
                 return
 

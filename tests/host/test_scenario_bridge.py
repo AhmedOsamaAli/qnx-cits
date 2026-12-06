@@ -140,6 +140,18 @@ class ScenarioBridgeAdversarialTests(unittest.TestCase):
             raw = self.live_state.build_pcap_bytes()
             self.assertEqual(struct.unpack("<I", raw[:4])[0], 0xA1B2C3D4)
 
+    def test_07_reentrant_lock_never_deadlocks_on_ambulance_or_roadworks_completion(self) -> None:
+        # Regression test: calling add_event() while holding state.lock MUST NOT deadlock!
+        st = sb.BridgeState(replay_file=None, disable_sim=True)
+        try:
+            with st.lock:
+                st.add_event("ETSI CAM", "Ambulance passed safely")
+                st.add_trace("ETSI CAM", 2001, 91101, "test", {})
+            self.assertEqual(len(st.timeline), 1)
+            self.assertEqual(len(st.trace_frames), 1)
+        finally:
+            st.shutdown()
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
