@@ -40,8 +40,11 @@ class BridgeState:
         self.replay_idx = 0
         self.lock = threading.Lock()
         self.timeline: deque[dict] = deque(maxlen=40)
+        self.trace_frames: deque[dict] = deque(maxlen=24)
+        self.slog2_lines: list[str] = []
+        self._last_slog2_fetch = 0.0
         self.secpol_probes: dict = {
-            "policy_id": "dd3c6e18 (immutable)",
+            "policy_id": "0xdd3c6e18 (immutable)",
             "advisor_socket": "EPERM (Operation not permitted)",
             "parser_write_data": "EPERM (Operation not permitted)",
             "parser_open_ctl": "EACCES (Permission denied)",
@@ -54,7 +57,8 @@ class BridgeState:
         self._stream_thread: threading.Thread | None = None
 
         if replay_file and replay_file.exists():
-            self.replay_frames = json.loads(replay_file.read_text(encoding="utf-8"))
+            loaded = json.loads(replay_file.read_text(encoding="utf-8"))
+            self.replay_frames = loaded if isinstance(loaded, list) else [loaded]
             self.add_event("INSPECT", "Loaded recorded QNX 8.0 evidence capture (read-only)")
 
     def add_event(self, kind: str, msg: str) -> None:
@@ -64,6 +68,37 @@ class BridgeState:
                 "kind": kind,
                 "msg": msg,
             })
+
+    def add_trace(self, proto: str, btp_port: int, station_id: int, summary: str, fields: dict, severity: str = "info") -> None:
+        with self.lock:
+            self.trace_frames.appendleft({
+                "ts": time.strftime("%H:%M:%S"),
+                "proto": proto,
+                "ethertype": "0x8947",
+                "btp_port": btp_port,
+                "station_id": station_id,
+                "summary": summary,
+                "fields": fields,
+                "severity": severity,
+            })
+
+    def poll_slog2_cached(self) -> list[str]:
+        if self.replay_mode:
+            return self.slog2_lines
+        now = time.monotonic()
+        if now - self._last_slog2_fetch < 1.5:
+            return self.slog2_lines
+        self._last_slog2_fetch = now
+        try:
+            p = subprocess.run(
+                SSH_CMD + ["slog2info | grep -i cits | tail -n 14"],
+                capture_output=True, text=True, timeout=1.5,
+            )
+            if p.returncode == 0:
+                self.slog2_lines = [ln.strip() for ln in p.stdout.splitlines() if ln.strip()]
+        except Exception:
+            pass
+        return self.slog2_lines
 
     def set_ego_speed(self, speed_cmps: int) -> None:
         if self.replay_mode:
@@ -106,20 +141,40 @@ class BridgeState:
             self.set_ego_speed(2500)
             subprocess.run([str(PEER_BIN), "--port", "8947", "--port", "8948",
                             "--cmd", "denm-cancel", "--station", "42007", "--denm-seq", "7"], capture_output=True)
+            subprocess.run([str(PEER_BIN), "--port", "8947", "--port", "8948",
+                            "--cmd", "denm-cancel", "--station", "43005", "--denm-seq", "3"], capture_output=True)
             self.start_background_stream("cam-normal", 41001)
             self.add_event("ETSI CAM", "Linux Vanetza streaming normal lead vehicle (180m ahead, 90 km/h)")
+            self.add_trace("ETSI CAM", 2001, 41001, "PassengerCar · 90 km/h · 0.0 m/s² (180m ahead)", {
+                "ItsPduHeader": {"protocolVersion": 2, "messageID": "cam(2)", "stationID": 41001},
+                "BasicContainer": {"stationType": "passengerCar(5)", "lat": "48.1387740°N", "lon": "11.5761240°E"},
+                "HighFreqContainer": {"speed": "25.00 m/s", "heading": "0.0°", "longAccel": "0.0 m/s²"},
+            }, "ok")
         elif name == "eebl":
             self.active_scenario = "eebl"
             self.set_ego_speed(2500)
             self.start_background_stream("denm-eebl", 42007, ["--denm-seq", "7"])
             self.add_event("ETSI DENM", "Blind-curve EEBL alert (Cause 99 / SubCause 1, 60m ahead, TTC 2.40s)")
+            self.add_trace("ETSI DENM", 2002, 42007, "DangerousSituation / EEBL (99/1) · 60.0m ahead", {
+                "ItsPduHeader": {"protocolVersion": 2, "messageID": "denm(1)", "stationID": 42007},
+                "Management": {"actionID": "42007:7", "validityDuration": "60 s", "eventPos": "48.1376940°N, 11.5761240°E"},
+                "Situation": {"causeCode": "dangerousSituation(99)", "subCauseCode": "emergencyElectronicBrakeEngaged(1)"},
+            }, "danger")
         elif name == "ambulance":
             self.active_scenario = "ambulance"
             self.set_ego_speed(0)
             subprocess.run([str(PEER_BIN), "--port", "8947", "--port", "8948",
                             "--cmd", "denm-cancel", "--station", "42007", "--denm-seq", "7"], capture_output=True)
+            subprocess.run([str(PEER_BIN), "--port", "8947", "--port", "8948",
+                            "--cmd", "denm-cancel", "--station", "43005", "--denm-seq", "3"], capture_output=True)
             self.start_background_stream("cam-ambulance", 91101)
-            self.add_event("ETSI CAM", "Ego stopped at red light; Ambulance rushing from behind (111m, 115 km/h)")
+            self.add_event("ETSI CAM", "Ego stopped at intersection; Ambulance rushing from behind (111m, 115 km/h)")
+            self.add_trace("ETSI CAM", 2001, 91101, "EmergencyContainer · LightBar+Siren ON · 115 km/h behind", {
+                "ItsPduHeader": {"protocolVersion": 2, "messageID": "cam(2)", "stationID": 91101},
+                "BasicContainer": {"stationType": "specialVehicles(10)", "lat": "48.1361540°N", "lon": "11.5761240°E"},
+                "SpecialVehicleContainer": {"present": "emergencyContainer", "lightBarSirenInUse": "0b11 (Light+Siren)"},
+                "HighFreqContainer": {"speed": "32.00 m/s", "heading": "0.0° (approaching)", "longAccel": "+1.0 m/s²"},
+            }, "info")
         elif name == "roadworks":
             self.active_scenario = "roadworks"
             self.set_ego_speed(2500)
@@ -127,6 +182,11 @@ class BridgeState:
                             "--cmd", "denm-cancel", "--station", "42007", "--denm-seq", "7"], capture_output=True)
             self.start_background_stream("denm-roadworks", 43005, ["--denm-seq", "3"])
             self.add_event("ETSI DENM", "Autobahn Roadworks Trailer ahead (Cause 3, 280m)")
+            self.add_trace("ETSI DENM", 2002, 43005, "Roadworks Trailer (Cause 3/0) · 280.0m ahead", {
+                "ItsPduHeader": {"protocolVersion": 2, "messageID": "denm(1)", "stationID": 43005},
+                "Management": {"actionID": "43005:3", "validityDuration": "3600 s", "eventPos": "48.1396740°N, 11.5761240°E"},
+                "Situation": {"causeCode": "roadworks(3)", "subCauseCode": "unavailable(0)"},
+            }, "warn")
         elif name == "cancel_denm":
             self.stop_background_stream()
             subprocess.run([str(PEER_BIN), "--port", "8947", "--port", "8948",
@@ -134,20 +194,37 @@ class BridgeState:
             subprocess.run([str(PEER_BIN), "--port", "8947", "--port", "8948",
                             "--cmd", "denm-cancel", "--station", "43005", "--denm-seq", "3"], capture_output=True)
             self.add_event("ETSI DENM", "Sent ActionID cancellation; hazards cleared cleanly")
+            self.add_trace("ETSI DENM", 2002, 42007, "Termination::isCancellation (ActionID 42007:7, 43005:3)", {
+                "Management": {"termination": "isCancellation(0)", "actionIDs": ["42007:7", "43005:3"]},
+            }, "ok")
         elif name == "crash_ab":
             subprocess.run([str(PEER_BIN), "--port", "8947", "--port", "8948",
                             "--cmd", "inject-sigsegv", "--repeat", "1"], capture_output=True)
             self.add_event("FAULT A/B", "Injected SIGSEGV into BOTH QNX-CITS (:8947) & Monolith (:8948)!")
+            self.add_trace("FAULT INJ", 8947, 0, "Controlled SIGSEGV -> Monolith DEAD, QNX parser respawned ~11ms", {
+                "Trigger": "CITS_INJECT_SIGSEGV (explicitly disclosed fault injection)",
+                "Targets": ["QNX-CITS cits-parser (:8947, uid 2002)", "Monolith baseline (:8948, 1 process)"],
+                "Expected": "Monolith exit 139; QNX advisor 0 dropped ticks + epoch fence + respawn",
+            }, "danger")
         elif name == "hang_parser":
             subprocess.run([str(PEER_BIN), "--port", "8947",
                             "--cmd", "inject-hang", "--repeat", "1"], capture_output=True)
-            self.add_event("WATCHDOG", "Injected parser hang -> waiting 250ms QNX advisor watchdog & SIGKILL")
+            self.add_event("WATCHDOG", "Injected parser hang -> 250ms QNX advisor deadman -> supervisor SIGKILL")
+            self.add_trace("WATCHDOG", 8947, 0, "Simulated parser deadlock -> 250ms advisor deadman SIGKILL", {
+                "Trigger": "CITS_INJECT_HANG",
+                "Detection": "cits-advisor 50 Hz timer (>250 ms heartbeat silence)",
+                "Recovery": "cits-supervisor SIGKILL -> epoch+1 ACK -> posix_spawn(cits_parser_t)",
+            }, "warn")
         elif name == "sybil_flood":
             subprocess.run([str(PEER_BIN), "--port", "8947", "--cmd", "malformed",
                             "--repeat", "10", "--interval-ms", "5"], capture_output=True)
             subprocess.run([str(PEER_BIN), "--port", "8947", "--cmd", "flood-sybil",
                             "--repeat", "50", "--interval-ms", "5"], capture_output=True)
-            self.add_event("ATTACK", "Fired 10 malformed ASN.1 + 50 distant Sybil fake stations (distance-eviction test)")
+            self.add_event("ATTACK", "Fired 10 malformed ASN.1 + 50 distant Sybil stations (distance eviction)")
+            self.add_trace("FLOOD", 2001, 30000, "10x Malformed ASN.1 + 50x Distant Sybil CAMs (5 km away)", {
+                "Defense": "Per-tick admission cap (16/20ms -> EBUSY) + FixedStationTable<32> distance priority",
+                "Invariant": "0 heap allocations; close braking/emergency hazards never evicted",
+            }, "warn")
         elif name == "restart_monolith":
             subprocess.run([str(VM_SCRIPT), "restart-monolith"], capture_output=True, timeout=10)
             self.add_event("BASELINE", "Respawned single-process Monolith baseline on :8948/:9101")
@@ -185,12 +262,19 @@ def make_handler(state: BridgeState):
                 if state.replay_mode and state.replay_frames:
                     frame = state.replay_frames[state.replay_idx % len(state.replay_frames)]
                     state.replay_idx += 1
+                    qnx_field = frame.get("qnx", {})
+                    if isinstance(qnx_field, dict) and "alive" in qnx_field and "data" in qnx_field:
+                        qnx_out = qnx_field
+                    else:
+                        qnx_out = {"alive": True, "data": qnx_field}
                     self.send_json(200, {
                         "mode": "INSPECT_REPLAY",
-                        "qnx": {"alive": True, "data": frame["qnx"]},
-                        "monolith": frame["monolith"],
-                        "secpol": state.secpol_probes,
-                        "timeline": list(state.timeline),
+                        "qnx": qnx_out,
+                        "monolith": frame.get("monolith", {"alive": False, "data": None}),
+                        "secpol": frame.get("secpol", state.secpol_probes),
+                        "timeline": frame.get("timeline", list(state.timeline)),
+                        "traces": frame.get("traces", list(state.trace_frames)),
+                        "slog2": frame.get("slog2", state.slog2_lines),
                         "scenario": frame.get("scenario", "recorded"),
                     })
                     return
@@ -203,6 +287,8 @@ def make_handler(state: BridgeState):
                     "monolith": {"alive": mono_ok, "data": mono_data if mono_ok else None},
                     "secpol": state.secpol_probes,
                     "timeline": list(state.timeline),
+                    "traces": list(state.trace_frames),
+                    "slog2": state.poll_slog2_cached(),
                     "scenario": state.active_scenario,
                 })
                 return
