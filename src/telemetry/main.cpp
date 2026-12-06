@@ -1,0 +1,163 @@
+#include "cits/qnx_os.hpp"
+
+#include <array>
+#include <cerrno>
+#include <csignal>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fcntl.h>
+#include <netinet/in.h>
+#include <poll.h>
+#include <string>
+#include <sys/socket.h>
+#include <unistd.h>
+
+namespace {
+
+using namespace cits::qnx;
+
+volatile sig_atomic_t g_stop = 0;
+
+void handle_signal(int) noexcept {
+    g_stop = 1;
+}
+
+std::string read_dev_file(const char* path) {
+    UniqueFd fd(::open(path, O_RDONLY));
+    if (!fd.valid()) {
+        return "{}";
+    }
+    std::string out;
+    std::array<char, 4096> buf{};
+    for (;;) {
+        const ssize_t n = ::read(fd.get(), buf.data(), buf.size());
+        if (n <= 0) {
+            break;
+        }
+        out.append(buf.data(), static_cast<std::size_t>(n));
+        if (out.size() > 32768U) {
+            break;
+        }
+    }
+    while (!out.empty() && (out.back() == '\n' || out.back() == '\r')) {
+        out.pop_back();
+    }
+    return out.empty() ? "{}" : out;
+}
+
+void send_http_json(int client_fd, int status, const std::string& body) {
+    const char* status_text = (status == 200) ? "OK" : "Not Found";
+    std::string resp;
+    resp.reserve(body.size() + 256U);
+    resp += "HTTP/1.1 ";
+    resp += std::to_string(status);
+    resp += ' ';
+    resp += status_text;
+    resp += "\r\nContent-Type: application/json\r\n"
+            "Access-Control-Allow-Origin: *\r\n"
+            "Cache-Control: no-store\r\n"
+            "Connection: close\r\n"
+            "Content-Length: ";
+    resp += std::to_string(body.size());
+    resp += "\r\n\r\n";
+    resp += body;
+
+    std::size_t sent = 0U;
+    while (sent < resp.size()) {
+        const ssize_t n = ::send(client_fd, resp.data() + sent, resp.size() - sent, 0);
+        if (n <= 0) {
+            break;
+        }
+        sent += static_cast<std::size_t>(n);
+    }
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    std::uint16_t port = 9100U;
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--port") == 0 && i + 1 < argc) {
+            port = static_cast<std::uint16_t>(std::strtoul(argv[++i], nullptr, 10));
+        }
+    }
+
+    std::signal(SIGTERM, handle_signal);
+    std::signal(SIGINT, handle_signal);
+    std::signal(SIGPIPE, SIG_IGN);
+
+    Slog2Logger log;
+    (void)log.init("cits_telemetry");
+
+    UniqueFd srv(::socket(AF_INET, SOCK_STREAM, 0));
+    if (!srv.valid()) {
+        std::perror("cits-telemetry: socket");
+        return 1;
+    }
+    int yes = 1;
+    (void)::setsockopt(srv.get(), SOL_SOCKET, SO_REUSEADDR, &yes, sizeof(yes));
+
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(port);
+    addr.sin_addr.s_addr = htonl(INADDR_ANY);
+    if (::bind(srv.get(), reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
+        std::perror("cits-telemetry: bind");
+        return 2;
+    }
+    if (::listen(srv.get(), 8) != 0) {
+        std::perror("cits-telemetry: listen");
+        return 3;
+    }
+
+    // Drop root permanently to UID 2004 (read-only on /dev/cits/*).
+    constexpr std::array<unsigned, 0> kNoAbilities{};
+    (void)drop_privileges_and_lock(kUidTelemetry, kUidTelemetry, kNoAbilities);
+
+    log.info(40, "cits-telemetry listening port=%u uid=%u",
+             static_cast<unsigned>(port), static_cast<unsigned>(::geteuid()));
+
+    while (!g_stop) {
+        pollfd pfd{srv.get(), POLLIN, 0};
+        if (::poll(&pfd, 1, 200) <= 0) {
+            continue;
+        }
+        UniqueFd client(::accept(srv.get(), nullptr, nullptr));
+        if (!client.valid()) {
+            continue;
+        }
+        timeval tv{1, 0};
+        (void)::setsockopt(client.get(), SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+        (void)::setsockopt(client.get(), SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
+
+        std::array<char, 1024> req{};
+        const ssize_t n = ::recv(client.get(), req.data(), req.size() - 1U, 0);
+        if (n <= 0) {
+            continue;
+        }
+        req[static_cast<std::size_t>(n)] = '\0';
+
+        if (std::strstr(req.data(), "GET /api/snapshot") != nullptr ||
+            std::strstr(req.data(), "GET / ") != nullptr) {
+            const std::string st = read_dev_file(kPathState);
+            const std::string tr = read_dev_file(kPathStations);
+            const std::string mt = read_dev_file(kPathMetrics);
+            std::string body = "{\"mode\":\"qnx-cits\",\"state\":";
+            body += st;
+            body += ",\"tracked\":";
+            body += tr;
+            body += ",\"metrics\":";
+            body += mt;
+            body += "}";
+            send_http_json(client.get(), 200, body);
+        } else if (std::strstr(req.data(), "GET /api/health") != nullptr) {
+            send_http_json(client.get(), 200, "{\"ok\":true}");
+        } else {
+            send_http_json(client.get(), 404, "{\"error\":\"not_found\"}");
+        }
+    }
+
+    return 0;
+}

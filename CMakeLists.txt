@@ -79,3 +79,74 @@ if(CITS_BUILD_TESTS AND NOT CMAKE_SYSTEM_NAME STREQUAL "QNX")
         add_test(NAME cits_zero_alloc_test COMMAND cits_zero_alloc_test)
     endif()
 endif()
+
+# Native QNX OS 8.0 microkernel binaries (compiled with q++ -std=c++20 -D_QNX_SOURCE).
+if(CMAKE_SYSTEM_NAME STREQUAL "QNX")
+    if(DEFINED ENV{QNX_SYSROOT})
+        set(CITS_QNX_SYSROOT "$ENV{QNX_SYSROOT}")
+    else()
+        set(CITS_QNX_SYSROOT "$ENV{HOME}/qnx-sysroot/usr")
+    endif()
+
+    set(VANETZA_QNX_LIBS
+        ${CITS_QNX_SYSROOT}/lib/libvanetza_geonet.a
+        ${CITS_QNX_SYSROOT}/lib/libvanetza_btp.a
+        ${CITS_QNX_SYSROOT}/lib/libvanetza_asn1.a
+        ${CITS_QNX_SYSROOT}/lib/libvanetza_asn1_its.a
+        ${CITS_QNX_SYSROOT}/lib/libvanetza_asn1_support.a
+        ${CITS_QNX_SYSROOT}/lib/libvanetza_net.a
+        ${CITS_QNX_SYSROOT}/lib/libvanetza_common.a
+        ${CITS_QNX_SYSROOT}/lib/libvanetza_access.a
+        ${CITS_QNX_SYSROOT}/lib/libboost_date_time.a
+    )
+
+    add_library(cits_qnx_os STATIC
+        src/qnx_os/qnx_os.cpp
+    )
+    target_include_directories(cits_qnx_os PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+    target_link_libraries(cits_qnx_os PUBLIC cits_domain secpol slog2)
+    target_compile_options(cits_qnx_os PRIVATE ${CITS_STRICT_WARNINGS} -fno-exceptions -fno-rtti)
+
+    add_library(cits_vanetza_decoder STATIC
+        src/parser/vanetza_decoder.cpp
+    )
+    target_include_directories(cits_vanetza_decoder PUBLIC
+        ${CMAKE_CURRENT_SOURCE_DIR}/include
+        ${CITS_QNX_SYSROOT}/include
+        ${CITS_QNX_SYSROOT}/include/vanetza/asn1/support
+    )
+    target_link_libraries(cits_vanetza_decoder PUBLIC cits_domain ${VANETZA_QNX_LIBS})
+    target_compile_options(cits_vanetza_decoder PRIVATE -Wall -Wextra -Werror)
+
+    # [1] cits-advisor: zero-alloc, exception-free 50Hz SCHED_FIFO resource manager (/dev/cits/*)
+    add_executable(cits-advisor src/advisor/main.cpp)
+    target_link_libraries(cits-advisor PRIVATE cits_qnx_os cits_domain secpol slog2 socket)
+    target_compile_options(cits-advisor PRIVATE ${CITS_STRICT_WARNINGS} -fno-exceptions -fno-rtti)
+
+    # [2] cits-parser: sandboxed Vanetza CAM+DENM UDP decoder with 2 MiB main stack (-N 2048K)
+    add_executable(cits-parser src/parser/main.cpp)
+    target_link_libraries(cits-parser PRIVATE cits_vanetza_decoder cits_qnx_os secpol slog2 socket)
+    target_compile_options(cits-parser PRIVATE -Wall -Wextra -Werror)
+    target_link_options(cits-parser PRIVATE -N 2048K)
+
+    # [3] cits-supervisor: single-reactor pulse supervisor (zero blocking waitpid deadlocks)
+    add_executable(cits-supervisor src/supervisor/main.cpp)
+    target_link_libraries(cits-supervisor PRIVATE cits_qnx_os cits_domain secpol slog2)
+    target_compile_options(cits-supervisor PRIVATE ${CITS_STRICT_WARNINGS} -fno-exceptions -fno-rtti)
+
+    # [4] cits-telemetry: read-only /dev/cits/* -> HTTP/JSON bridge on :9100
+    add_executable(cits-telemetry src/telemetry/main.cpp)
+    target_link_libraries(cits-telemetry PRIVATE cits_qnx_os secpol slog2 socket)
+    target_compile_options(cits-telemetry PRIVATE -Wall -Wextra -Werror)
+
+    # [5] cits-egosim: writes deterministic ego pose to /dev/cits/ego
+    add_executable(cits-egosim src/telemetry/ego_sim.cpp)
+    target_link_libraries(cits-egosim PRIVATE cits_qnx_os secpol slog2)
+    target_compile_options(cits-egosim PRIVATE ${CITS_STRICT_WARNINGS} -fno-exceptions -fno-rtti)
+
+    # [6] cits-baseline-monolith: identical Vanetza + Advisor in 1 process (A/B crash baseline)
+    add_executable(cits-baseline-monolith src/monolith/main.cpp)
+    target_link_libraries(cits-baseline-monolith PRIVATE cits_vanetza_decoder cits_qnx_os socket)
+    target_compile_options(cits-baseline-monolith PRIVATE -Wall -Wextra -Werror)
+    target_link_options(cits-baseline-monolith PRIVATE -N 2048K)
+endif()

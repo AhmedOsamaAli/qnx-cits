@@ -1,0 +1,215 @@
+#include "cits/ipc_contract.hpp"
+#include "cits/qnx_os.hpp"
+#include "cits/vanetza_decoder.hpp"
+
+#include <array>
+#include <cerrno>
+#include <csignal>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <fcntl.h>
+#include <netinet/in.h>
+#include <poll.h>
+#include <spawn.h>
+#include <sys/socket.h>
+#include <unistd.h>
+
+namespace {
+
+using namespace cits;
+using namespace cits::ipc;
+using namespace cits::parser;
+using namespace cits::qnx;
+
+volatile sig_atomic_t g_stop = 0;
+
+void handle_signal(int) noexcept {
+    g_stop = 1;
+}
+
+[[noreturn]] void trigger_controlled_sigsegv() noexcept {
+    volatile int* null_ptr = nullptr;
+    *null_ptr = 0xDEAD;
+    ::_exit(139);
+}
+
+int run_breakout_probes() noexcept {
+    std::printf("PARSER_BREAKOUT_PROBES uid=%u secpol=%d\n",
+                static_cast<unsigned>(::geteuid()), is_secpol_enforced() ? 1 : 0);
+
+    // Probe 1: attempt unauthorized write to /data/pwn_probe
+    {
+        const int fd = ::open("/data/pwn_probe", O_CREAT | O_WRONLY | O_TRUNC, 0600);
+        const int e = (fd < 0) ? errno : 0;
+        if (fd >= 0) {
+            ::close(fd);
+            ::unlink("/data/pwn_probe");
+        }
+        std::printf("  probe_write_data: rc=%d errno=%d (%s)\n", fd, e, std::strerror(e));
+    }
+    // Probe 2: attempt unauthorized open of supervisor control node /dev/cits/ctl
+    {
+        const int fd = ::open(kPathCtl, O_RDWR);
+        const int e = (fd < 0) ? errno : 0;
+        if (fd >= 0) {
+            ::close(fd);
+        }
+        std::printf("  probe_open_ctl:   rc=%d errno=%d (%s)\n", fd, e, std::strerror(e));
+    }
+    // Probe 3: attempt unauthorized open of ego pose node /dev/cits/ego
+    {
+        const int fd = ::open(kPathEgo, O_WRONLY);
+        const int e = (fd < 0) ? errno : 0;
+        if (fd >= 0) {
+            ::close(fd);
+        }
+        std::printf("  probe_open_ego:   rc=%d errno=%d (%s)\n", fd, e, std::strerror(e));
+    }
+    // Probe 4: attempt unauthorized posix_spawn("/proc/boot/ksh")
+    {
+        pid_t child = -1;
+        char arg0[] = "ksh";
+        char arg1[] = "-c";
+        char arg2[] = "echo escaped";
+        char* argv[] = {arg0, arg1, arg2, nullptr};
+        const int rc = ::posix_spawn(&child, "/proc/boot/ksh", nullptr, nullptr, argv, nullptr);
+        std::printf("  probe_spawn_ksh:  rc=%d (%s)\n", rc, std::strerror(rc));
+    }
+    std::fflush(stdout);
+    return 0;
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    std::uint32_t epoch = 1U;
+    std::uint16_t udp_port = 8947U;
+    bool allow_fault_inject = false;
+    bool probe_breakout = false;
+
+    for (int i = 1; i < argc; ++i) {
+        if (std::strcmp(argv[i], "--epoch") == 0 && i + 1 < argc) {
+            epoch = static_cast<std::uint32_t>(std::strtoul(argv[++i], nullptr, 10));
+        } else if (std::strcmp(argv[i], "--port") == 0 && i + 1 < argc) {
+            udp_port = static_cast<std::uint16_t>(std::strtoul(argv[++i], nullptr, 10));
+        } else if (std::strcmp(argv[i], "--allow-fault-inject") == 0) {
+            allow_fault_inject = true;
+        } else if (std::strcmp(argv[i], "--probe-breakout") == 0) {
+            probe_breakout = true;
+        }
+    }
+
+    std::signal(SIGTERM, handle_signal);
+    std::signal(SIGINT, handle_signal);
+
+    Slog2Logger log;
+    (void)log.init("cits_parser");
+
+    // Switch permanently to UID/GID 2002 FIRST so /dev/cits/ingest (owned 2002:2002)
+    // and unprivileged UDP port 8947 are opened strictly under the sandboxed UID!
+    constexpr std::array<unsigned, 0> kNoAbilities{};
+    (void)drop_privileges_and_lock(kUidParser, kUidParser, kNoAbilities);
+
+    if (probe_breakout) {
+        return run_breakout_probes();
+    }
+
+    UniqueFd ingest_fd;
+    for (int attempt = 0; attempt < 40 && !ingest_fd.valid(); ++attempt) {
+        ingest_fd.reset(::open(kPathIngest, O_WRONLY));
+        if (!ingest_fd.valid()) {
+            ::usleep(25000);
+        }
+    }
+    if (!ingest_fd.valid()) {
+        std::fprintf(stderr, "cits-parser: cannot open %s as uid=%u: %s\n",
+                     kPathIngest, static_cast<unsigned>(::geteuid()), std::strerror(errno));
+        return 1;
+    }
+
+    UniqueFd udp_fd(::socket(AF_INET, SOCK_DGRAM, 0));
+    if (!udp_fd.valid()) {
+        std::perror("cits-parser: socket");
+        return 2;
+    }
+    int reuse = 1;
+    (void)::setsockopt(udp_fd.get(), SOL_SOCKET, SO_REUSEADDR, &reuse, sizeof(reuse));
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_port = htons(udp_port);
+    addr.sin_addr.s_addr = htonl(INADDR_ANY);
+    if (::bind(udp_fd.get(), reinterpret_cast<sockaddr*>(&addr), sizeof(addr)) != 0) {
+        std::perror("cits-parser: bind");
+        return 3;
+    }
+
+    log.info(10, "cits-parser online epoch=%u port=%u uid=%u fault_inject=%d",
+             epoch, static_cast<unsigned>(udp_port), static_cast<unsigned>(::geteuid()),
+             allow_fault_inject ? 1 : 0);
+
+    std::uint32_t seq_no = 1U;
+    std::uint64_t last_hb_ns = 0ULL;
+    constexpr std::uint64_t kHeartbeatIntervalNs = 100'000'000ULL; // 100 ms
+
+    auto send_heartbeat = [&](std::uint64_t now_ns) noexcept {
+        CitsEventEnvelope hb{};
+        hb.magic = kContractMagic;
+        hb.version = kContractVersion;
+        hb.parser_epoch = epoch;
+        hb.seq_no = seq_no++;
+        hb.rx_mono_ns = now_ns;
+        hb.kind = static_cast<std::uint8_t>(MsgKind::ParserHeartbeat);
+        hb.sig_status = static_cast<std::uint8_t>(SigStatus::UnsignedTestProfile);
+        stamp_crc(hb);
+        (void)send_devctl_in(ingest_fd.get(), kDcmdIngestEvent, hb);
+        last_hb_ns = now_ns;
+    };
+
+    // Immediate startup heartbeat so advisor transitions out of INITIALIZING cleanly.
+    send_heartbeat(monotonic_now_ns());
+
+    std::array<std::byte, 2048> rx_buf{};
+    while (!g_stop) {
+        pollfd pfd{};
+        pfd.fd = udp_fd.get();
+        pfd.events = POLLIN;
+        const int prc = ::poll(&pfd, 1, 50);
+        const std::uint64_t now_ns = monotonic_now_ns();
+
+        if (prc > 0 && (pfd.revents & POLLIN) != 0) {
+            iovec iov{rx_buf.data(), rx_buf.size()};
+            msghdr msg{};
+            msg.msg_iov = &iov;
+            msg.msg_iovlen = 1;
+            const ssize_t n = ::recvmsg(udp_fd.get(), &msg, 0);
+            if (n > 0 && (msg.msg_flags & MSG_TRUNC) == 0) {
+                const auto span = std::span<const std::byte>(
+                    rx_buf.data(), static_cast<std::size_t>(n));
+                const DecodeResult res = decode_udp_frame(
+                    span, epoch, seq_no, now_ns, allow_fault_inject);
+                if (res.outcome == DecodeOutcome::InjectedSigsegv) {
+                    log.warn(11, "CRASH_INJECTION: triggering controlled SIGSEGV in epoch=%u", epoch);
+                    trigger_controlled_sigsegv();
+                } else if (res.outcome == DecodeOutcome::InjectedHang) {
+                    log.warn(12, "HANG_INJECTION: entering simulated hang in epoch=%u", epoch);
+                    while (!g_stop) {
+                        ::pause();
+                    }
+                } else if (res.outcome == DecodeOutcome::DecodedCam ||
+                           res.outcome == DecodeOutcome::DecodedDenm) {
+                    ++seq_no;
+                    (void)send_devctl_in(ingest_fd.get(), kDcmdIngestEvent, res.envelope);
+                    last_hb_ns = now_ns;
+                }
+            }
+        }
+
+        if (now_ns >= last_hb_ns && (now_ns - last_hb_ns) >= kHeartbeatIntervalNs) {
+            send_heartbeat(now_ns);
+        }
+    }
+
+    return 0;
+}
