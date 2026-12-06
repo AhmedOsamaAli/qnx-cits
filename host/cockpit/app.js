@@ -3,8 +3,22 @@ import { HeartbeatScope } from '/scope.js';
 
 const $ = (id) => document.getElementById(id);
 
-const road = new Road3DRenderer($('road-canvas'));
+const road = new Road3DRenderer($('road-canvas'), $('callout-layer'));
 const scope = new HeartbeatScope($('scope-canvas'));
+
+function syncCamButtons(mode) {
+  document.querySelectorAll('.cseg[data-cam]').forEach((b) => {
+    b.classList.toggle('active', b.dataset.cam === mode);
+  });
+}
+road.onCamModeChange = syncCamButtons;
+document.querySelectorAll('.cseg[data-cam]').forEach((b) => {
+  b.addEventListener('click', () => road.setCameraMode(b.dataset.cam));
+});
+const initCam = new URLSearchParams(window.location.search).get('cam');
+if (initCam === 'orbit' || initCam === 'top' || initCam === 'chase') {
+  road.setCameraMode(initCam);
+}
 
 let isReplayMode = false;
 let packetDotX = 134;
@@ -68,6 +82,8 @@ window.addEventListener('keydown', (e) => {
   };
   if (k === 'm') {
     setViewMode(!document.body.classList.contains('mode-cockpit'));
+  } else if (k === 'v') {
+    road.cycleCameraMode();
   } else if (map[k]) {
     triggerScenario(map[k]);
   }

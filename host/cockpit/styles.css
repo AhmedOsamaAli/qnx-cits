@@ -143,7 +143,88 @@ body.mode-cockpit .inspector-pane {
   display: block;
   width: 100%;
   height: 100%;
+  cursor: grab;
 }
+#road-canvas:active { cursor: grabbing; }
+
+.callout-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.v3d-tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border-radius: 4px;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #f4f4f5;
+  background: rgba(9, 11, 16, 0.88);
+  backdrop-filter: blur(6px);
+  border: 1px solid var(--line-strong);
+  white-space: nowrap;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+}
+.v3d-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.tag-danger { border-color: rgba(239, 68, 68, 0.8); }
+.tag-danger .v3d-dot { background: #ef4444; box-shadow: 0 0 8px #ef4444; }
+.tag-warn { border-color: rgba(245, 158, 11, 0.8); }
+.tag-warn .v3d-dot { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
+.tag-info { border-color: rgba(56, 189, 248, 0.85); }
+.tag-info .v3d-dot { background: #38bdf8; box-shadow: 0 0 8px #38bdf8; }
+.tag-ok { border-color: rgba(34, 197, 94, 0.7); }
+.tag-ok .v3d-dot { background: #22c55e; }
+
+.cam-dock {
+  position: absolute;
+  bottom: 10px;
+  right: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  z-index: 4;
+}
+.cam-hint {
+  font-size: 9.5px;
+  color: #9ca3af;
+  letter-spacing: 0.05em;
+  pointer-events: none;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+}
+.cam-pills {
+  display: inline-flex;
+  background: rgba(9, 11, 16, 0.84);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--line-strong);
+  border-radius: 5px;
+  padding: 2px;
+}
+.cseg {
+  border: none;
+  background: transparent;
+  color: var(--text-2);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 600;
+  padding: 4px 8px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.cseg:hover { color: var(--text); }
+.cseg.active { background: #232834; color: #38bdf8; }
 
 /* Single Flex Top Overlay Row — mathematically zero collisions at ANY width */
 .hud-top-row {
@@ -284,9 +365,10 @@ body.mode-cockpit .inspector-pane {
   display: flex;
   gap: 8px;
   font-size: 10px;
-  color: #71717a;
+  color: #9ca3af;
   letter-spacing: 0.04em;
   pointer-events: none;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
 }
 
 /* --- RIGHT DOCKED INSPECTOR --- */
@@ -624,5 +706,5 @@ body.mode-cockpit .inspector-pane {
 }
 @media (max-width: 640px) {
   .hud-alert { flex-basis: 100%; max-width: 100%; }
-  .view-switch { display: none; }
+  .view-switch, .cam-hint { display: none; }
 }

@@ -36,7 +36,8 @@
   <div class="workspace">
     <!-- CENTER-LEFT: DOMINANT 3D PERSPECTIVE HIGHWAY VIEWPORT -->
     <section class="viewport-pane">
-      <canvas id="road-canvas" aria-label="3D perspective highway visualization driven by QNX OS 8.0"></canvas>
+      <canvas id="road-canvas" aria-label="WebGL 3D highway visualization driven by QNX OS 8.0"></canvas>
+      <div id="callout-layer" class="callout-layer" aria-hidden="true"></div>
 
       <!-- Single Non-Colliding Top HUD Overlay Row (Speed | Alert | Kinematics) -->
       <div class="hud-top-row">
@@ -85,6 +86,16 @@
         <span id="hud-source-tag">SOURCE /dev/cits/state · QNX 8.0 x86_64</span>
         <span>·</span>
         <span>DRIVER ADVISORY ONLY</span>
+      </div>
+
+      <!-- Floating Bottom-Right: Interactive 3D Camera Controls (Chase / Orbit / Top Map) -->
+      <div class="cam-dock" role="group" aria-label="3D camera mode">
+        <span class="cam-hint mono">DRAG ORBIT · SCROLL ZOOM</span>
+        <div class="cam-pills">
+          <button class="cseg active" data-cam="chase" title="Dynamic OEM Chase Camera (V)">Chase</button>
+          <button class="cseg" data-cam="orbit" title="360° Free Studio Orbit (V)">Orbit 360°</button>
+          <button class="cseg" data-cam="top" title="Tactical CANoe Top Map (V)">Top Map</button>
+        </div>
       </div>
     </section>
 
