@@ -215,21 +215,22 @@ export class HeartbeatScope {
       let segEnd = segStart + 1;
       while (segEnd < buf.length && stateBuf[segEnd] === st) segEnd++;
       const color = palette[st] || '#71717a';
-      ctx.save();
-      ctx.strokeStyle = color;
-      ctx.lineWidth = st === 0 ? 2.0 : 1.8;
-      ctx.shadowColor = color;
-      ctx.shadowBlur = 6;
-      ctx.beginPath();
       const endIdx = Math.min(buf.length - 1, segEnd);
+      // Fast dual-pass glow (eliminates expensive per-frame 2D canvas Gaussian shadowBlur!)
+      ctx.beginPath();
       for (let i = segStart; i <= endIdx; i++) {
         const x = (i / (buf.length - 1)) * w;
         const y = baseY - buf[i] * amp;
         if (i === segStart) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
+      ctx.globalAlpha = 0.22;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 4.5;
       ctx.stroke();
-      ctx.restore();
+      ctx.globalAlpha = 1.0;
+      ctx.lineWidth = st === 0 ? 2.0 : 1.75;
+      ctx.stroke();
       segStart = segEnd;
     }
   }

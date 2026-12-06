@@ -23,6 +23,8 @@ if (initCam === 'orbit' || initCam === 'top' || initCam === 'chase') {
 let isReplayMode = false;
 let packetDotX = 134;
 let lastTraceHash = '';
+let lastSecpolHash = '';
+let lastSlogHash = '';
 
 // View Mode Toggle (Workbench Split vs Cockpit Focus)
 function setViewMode(cockpit) {
@@ -183,9 +185,13 @@ function renderInspector(traces, secpol, metrics, slog2) {
     }
   }
 
-  $('secpol-list').innerHTML = Object.entries(secpol || {}).map(([k, v]) =>
-    `<div class="audit-row"><span>${k}</span><strong>${v}</strong></div>`
-  ).join('');
+  const spHash = JSON.stringify(secpol || {});
+  if (spHash !== lastSecpolHash) {
+    lastSecpolHash = spHash;
+    $('secpol-list').innerHTML = Object.entries(secpol || {}).map(([k, v]) =>
+      `<div class="audit-row"><span>${k}</span><strong>${v}</strong></div>`
+    ).join('');
+  }
 
   if (metrics) {
     $('metrics-strip').textContent =
@@ -195,7 +201,42 @@ function renderInspector(traces, secpol, metrics, slog2) {
   }
 
   if (slog2 && slog2.length > 0) {
-    $('slog2-view').textContent = slog2.join('\n');
+    const slText = slog2.join('\n');
+    if (slText !== lastSlogHash) {
+      lastSlogHash = slText;
+      $('slog2-view').textContent = slText;
+    }
+  }
+}
+
+function applyLiveData(data) {
+  isReplayMode = data.mode === 'INSPECT_REPLAY';
+  $('mode-label').textContent = isReplayMode ? 'INSPECT · RECORDED QNX 8.0' : 'LIVE QNX OS 8.0';
+  $('live-dot').className = `led ${isReplayMode ? 'led-warn' : 'led-ok'}`;
+  document.querySelectorAll('button[data-scn]').forEach((b) => { b.disabled = isReplayMode; });
+
+  const qnxOk = data.qnx && data.qnx.alive && data.qnx.data;
+  const monoOk = data.monolith && data.monolith.alive && data.monolith.data;
+
+  if (qnxOk) {
+    const { state: st, tracked, metrics } = data.qnx.data;
+    $('jitter-label').textContent = `50 Hz · max jitter ${metrics.max_tick_jitter_us} µs`;
+    $('hud-speed-val').textContent = Math.round((st.ego_speed_cmps || 0) * 0.036);
+    $('hud-stop-val').textContent = `STOP ${(st.ego_stopping_m || 0).toFixed(1)} m`;
+    $('hud-dist').textContent = st.trigger_station_id ? `${st.trigger_distance_m.toFixed(1)} m` : '-- m';
+    $('hud-ttc').textContent = st.trigger_ttc_s !== null ? `${st.trigger_ttc_s.toFixed(2)} s` : '-- s';
+    $('hud-closing').textContent = `${(st.trigger_closing_mps || 0).toFixed(1)} m/s`;
+    $('hud-peers').textContent = `${st.stations_count} / 32`;
+
+    updateHudAlert(st);
+    updateAirlockSvg(st, metrics, monoOk, data.monolith?.data);
+    road.update(st, tracked);
+    scope.pushTelemetry(data.qnx.data, monoOk, data.monolith?.data);
+    renderInspector(data.traces, data.secpol, metrics, data.slog2);
+    const pcapBtn = $('btn-export-pcap');
+    if (pcapBtn && typeof data.pcap_count === 'number') {
+      pcapBtn.textContent = data.pcap_count > 0 ? `↓ Export .pcap (${data.pcap_count})` : '↓ Export .pcap';
+    }
   }
 }
 
@@ -205,41 +246,30 @@ async function pollLive() {
   pollBusy = true;
   try {
     const res = await fetch('/api/live', { cache: 'no-store' });
-    const data = await res.json();
-
-    isReplayMode = data.mode === 'INSPECT_REPLAY';
-    $('mode-label').textContent = isReplayMode ? 'INSPECT · RECORDED QNX 8.0' : 'LIVE QNX OS 8.0';
-    $('live-dot').className = `led ${isReplayMode ? 'led-warn' : 'led-ok'}`;
-    document.querySelectorAll('button[data-scn]').forEach((b) => { b.disabled = isReplayMode; });
-
-    const qnxOk = data.qnx && data.qnx.alive && data.qnx.data;
-    const monoOk = data.monolith && data.monolith.alive && data.monolith.data;
-
-    if (qnxOk) {
-      const { state: st, tracked, metrics } = data.qnx.data;
-      $('jitter-label').textContent = `50 Hz · max jitter ${metrics.max_tick_jitter_us} µs`;
-      $('hud-speed-val').textContent = Math.round((st.ego_speed_cmps || 0) * 0.036);
-      $('hud-stop-val').textContent = `STOP ${(st.ego_stopping_m || 0).toFixed(1)} m`;
-      $('hud-dist').textContent = st.trigger_station_id ? `${st.trigger_distance_m.toFixed(1)} m` : '-- m';
-      $('hud-ttc').textContent = st.trigger_ttc_s !== null ? `${st.trigger_ttc_s.toFixed(2)} s` : '-- s';
-      $('hud-closing').textContent = `${(st.trigger_closing_mps || 0).toFixed(1)} m/s`;
-      $('hud-peers').textContent = `${st.stations_count} / 32`;
-
-      updateHudAlert(st);
-      updateAirlockSvg(st, metrics, monoOk, data.monolith?.data);
-      road.update(st, tracked);
-      scope.pushTelemetry(data.qnx.data, monoOk, data.monolith?.data);
-      renderInspector(data.traces, data.secpol, metrics, data.slog2);
-      const pcapBtn = $('btn-export-pcap');
-      if (pcapBtn && typeof data.pcap_count === 'number') {
-        pcapBtn.textContent = data.pcap_count > 0 ? `↓ Export .pcap (${data.pcap_count})` : '↓ Export .pcap';
-      }
-    }
+    applyLiveData(await res.json());
   } catch (_) {
     $('live-dot').className = 'led led-dead';
   } finally {
     pollBusy = false;
   }
+}
+
+// Prefer single persistent Server-Sent Events (/api/stream) TCP connection -> ZERO TCP connect storms!
+function startStream() {
+  if (typeof EventSource === 'undefined') {
+    pollLive();
+    setInterval(pollLive, 110);
+    return;
+  }
+  const es = new EventSource('/api/stream');
+  es.onmessage = (ev) => {
+    try {
+      applyLiveData(JSON.parse(ev.data));
+    } catch (_) {}
+  };
+  es.onerror = () => {
+    $('live-dot').className = 'led led-dead';
+  };
 }
 
 // 60 FPS animation loop (3D highway + live dual oscilloscope + animated IPC airlock packet)
@@ -256,5 +286,5 @@ function animate(nowMs) {
 }
 
 pollLive();
-setInterval(pollLive, 110);
+startStream();
 requestAnimationFrame(animate);

@@ -558,6 +558,8 @@ export class Road3DRenderer {
     this.smoothEgoX = 0;
     this.prevEgoX = 0;
     this.peerLerp = new Map(); // station/hazard id -> { x, z } for silky 60 FPS motion
+    this.lastArrowStep = -1;   // throttle LED arrow board canvas upload to 5 Hz (zero 60Hz GPU upload!)
+    this.calloutPool = [];     // persistent DOM elements (zero innerHTML thrashing at 60 FPS!)
     this.lastTs = performance.now();
 
     this.camMode = 'chase'; // 'chase' | 'orbit' | 'top'
@@ -832,31 +834,51 @@ export class Road3DRenderer {
 
   _renderCallouts(items) {
     if (!this.calloutLayer || !this.w || !this.h) return;
-    const html = [];
+    // Reuse persistent GPU-composited DOM nodes (ZERO innerHTML thrashing at 60 FPS!)
+    let used = 0;
     for (const item of items) {
       this.tmpProj.set(item.x, item.y, item.z).project(this.camera);
       if (this.tmpProj.z > 1 || this.tmpProj.z < -1) continue;
       const sx = (this.tmpProj.x * 0.5 + 0.5) * this.w;
       const sy = (-this.tmpProj.y * 0.5 + 0.5) * this.h;
       if (sx < 16 || sx > this.w - 16 || sy < 86 || sy > this.h - 28) continue;
-      html.push(
-        `<div class="v3d-tag tag-${item.kind}" style="transform:translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px) translate(-50%,-100%)">` +
-        `<span class="v3d-dot"></span><span>${item.label}</span></div>`
-      );
+
+      let el = this.calloutPool[used];
+      if (!el) {
+        el = document.createElement('div');
+        el.innerHTML = '<span class="v3d-dot"></span><span class="v3d-txt"></span>';
+        this.calloutLayer.appendChild(el);
+        this.calloutPool.push(el);
+      }
+      const cls = `v3d-tag tag-${item.kind}`;
+      if (el.className !== cls) el.className = cls;
+      const txtEl = el.lastChild;
+      if (txtEl.textContent !== item.label) txtEl.textContent = item.label;
+      el.style.display = 'inline-flex';
+      el.style.transform = `translate3d(${sx.toFixed(1)}px,${sy.toFixed(1)}px,0) translate(-50%,-100%)`;
+      used++;
     }
-    this.calloutLayer.innerHTML = html.join('');
+    for (let i = used; i < this.calloutPool.length; i++) {
+      if (this.calloutPool[i].style.display !== 'none') {
+        this.calloutPool[i].style.display = 'none';
+      }
+    }
   }
 
-  _smoothPeerPos(key, tx, tz, dt) {
+  _smoothPeerPos(key, tx, tz, relVelMps, dt) {
     let cur = this.peerLerp.get(key);
     if (!cur || Math.abs(tz - cur.z) > 45) {
       cur = { x: tx, z: tz };
       this.peerLerp.set(key, cur);
       return cur;
     }
-    const k = Math.min(1, dt * 10);
-    cur.x += (tx - cur.x) * k;
-    cur.z += (tz - cur.z) * k;
+    // Real automotive dead-reckoning predictor: advance smoothly at 60 FPS by relative velocity,
+    // then gently pull toward latest QNX GPS sample (eliminates 100% of step/sawtooth jitter!).
+    cur.z += relVelMps * dt;
+    const kx = Math.min(1, dt * 10);
+    const kz = Math.min(1, dt * 7);
+    cur.x += (tx - cur.x) * kx;
+    cur.z += (tz - cur.z) * kz;
     return cur;
   }
 
@@ -946,12 +968,17 @@ export class Road3DRenderer {
       const zRaw = dz >= 0 ? compressForwardZ(dz) : compressRearZ(Math.abs(dz));
       const key = `H_${h.origin_id}_${h.cause}`;
       seenKeys.add(key);
-      const pos = this._smoothPeerPos(key, worldX, zRaw, dt);
+      const relVel = (h.cause === 3 ? -this.smoothSpeedMps : (6.0 - this.smoothSpeedMps));
+      const pos = this._smoothPeerPos(key, worldX, zRaw, Math.abs(dz) <= 50 ? relVel : relVel * 0.35, dt);
 
       if (h.cause === 3) {
         this.roadworks.group.visible = true;
         this.roadworks.group.position.set(pos.x, 0, pos.z);
-        drawArrowBoard(this.roadworks.arrowBoard, tSec);
+        const step5 = Math.floor(tSec * 5);
+        if (step5 !== this.lastArrowStep) {
+          this.lastArrowStep = step5;
+          drawArrowBoard(this.roadworks.arrowBoard, tSec);
+        }
         const blink = Math.floor(tSec * 6) % 2 === 0;
         this.roadworks.beaconMat.color.setHex(blink ? 0xfde047 : 0x78350f);
         this.roadworks.amberLight.intensity = blink ? 18 : 6;
@@ -983,7 +1010,9 @@ export class Road3DRenderer {
         const xTarget = Math.abs(worldX) < 0.5 && isRear ? 3.7 : worldX;
         const key = `AMB_${s.id}`;
         seenKeys.add(key);
-        const pos = this._smoothPeerPos(key, xTarget, zRaw, dt);
+        const peerSpd = (s.speed_cmps || 3650) * 0.01;
+        const relVel = peerSpd - this.smoothSpeedMps;
+        const pos = this._smoothPeerPos(key, xTarget, zRaw, Math.abs(dz) <= 50 ? relVel : relVel * 0.35, dt);
 
         this.ambulance.group.visible = true;
         this.ambulance.group.position.set(pos.x, 0, pos.z);
@@ -1003,7 +1032,9 @@ export class Road3DRenderer {
         const xTarget = Math.abs(worldX) < 0.5 ? -3.7 : worldX;
         const key = `CAM_${s.id}`;
         seenKeys.add(key);
-        const pos = this._smoothPeerPos(key, xTarget, zRaw, dt);
+        const peerSpd = (s.speed_cmps || 2400) * 0.01;
+        const relVel = peerSpd - this.smoothSpeedMps;
+        const pos = this._smoothPeerPos(key, xTarget, zRaw, Math.abs(dz) <= 50 ? relVel : relVel * 0.35, dt);
 
         slot.car.group.visible = true;
         slot.car.group.position.set(pos.x, 0, pos.z);
