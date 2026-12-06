@@ -154,15 +154,15 @@ int main(int argc, char** argv) {
     }
 
     UniqueFd fd(::open(kPathEgo, O_WRONLY));
-    if (!fd.valid()) {
+    if (!fd.valid() && !stdin_mode) {
         std::fprintf(stderr, "cits-egosim: open(%s) as uid=%u failed: %s\n",
                      kPathEgo, static_cast<unsigned>(::geteuid()), std::strerror(errno));
         return 1;
     }
 
     if (stdin_mode) {
-        // Persistent live ego-pose streamer (reads "lat lon speed heading" lines over stdin;
-        // zero process respawns and still zero network access under cits_ego_sim_t secpol!).
+        // Persistent live ego-pose streamer with automatic self-healing reconnect if cits-advisor
+        // ever restarts and invalidates the old /dev/cits/ego channel connection!
         std::array<char, 128> line{};
         while (!g_stop && std::fgets(line.data(), static_cast<int>(line.size()), stdin) != nullptr) {
             long la = lat_1e7;
@@ -179,7 +179,12 @@ int main(int argc, char** argv) {
                 p.speed_cmps = static_cast<std::int32_t>(sp);
                 p.heading_cdeg = static_cast<std::int32_t>(hd);
                 stamp_crc(p);
-                (void)send_devctl_in(fd.get(), kDcmdSetEgoPose, p);
+                if (!fd.valid() || send_devctl_in(fd.get(), kDcmdSetEgoPose, p) != 0) {
+                    fd.reset(::open(kPathEgo, O_WRONLY));
+                    if (fd.valid()) {
+                        (void)send_devctl_in(fd.get(), kDcmdSetEgoPose, p);
+                    }
+                }
             }
         }
         return 0;

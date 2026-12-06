@@ -887,9 +887,12 @@ export class Road3DRenderer {
     this.lastTs = nowMs;
     const tSec = nowMs * 0.001;
 
-    const egoLat = this.state?.ego_lat_1e7 || 481371540;
-    const egoLon = this.state?.ego_lon_1e7 || BASE_LON_1E7;
-    const targetEgoX = Math.max(-4.1, Math.min(4.1, -((egoLon - BASE_LON_1E7) * 1e-7 * 74300.0)));
+    const egoValid = Boolean(this.state && this.state.ego_valid && this.state.ego_lon_1e7);
+    const egoLat = egoValid ? this.state.ego_lat_1e7 : 481371540;
+    const egoLon = egoValid ? this.state.ego_lon_1e7 : BASE_LON_1E7;
+    const targetEgoX = egoValid
+      ? Math.max(-4.1, Math.min(4.1, -((egoLon - BASE_LON_1E7) * 1e-7 * 74300.0)))
+      : 0;
 
     const targetSpeed = this.state ? (this.state.ego_speed_cmps || 0) * 0.01 : 0;
     const targetStop = this.state ? (this.state.ego_stopping_m || 0) : 0;
