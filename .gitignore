@@ -1,0 +1,16 @@
+build*/
+.cache/
+*.o
+*.a
+*.so
+*.so.*
+*.vmdk
+*.ifs
+*.bin
+*.log
+*.pid
+*.sock
+host/cockpit/node_modules/
+host/cockpit/dist/
+.vscode/
+.DS_Store

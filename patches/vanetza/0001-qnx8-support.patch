@@ -1,0 +1,43 @@
+diff --git a/cmake/GoogleTestTargets.cmake b/cmake/GoogleTestTargets.cmake
+index b5fb599..6a571b4 100644
+--- a/cmake/GoogleTestTargets.cmake
++++ b/cmake/GoogleTestTargets.cmake
+@@ -64,3 +64,7 @@ endif()
+ 
+ set_target_properties(download_gtest extract_gtest ${GTest_LIBRARY} ${GTest_MAIN_LIBRARY}
+     PROPERTIES FOLDER "GTest")
++
++if(CMAKE_SYSTEM_NAME STREQUAL "QNX")
++    target_link_libraries(${GTest_LIBRARY} PUBLIC regex)
++endif()
+diff --git a/vanetza/asn1/support/GeneralizedTime.c b/vanetza/asn1/support/GeneralizedTime.c
+index b7e24b2..5064590 100644
+--- a/vanetza/asn1/support/GeneralizedTime.c
++++ b/vanetza/asn1/support/GeneralizedTime.c
+@@ -58,7 +58,7 @@ static struct tm *gmtime_r(const time_t *tloc, struct tm *result) {
+  * Where to look for offset from GMT, Phase I.
+  * Several platforms are known.
+  */
+-#if defined(__FreeBSD__) || defined(__OpenBSD__)    \
++#if defined(__FreeBSD__) || defined(__OpenBSD__) || defined(__QNX__) \
+ 	|| (defined(__GNUC__) && defined(__APPLE_CC__))	\
+ 	|| (defined __GLIBC__ && __GLIBC__ >= 2)
+ #undef	HAVE_TM_GMTOFF
+diff --git a/vanetza/net/CMakeLists.txt b/vanetza/net/CMakeLists.txt
+index 854cb0a..dd14c5c 100644
+--- a/vanetza/net/CMakeLists.txt
++++ b/vanetza/net/CMakeLists.txt
+@@ -14,7 +14,12 @@ set(CXX_SOURCES_POSIX
+     sockaddr.cpp
+ )
+ 
+-option(VANETZA_NET_WITH_POSIX "Build network module with POSIX extension" ${UNIX})
++if(CMAKE_SYSTEM_NAME STREQUAL "QNX")
++    set(_VANETZA_NET_POSIX_DEFAULT OFF)
++else()
++    set(_VANETZA_NET_POSIX_DEFAULT ${UNIX})
++endif()
++option(VANETZA_NET_WITH_POSIX "Build network module with POSIX extension" ${_VANETZA_NET_POSIX_DEFAULT})
+ if(VANETZA_NET_WITH_POSIX)
+     list(APPEND CXX_SOURCES ${CXX_SOURCES_POSIX})
+ endif()
