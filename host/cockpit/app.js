@@ -235,10 +235,13 @@ function renderInspector(traces, secpol, metrics, slog2) {
   }
 
   if (slog2 && slog2.length > 0) {
+    // Ensure newest QNX slog2 lines always appear at the top of the side log!
     const slText = slog2.join('\n');
     if (slText !== lastSlogHash) {
       lastSlogHash = slText;
       $('slog2-view').textContent = slText;
+      const pane = $('itab-slog2');
+      if (pane) pane.scrollTop = 0;
     }
   }
 }
@@ -277,9 +280,27 @@ function applyLiveData(data) {
   $('jitter-label').textContent = `50 Hz · ${lTag} ${rTag} · jitter ${metrics.max_tick_jitter_us} µs`;
   $('hud-speed-val').textContent = Math.round((st.ego_speed_cmps || 0) * 0.036);
   $('hud-stop-val').textContent = `STOP ${(st.ego_stopping_m || 0).toFixed(1)} m`;
-  $('hud-dist').textContent = st.trigger_station_id ? `${st.trigger_distance_m.toFixed(1)} m` : '-- m';
-  $('hud-ttc').textContent = st.trigger_ttc_s !== null ? `${st.trigger_ttc_s.toFixed(2)} s` : '-- s';
-  $('hud-closing').textContent = `${(st.trigger_closing_mps || 0).toFixed(1)} m/s`;
+
+  // Show active hazard kinematics when a warning triggers; otherwise show live NEAREST tracked V2X peer
+  // computed by QNX cits-advisor so DISTANCE / TTC / CLOSING are ALWAYS live and meaningful!
+  const hasTrig = Boolean(st.trigger_station_id);
+  const hasNear = Boolean(st.nearest_station_id);
+  if (hasTrig) {
+    $('hud-dist').textContent = `${st.trigger_distance_m.toFixed(1)} m`;
+    $('hud-ttc').textContent = st.trigger_ttc_s !== null ? `${st.trigger_ttc_s.toFixed(2)} s` : 'HOLD';
+    $('hud-closing').textContent = `${(st.trigger_closing_mps || 0).toFixed(1)} m/s`;
+  } else if (hasNear) {
+    $('hud-dist').textContent = `${(st.nearest_distance_m || 0).toFixed(1)} m`;
+    $('hud-ttc').textContent = st.nearest_ttc_s !== null && st.nearest_ttc_s !== undefined
+      ? `${st.nearest_ttc_s.toFixed(2)} s`
+      : 'SAFE';
+    const cl = st.nearest_closing_mps || 0;
+    $('hud-closing').textContent = `${cl >= 0 ? '+' : ''}${cl.toFixed(1)} m/s`;
+  } else {
+    $('hud-dist').textContent = '-- m';
+    $('hud-ttc').textContent = '-- s';
+    $('hud-closing').textContent = '0.0 m/s';
+  }
   $('hud-peers').textContent = `${st.stations_count} / 32`;
   if (data.maneuver) {
     $('cmd-status').textContent = `${(data.scenario || '').toUpperCase()} · ${data.maneuver}`;
@@ -291,13 +312,15 @@ function applyLiveData(data) {
   scope.pushTelemetry(data.qnx.data, monoOk, data.monolith?.data);
   renderInspector(data.traces, data.secpol, metrics, data.slog2);
 
-  // Subtle rear-approach radar indicator when Ambulance closes behind the steady chase camera!
+  // Rear-approach radar indicator showing ALL closing ambulances behind camera!
   const rPill = $('rear-radar-pill');
   if (rPill) {
-    const amb = (data.sim_frame?.cars || []).find((c) => c.role === 1 && c.z < -12);
-    if (amb) {
+    const rearAmbs = (data.sim_frame?.cars || []).filter((c) => c.role === 1 && c.z < -12).sort((a, b) => b.z - a.z);
+    if (rearAmbs.length > 0) {
       rPill.hidden = false;
-      $('rear-radar-txt').textContent = `AMBULANCE CLOSING REAR LEFT · ${Math.abs(amb.z).toFixed(0)} m · ${Math.round(amb.spd * 3.6)} km/h`;
+      const closest = rearAmbs[0];
+      const prefix = rearAmbs.length > 1 ? `${rearAmbs.length}× AMBULANCE CONVOY` : 'AMBULANCE CLOSING REAR LEFT';
+      $('rear-radar-txt').textContent = `${prefix} · ${Math.abs(closest.z).toFixed(0)} m · ${Math.round(closest.spd * 3.6)} km/h`;
     } else {
       rPill.hidden = true;
     }

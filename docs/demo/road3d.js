@@ -764,19 +764,28 @@ export class Road3DRenderer {
       this.cruisePool.push({ car, rf });
     }
 
-    this.ambulance = buildAmbulance(shadowTex);
-    this.ambulance.group.visible = false;
-    this.scene.add(this.ambulance.group);
-    this.ambRf = buildRfRings(0x38bdf8);
-    this.ambRf.group.visible = false;
-    this.scene.add(this.ambRf.group);
+    // Pre-allocated 3-Ambulance convoy pool & 3-Roadworks staggered zone pool (ZERO runtime allocs!)
+    this.ambulancePool = [];
+    for (let i = 0; i < 3; i++) {
+      const amb = buildAmbulance(shadowTex);
+      amb.group.visible = false;
+      this.scene.add(amb.group);
+      const rf = buildRfRings(0x38bdf8);
+      rf.group.visible = false;
+      this.scene.add(rf.group);
+      this.ambulancePool.push({ amb, rf });
+    }
 
-    this.roadworks = buildRoadworksTruck(shadowTex);
-    this.roadworks.group.visible = false;
-    this.scene.add(this.roadworks.group);
-    this.rwRf = buildRfRings(0xf59e0b);
-    this.rwRf.group.visible = false;
-    this.scene.add(this.rwRf.group);
+    this.roadworksPool = [];
+    for (let i = 0; i < 3; i++) {
+      const rw = buildRoadworksTruck(shadowTex);
+      rw.group.visible = false;
+      this.scene.add(rw.group);
+      const rf = buildRfRings(0xf59e0b);
+      rf.group.visible = false;
+      this.scene.add(rf.group);
+      this.roadworksPool.push({ rw, rf });
+    }
   }
 
   _bindInteractions() {
@@ -961,16 +970,27 @@ export class Road3DRenderer {
       slot.car.group.visible = false;
       slot.rf.group.visible = false;
     }
-    this.ambulance.group.visible = false; this.ambRf.group.visible = false;
-    this.roadworks.group.visible = false; this.rwRf.group.visible = false;
+    for (const slot of this.ambulancePool) {
+      slot.amb.group.visible = false;
+      slot.rf.group.visible = false;
+    }
+    for (const slot of this.roadworksPool) {
+      slot.rw.group.visible = false;
+      slot.rf.group.visible = false;
+    }
 
     const callouts = [];
     const seenKeys = new Set();
+    const step5 = Math.floor(tSec * 5);
+    const updateArrowNow = step5 !== this.lastArrowStep;
+    if (updateArrowNow) this.lastArrowStep = step5;
 
-    // Render from exact 60 Hz C++20 IDM sim_frame when live (butter-smooth 60 FPS, 0 collisions!),
+    // Render from exact 60 Hz C++20 IDM sim_frame when live (butter-smooth 60 FPS, multi-convoy & multi-roadworks!),
     // or fall back seamlessly to QNX tracked stations/hazards in offline recorded replay!
     if (sf && Array.isArray(sf.cars)) {
       let cruiseIdx = 0;
+      let ambIdx = 0;
+      let rwIdx = 0;
       for (const c of sf.cars) {
         const wx = -c.x; // east + -> viewer right (-X); west - -> viewer left (+X)
         const dz = c.z;
@@ -983,32 +1003,30 @@ export class Road3DRenderer {
           this.eeblCar.hazardMat.color.setHex(hazBlink ? 0xf59e0b : 0x3b2406);
           this._updateRf(this.eeblRf, wx, zVis, tSec);
           callouts.push({ x: wx, y: 1.9, z: zVis, kind: 'danger', label: `EEBL #${c.id} · ${distM.toFixed(1)} m` });
-        } else if (c.role === 2) {
-          this.roadworks.group.visible = true;
-          this.roadworks.group.position.set(wx, 0, zVis);
-          const step5 = Math.floor(tSec * 5);
-          if (step5 !== this.lastArrowStep) {
-            this.lastArrowStep = step5;
-            drawArrowBoard(this.roadworks.arrowBoard, tSec);
-          }
-          const blink = Math.floor(tSec * 6) % 2 === 0;
-          this.roadworks.beaconMat.color.setHex(blink ? 0xfde047 : 0x78350f);
-          this.roadworks.amberLight.intensity = blink ? 18 : 6;
-          this._updateRf(this.rwRf, wx, zVis, tSec + 0.3);
+        } else if (c.role === 2 && rwIdx < this.roadworksPool.length) {
+          const slot = this.roadworksPool[rwIdx++];
+          slot.rw.group.visible = true;
+          slot.rw.group.position.set(wx, 0, zVis);
+          if (updateArrowNow) drawArrowBoard(slot.rw.arrowBoard, tSec + rwIdx * 0.25);
+          const blink = Math.floor(tSec * 6 + rwIdx) % 2 === 0;
+          slot.rw.beaconMat.color.setHex(blink ? 0xfde047 : 0x78350f);
+          slot.rw.amberLight.intensity = blink ? 18 : 6;
+          this._updateRf(slot.rf, wx, zVis, tSec + rwIdx * 0.3);
           callouts.push({ x: wx, y: 3.7, z: zVis, kind: 'warn', label: `ROADWORKS #${c.id} · ${distM.toFixed(1)} m` });
-        } else if (c.role === 1) {
-          this.ambulance.group.visible = true;
-          this.ambulance.group.position.set(wx, 0, zVis);
+        } else if (c.role === 1 && ambIdx < this.ambulancePool.length) {
+          const slot = this.ambulancePool[ambIdx++];
+          slot.amb.group.visible = true;
+          slot.amb.group.position.set(wx, 0, zVis);
           const ambWheel = (c.spd * dt) / 0.40;
-          for (const w of this.ambulance.wheels) w.rotation.x += ambWheel;
-          const phase = Math.floor(tSec * 9) % 2 === 0;
-          this.ambulance.blueMat.color.setHex(phase ? 0x38bdf8 : 0x0c2d48);
-          this.ambulance.redMat.color.setHex(!phase ? 0xff2244 : 0x3f0a14);
-          this.ambulance.strobeLight.color.setHex(phase ? 0x38bdf8 : 0xff2244);
-          this.ambulance.strobeLight.intensity = 24;
-          this._updateRf(this.ambRf, wx, zVis, tSec + 0.15);
+          for (const w of slot.amb.wheels) w.rotation.x += ambWheel;
+          const phase = Math.floor(tSec * 9 + ambIdx) % 2 === 0;
+          slot.amb.blueMat.color.setHex(phase ? 0x38bdf8 : 0x0c2d48);
+          slot.amb.redMat.color.setHex(!phase ? 0xff2244 : 0x3f0a14);
+          slot.amb.strobeLight.color.setHex(phase ? 0x38bdf8 : 0xff2244);
+          slot.amb.strobeLight.intensity = 24;
+          this._updateRf(slot.rf, wx, zVis, tSec + ambIdx * 0.2);
           callouts.push({ x: wx, y: 2.95, z: zVis, kind: 'info', label: `AMBULANCE #${c.id} · ${distM.toFixed(1)} m · ${Math.round(c.spd * 3.6)} km/h` });
-        } else if (cruiseIdx < this.cruisePool.length && dz > -52 && dz < 260) {
+        } else if (c.role === 0 && cruiseIdx < this.cruisePool.length && dz > -52 && dz < 260) {
           const slot = this.cruisePool[cruiseIdx++];
           slot.car.group.visible = true;
           slot.car.group.position.set(wx, 0, zVis);
@@ -1020,6 +1038,7 @@ export class Road3DRenderer {
       }
     } else {
       // Static replay fallback from QNX tracked tables
+      let rwIdx = 0;
       for (const h of (this.tracked.hazards || [])) {
         const dz = (h.lat_1e7 - egoLat) * 1e-7 * 111195.0;
         const worldX = -((h.lon_1e7 - BASE_LON_1E7) * 1e-7 * 74300.0);
@@ -1029,14 +1048,14 @@ export class Road3DRenderer {
         const relVel = (h.cause === 3 ? -this.smoothSpeedMps : (2.0 - this.smoothSpeedMps));
         const phys = this._smoothPeerPhysical(key, worldX, dz, relVel, dt);
         const zVis = phys.dz >= 0 ? compressForwardZ(phys.dz) : compressRearZ(Math.abs(phys.dz));
-        if (h.cause === 3) {
-          this.roadworks.group.visible = true;
-          this.roadworks.group.position.set(phys.x, 0, zVis);
-          const step5 = Math.floor(tSec * 5);
-          if (step5 !== this.lastArrowStep) { this.lastArrowStep = step5; drawArrowBoard(this.roadworks.arrowBoard, tSec); }
-          this._updateRf(this.rwRf, phys.x, zVis, tSec + 0.3);
+        if (h.cause === 3 && rwIdx < this.roadworksPool.length) {
+          const slot = this.roadworksPool[rwIdx++];
+          slot.rw.group.visible = true;
+          slot.rw.group.position.set(phys.x, 0, zVis);
+          if (updateArrowNow) drawArrowBoard(slot.rw.arrowBoard, tSec);
+          this._updateRf(slot.rf, phys.x, zVis, tSec + 0.3);
           callouts.push({ x: phys.x, y: 3.7, z: zVis, kind: 'warn', label: `ROADWORKS #${h.origin_id} · ${h.dist_m.toFixed(1)} m` });
-        } else {
+        } else if (h.cause !== 3) {
           this.eeblCar.group.visible = true;
           this.eeblCar.group.position.set(phys.x, 0, zVis);
           this._updateRf(this.eeblRf, phys.x, zVis, tSec);
@@ -1044,18 +1063,20 @@ export class Road3DRenderer {
         }
       }
       let cruiseIdx = 0;
+      let ambIdx = 0;
       for (const s of (this.tracked.stations || [])) {
         if (s.id === 42007 && this.eeblCar.group.visible) continue;
         const dz = (s.lat_1e7 - egoLat) * 1e-7 * 111195.0;
         const worldX = -((s.lon_1e7 - BASE_LON_1E7) * 1e-7 * 74300.0);
         if (dz < -160 || dz > 360) continue;
-        if (s.role === 1) {
+        if (s.role === 1 && ambIdx < this.ambulancePool.length) {
+          const slot = this.ambulancePool[ambIdx++];
           const zVis = dz >= 0 ? compressForwardZ(dz) : compressRearZ(Math.abs(dz));
-          this.ambulance.group.visible = true;
-          this.ambulance.group.position.set(worldX, 0, zVis);
-          this._updateRf(this.ambRf, worldX, zVis, tSec + 0.15);
+          slot.amb.group.visible = true;
+          slot.amb.group.position.set(worldX, 0, zVis);
+          this._updateRf(slot.rf, worldX, zVis, tSec + 0.15);
           callouts.push({ x: worldX, y: 2.95, z: zVis, kind: 'info', label: `AMBULANCE #${s.id} · ${s.dist_m.toFixed(1)} m` });
-        } else if (cruiseIdx < this.cruisePool.length && dz > -52 && dz < 260) {
+        } else if (s.role !== 1 && cruiseIdx < this.cruisePool.length && dz > -52 && dz < 260) {
           const slot = this.cruisePool[cruiseIdx++];
           const zVis = dz >= 0 ? compressForwardZ(dz) : compressRearZ(Math.abs(dz));
           slot.car.group.visible = true;

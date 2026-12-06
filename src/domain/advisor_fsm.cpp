@@ -579,6 +579,22 @@ void AdvisorEngine::recompute_advisory(std::uint64_t now_mono_ns) noexcept {
     bool          left_clear = true;
     bool          right_clear = true;
 
+    std::uint32_t near_station = 0U;
+    double        near_dist = 1e9;
+    double        near_ttc = 0.0;
+    double        near_closing = 0.0;
+    bool          near_has_ttc = false;
+
+    auto track_nearest = [&](std::uint32_t st_id, const kinematics::RelativeKinematics& rk) noexcept {
+        if (rk.distance_m < near_dist) {
+            near_dist = rk.distance_m;
+            near_station = st_id;
+            near_ttc = rk.ttc_sec;
+            near_closing = rk.closing_speed_mps;
+            near_has_ttc = rk.has_ttc;
+        }
+    };
+
     auto update_lane_clearance = [&](const kinematics::RelativeKinematics& rk) noexcept {
         // Real C++20 blind-spot & adjacent-lane collision envelope:
         // Left adjacent lane: lateral in [-5.6m, -1.8m], longitudinal in [-26m, +30m]
@@ -621,6 +637,7 @@ void AdvisorEngine::recompute_advisory(std::uint64_t now_mono_ns) noexcept {
         st.last_ttc_s = rk.ttc_sec;
         st.has_ttc = rk.has_ttc;
         update_lane_clearance(rk);
+        track_nearest(st.station_id, rk);
 
         // Conservative proximity policy when emergency vehicle heading is unknown (<= 150m).
         const bool emg_threat = rk.approaching ||
@@ -674,6 +691,7 @@ void AdvisorEngine::recompute_advisory(std::uint64_t now_mono_ns) noexcept {
         hz.last_ttc_s = rk.ttc_sec;
         hz.has_ttc = rk.has_ttc;
         update_lane_clearance(rk);
+        track_nearest(hz.origin_station_id, rk);
 
         const bool same_lane_ahead = rk.longitudinal_m >= -2.0 && std::abs(rk.lateral_m) <= 2.3;
         if (hz.cause_code == ipc::etsi_cause::kEmergencyVehicle &&
@@ -711,6 +729,11 @@ void AdvisorEngine::recompute_advisory(std::uint64_t now_mono_ns) noexcept {
     snap_.has_trigger_ttc = best_has_ttc;
     snap_.left_lane_clear = left_clear;
     snap_.right_lane_clear = right_clear;
+    snap_.nearest_station_id = near_station;
+    snap_.nearest_distance_m = (near_station != 0U) ? near_dist : 0.0;
+    snap_.nearest_ttc_s = near_ttc;
+    snap_.nearest_closing_mps = near_closing;
+    snap_.has_nearest_ttc = near_has_ttc;
 
     if (best_level >= AdvisoryLevel::EmergencyVehicle) {
         held_level_ = best_level;
@@ -763,6 +786,16 @@ std::size_t AdvisorEngine::format_state_json(std::span<char> out,
     w.key("ego_heading_cdeg"); w.i64(round_scaled(ego_.heading_deg, 100.0)); w.ch(',');
     w.key("left_lane_clear"); w.boolean(snap_.left_lane_clear); w.ch(',');
     w.key("right_lane_clear"); w.boolean(snap_.right_lane_clear); w.ch(',');
+    w.key("nearest_station_id"); w.u64(snap_.nearest_station_id); w.ch(',');
+    w.key("nearest_distance_m"); w.fixed_decimal(round_scaled(snap_.nearest_distance_m, 10.0), 10, 1); w.ch(',');
+    w.key("nearest_ttc_s");
+    if (snap_.has_nearest_ttc) {
+        w.fixed_decimal(round_scaled(snap_.nearest_ttc_s, 100.0), 100, 2);
+    } else {
+        w.null_val();
+    }
+    w.ch(',');
+    w.key("nearest_closing_mps"); w.fixed_decimal(round_scaled(snap_.nearest_closing_mps, 10.0), 10, 1); w.ch(',');
     w.key("stations_count"); w.u64(stations_.size()); w.ch(',');
     w.key("hazards_count"); w.u64(hazards_.size()); w.ch(',');
     w.key("now_mono_ms"); w.u64(now_mono_ns / 1'000'000ULL);

@@ -133,6 +133,11 @@ struct AdvisorySnapshot {
     bool          has_trigger_ttc{false};
     bool          left_lane_clear{true};
     bool          right_lane_clear{true};
+    std::uint32_t nearest_station_id{0};
+    double        nearest_distance_m{0.0};
+    double        nearest_ttc_s{0.0};
+    double        nearest_closing_mps{0.0};
+    bool          has_nearest_ttc{false};
 };
 
 class AdvisorEngine {

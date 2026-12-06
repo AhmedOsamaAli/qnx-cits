@@ -182,7 +182,7 @@ function applyChapter(key) {
     `rej_crc=${mt.rejected_crc}  rej_epoch=${mt.rejected_epoch}  rej_stale=${mt.rejected_stale}  rej_bounds=${mt.rejected_bounds}\n` +
     `denm_cancelled=${mt.hazards_cancelled}  parser_crashes=${mt.parser_crashes}  last_sig=${mt.last_parser_signal}`;
   if (data.slog2 && data.slog2.length > 0) {
-    $('slog2-view').textContent = data.slog2.join('\n');
+    $('slog2-view').textContent = [...data.slog2].reverse().join('\n');
   }
 }
 

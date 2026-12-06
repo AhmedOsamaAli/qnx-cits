@@ -444,8 +444,8 @@ struct ServerContext {
         add_v(sim.bg[0]);
         add_v(sim.bg[1]);
         add_v(sim.eebl);
-        add_v(sim.ambulance);
-        add_v(sim.roadworks);
+        for (const auto& a : sim.ambulances) add_v(a);
+        for (const auto& r : sim.roadworks)  add_v(r);
         out += "]}";
 
         // secpol Audit
@@ -472,9 +472,10 @@ struct ServerContext {
                    "\",\"fields\":" + tr.fields_json + "}";
         }
         out += "],\"slog2\":[";
-        for (std::size_t i = 0; i < slog2_lines.size(); ++i) {
-            if (i > 0) out += ',';
-            out += "\"" + json_escape(slog2_lines[i]) + "\"";
+        // Emit NEWEST slog2 lines FIRST (top of side log) so operators see fresh QNX events immediately!
+        for (std::size_t i = slog2_lines.size(); i > 0; --i) {
+            if (i < slog2_lines.size()) out += ',';
+            out += "\"" + json_escape(slog2_lines[i - 1]) + "\"";
         }
         out += "]}";
         return out;
@@ -507,31 +508,28 @@ struct ServerContext {
 
     bool trigger_scenario(const std::string& name) {
         if (name == "nominal" || name == "eebl" || name == "ambulance" || name == "roadworks" || name == "cancel_denm") {
-            std::uint16_t seq_e = 0, seq_r = 0;
+            std::string desc;
+            std::string active_lbl;
+            std::size_t n_amb = 0, n_rw = 0;
             {
                 std::lock_guard<std::mutex> lk(mu);
-                sim.trigger(name);
-                seq_e = sim.denm_seq_eebl;
-                seq_r = sim.denm_seq_rw;
+                desc = sim.trigger(name);
+                active_lbl = sim.active_scenario;
+                n_amb = sim.active_ambulance_count();
+                n_rw = sim.active_roadworks_count();
             }
-            if (name == "nominal") {
-                push_trace("ETSI CAM", 2001, 41001, "60 Hz C++20 Autobahn cruise · IDM collision-free multi-car traffic",
-                           "{\"Engine\":\"C++20 60Hz IDM\",\"ClosedLoop\":\"QNX CLEAR_NOMINAL -> center lane 90 km/h\"}", "ok");
+            if (name == "nominal" || name == "cancel_denm") {
+                push_trace("ETSI DENM", 2002, 42007, desc,
+                           "{\"Scenario\":\"nominal\",\"Termination\":\"isCancellation(0)\",\"ReplayDefense\":\"60s tombstone\"}", "ok");
             } else if (name == "eebl") {
-                push_trace("ETSI DENM", 2002, 42007,
-                           "EEBL Hard Brake (99/1, ActionID 42007:" + std::to_string(seq_e) + ") · Ego braking",
-                           "{\"Cause\":\"dangerousSituation(99)/EEBL(1)\",\"ClosedLoop\":\"QNX BRAKE_ADVISORY -> Ego brakes 90 -> 7 km/h\"}", "danger");
+                push_trace("ETSI DENM", 2002, 42007, desc,
+                           "{\"ActiveCombo\":\"" + json_escape(active_lbl) + "\",\"Cause\":\"dangerousSituation(99)/EEBL(1)\",\"ClosedLoop\":\"QNX BRAKE_ADVISORY -> Ego brakes 90 -> 7 km/h\"}", "danger");
             } else if (name == "ambulance") {
-                push_trace("ETSI CAM", 2001, 91101,
-                           "Emergency Ambulance overtaking left lane (131 km/h) · Quintic S-curve yield right",
-                           "{\"SpecialVehicleContainer\":\"emergencyContainer (Light+Siren)\",\"ClosedLoop\":\"QNX right_lane_clear + 3s TTC -> smooth yield\"}", "info");
+                push_trace("ETSI CAM", 2001, 91101, desc,
+                           "{\"ActiveCombo\":\"" + json_escape(active_lbl) + "\",\"Ambulances\":" + std::to_string(n_amb) + ",\"ClosedLoop\":\"Emergency corridor left; Ego yields right / holds safe gap\"}", "info");
             } else if (name == "roadworks") {
-                push_trace("ETSI DENM", 2002, 43005,
-                           "Autobahn Roadworks (Cause 3, ActionID 43005:" + std::to_string(seq_r) + ") · Quintic pass left",
-                           "{\"Cause\":\"roadworks(3)\",\"ClosedLoop\":\"QNX left_lane_clear + 3s TTC -> smooth left pass\"}", "warn");
-            } else {
-                push_trace("ETSI DENM", 2002, 42007, "Termination::isCancellation · hazards cleared (60s tombstone)",
-                           "{\"Termination\":\"isCancellation(0)\",\"ReplayDefense\":\"60s ActionID tombstone\"}", "ok");
+                push_trace("ETSI DENM", 2002, 43005, desc,
+                           "{\"ActiveCombo\":\"" + json_escape(active_lbl) + "\",\"RoadworksZones\":" + std::to_string(n_rw) + ",\"ClosedLoop\":\"Unified 3-lane arbitration (yields to Ambulance first if present)\"}", "warn");
             }
             return true;
         }
@@ -817,7 +815,6 @@ int main(int argc, char** argv) {
             std::vector<TrafficSim::PendingDenmCancel> cancels;
             std::vector<std::string> faults;
             std::vector<Vehicle> tx_vehicles;
-            std::uint16_t seq_e = 7, seq_r = 3;
             GpsPoint ego_gps{kBaseLat1e7, kBaseLon1e7};
             std::int32_t ego_spd_cmps = 2500;
             const bool tx_tick = (step_idx % 3 == 0); // 20 Hz real ETSI wire TX (60 Hz / 3)
@@ -833,12 +830,9 @@ int main(int argc, char** argv) {
                 if (tx_tick) {
                     ego_gps = meters_to_gps(0.0, ctx.sim.ego_east_x);
                     ego_spd_cmps = static_cast<std::int32_t>(std::llround(ctx.sim.ego_speed_mps * 100.0));
-                    seq_e = ctx.sim.denm_seq_eebl;
-                    seq_r = ctx.sim.denm_seq_rw;
-                    for (const auto& c : ctx.sim.bg) if (c.active) tx_vehicles.push_back(c);
-                    if (ctx.sim.eebl.active) tx_vehicles.push_back(ctx.sim.eebl);
-                    if (ctx.sim.ambulance.active) tx_vehicles.push_back(ctx.sim.ambulance);
-                    if (ctx.sim.roadworks.active) tx_vehicles.push_back(ctx.sim.roadworks);
+                    ctx.sim.for_each_active_vehicle([&](const Vehicle& v) {
+                        tx_vehicles.push_back(v);
+                    });
                 }
             }
 
@@ -880,11 +874,11 @@ int main(int argc, char** argv) {
                 for (const auto& v : tx_vehicles) {
                     const auto g = meters_to_gps(v.rel_z, v.east_x);
                     if (v.role == 3) {
-                        ctx.send_eth_frame(encode_denm(v.id, seq_e, 99, 1, g.lat_1e7, g.lon_1e7, 60, false));
+                        ctx.send_eth_frame(encode_denm(v.id, v.denm_seq, 99, 1, g.lat_1e7, g.lon_1e7, 60, false));
                         ctx.send_eth_frame(encode_cam(v.id, g.lat_1e7, g.lon_1e7,
                                                       static_cast<std::int32_t>(v.speed_mps * 100.0), -65, gdt, 0));
                     } else if (v.role == 2) {
-                        ctx.send_eth_frame(encode_denm(v.id, seq_r, 3, 0, g.lat_1e7, g.lon_1e7, 3600, false));
+                        ctx.send_eth_frame(encode_denm(v.id, v.denm_seq, 3, 0, g.lat_1e7, g.lon_1e7, 3600, false));
                     } else {
                         ctx.send_eth_frame(encode_cam(v.id, g.lat_1e7, g.lon_1e7,
                                                       static_cast<std::int32_t>(v.speed_mps * 100.0),
