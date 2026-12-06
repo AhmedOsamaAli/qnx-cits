@@ -287,9 +287,21 @@ function applyLiveData(data) {
 
   updateHudAlert(st);
   updateAirlockSvg(st, metrics, monoOk, data.monolith?.data);
-  road.update(st, tracked);
+  road.update(st, tracked, data.sim_frame || null);
   scope.pushTelemetry(data.qnx.data, monoOk, data.monolith?.data);
   renderInspector(data.traces, data.secpol, metrics, data.slog2);
+
+  // Subtle rear-approach radar indicator when Ambulance closes behind the steady chase camera!
+  const rPill = $('rear-radar-pill');
+  if (rPill) {
+    const amb = (data.sim_frame?.cars || []).find((c) => c.role === 1 && c.z < -12);
+    if (amb) {
+      rPill.hidden = false;
+      $('rear-radar-txt').textContent = `AMBULANCE CLOSING REAR LEFT · ${Math.abs(amb.z).toFixed(0)} m · ${Math.round(amb.spd * 3.6)} km/h`;
+    } else {
+      rPill.hidden = true;
+    }
+  }
   const pcapBtn = $('btn-export-pcap');
   if (pcapBtn && typeof data.pcap_count === 'number') {
     pcapBtn.textContent = data.pcap_count > 0 ? `↓ Export .pcap (${data.pcap_count})` : '↓ Export .pcap';

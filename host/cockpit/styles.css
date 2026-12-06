@@ -368,6 +368,33 @@ body.mode-cockpit .inspector-pane {
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
 }
 
+.rear-radar-pill {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 13px;
+  border-radius: 5px;
+  background: rgba(8, 28, 44, 0.94);
+  border: 1px solid rgba(56, 189, 248, 0.8);
+  color: #e0f2fe;
+  font-size: 11px;
+  font-weight: 700;
+  pointer-events: none;
+  z-index: 4;
+}
+.rear-radar-pill[hidden] { display: none; }
+.rear-pulse {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #38bdf8;
+  box-shadow: 0 0 10px #38bdf8;
+}
+
 /* --- RIGHT DOCKED INSPECTOR --- */
 .inspector-pane {
   display: grid;

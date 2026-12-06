@@ -52,6 +52,7 @@ if(CITS_BUILD_TESTS AND NOT CMAKE_SYSTEM_NAME STREQUAL "QNX")
         tests/unit/test_kinematics.cpp
         tests/unit/test_plausibility.cpp
         tests/unit/test_advisor_fsm.cpp
+        tests/unit/test_traffic_sim.cpp
     )
     target_link_libraries(cits_unit_tests PRIVATE cits_domain Catch2::Catch2WithMain)
     target_compile_options(cits_unit_tests PRIVATE ${CITS_STRICT_WARNINGS})
