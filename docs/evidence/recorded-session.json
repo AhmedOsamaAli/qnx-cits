@@ -1,0 +1,439 @@
+[
+  {
+    "scenario": "nominal",
+    "captured_utc": "2026-12-06T14:07:31Z",
+    "qnx": {
+      "mode": "qnx-cits",
+      "state": {
+        "health": "NOMINAL",
+        "advisory": "CLEAR_NOMINAL",
+        "unverified_hold": false,
+        "parser_hung_request": false,
+        "active_epoch": 3,
+        "advisor_gen": 1,
+        "parser_pid": 892930,
+        "tick_count": 8360,
+        "data_age_ms": 34,
+        "trigger_station_id": 0,
+        "trigger_cause": 0,
+        "trigger_sub_cause": 0,
+        "trigger_distance_m": 0.0,
+        "trigger_ttc_s": null,
+        "trigger_closing_mps": 0.0,
+        "ego_stopping_m": 89.6,
+        "ego_valid": true,
+        "ego_lat_1e7": 481371540,
+        "ego_lon_1e7": 115761240,
+        "ego_speed_cmps": 2500,
+        "ego_heading_cdeg": 0,
+        "stations_count": 1,
+        "hazards_count": 0,
+        "now_mono_ms": 176411
+      },
+      "tracked": {
+        "stations": [
+          {
+            "id": 41001,
+            "type": 5,
+            "role": 0,
+            "lat_1e7": 481387740,
+            "lon_1e7": 115761240,
+            "speed_cmps": 2500,
+            "heading_cdeg": 0,
+            "accel_cmps2": 0,
+            "dist_m": 180.1,
+            "age_ms": 34
+          }
+        ],
+        "hazards": []
+      },
+      "metrics": {
+        "tick_count": 8360,
+        "ingest_accepted": 1895,
+        "ingest_rate_limited": 0,
+        "rejected_length": 0,
+        "rejected_crc": 0,
+        "rejected_epoch": 0,
+        "rejected_stale": 0,
+        "rejected_bounds": 0,
+        "rejected_sig": 0,
+        "rejected_other": 0,
+        "stations_evicted": 0,
+        "hazards_cancelled": 1,
+        "hazards_expired": 0,
+        "parser_crashes": 1,
+        "last_parser_signal": 11,
+        "last_recovery_us": 168,
+        "max_tick_jitter_us": 1719
+      }
+    },
+    "monolith": {
+      "alive": true,
+      "data": {
+        "mode": "monolith-baseline",
+        "state": {
+          "health": "NOMINAL",
+          "advisory": "CLEAR_NOMINAL",
+          "unverified_hold": false,
+          "parser_hung_request": false,
+          "active_epoch": 1,
+          "advisor_gen": 1,
+          "parser_pid": 921624,
+          "tick_count": 88,
+          "data_age_ms": 41,
+          "trigger_station_id": 0,
+          "trigger_cause": 0,
+          "trigger_sub_cause": 0,
+          "trigger_distance_m": 0.0,
+          "trigger_ttc_s": null,
+          "trigger_closing_mps": 0.0,
+          "ego_stopping_m": 89.6,
+          "ego_valid": true,
+          "ego_lat_1e7": 481371540,
+          "ego_lon_1e7": 115761240,
+          "ego_speed_cmps": 2500,
+          "ego_heading_cdeg": 0,
+          "stations_count": 1,
+          "hazards_count": 0,
+          "now_mono_ms": 176421
+        },
+        "tracked": {
+          "stations": [
+            {
+              "id": 41001,
+              "type": 5,
+              "role": 0,
+              "lat_1e7": 481387740,
+              "lon_1e7": 115761240,
+              "speed_cmps": 2500,
+              "heading_cdeg": 0,
+              "accel_cmps2": 0,
+              "dist_m": 180.1,
+              "age_ms": 44
+            }
+          ],
+          "hazards": []
+        },
+        "metrics": {
+          "tick_count": 88,
+          "ingest_accepted": 25,
+          "ingest_rate_limited": 0,
+          "rejected_length": 0,
+          "rejected_crc": 0,
+          "rejected_epoch": 0,
+          "rejected_stale": 0,
+          "rejected_bounds": 0,
+          "rejected_sig": 0,
+          "rejected_other": 0,
+          "stations_evicted": 0,
+          "hazards_cancelled": 1,
+          "hazards_expired": 0,
+          "parser_crashes": 0,
+          "last_parser_signal": 0,
+          "last_recovery_us": 0,
+          "max_tick_jitter_us": 0
+        }
+      }
+    }
+  },
+  {
+    "scenario": "eebl",
+    "captured_utc": "2026-12-06T14:07:32Z",
+    "qnx": {
+      "mode": "qnx-cits",
+      "state": {
+        "health": "NOMINAL",
+        "advisory": "BRAKE_ADVISORY",
+        "unverified_hold": false,
+        "parser_hung_request": false,
+        "active_epoch": 3,
+        "advisor_gen": 1,
+        "parser_pid": 892930,
+        "tick_count": 8406,
+        "data_age_ms": 35,
+        "trigger_station_id": 42007,
+        "trigger_cause": 99,
+        "trigger_sub_cause": 1,
+        "trigger_distance_m": 60.0,
+        "trigger_ttc_s": 2.4,
+        "trigger_closing_mps": 25.0,
+        "ego_stopping_m": 89.6,
+        "ego_valid": true,
+        "ego_lat_1e7": 481371540,
+        "ego_lon_1e7": 115761240,
+        "ego_speed_cmps": 2500,
+        "ego_heading_cdeg": 0,
+        "stations_count": 1,
+        "hazards_count": 1,
+        "now_mono_ms": 177331
+      },
+      "tracked": {
+        "stations": [
+          {
+            "id": 41001,
+            "type": 5,
+            "role": 0,
+            "lat_1e7": 481387740,
+            "lon_1e7": 115761240,
+            "speed_cmps": 2500,
+            "heading_cdeg": 0,
+            "accel_cmps2": 0,
+            "dist_m": 180.1,
+            "age_ms": 955
+          }
+        ],
+        "hazards": [
+          {
+            "origin_id": 42007,
+            "seq": 7,
+            "cause": 99,
+            "sub_cause": 1,
+            "lat_1e7": 481376940,
+            "lon_1e7": 115761240,
+            "dist_m": 60.0
+          }
+        ]
+      },
+      "metrics": {
+        "tick_count": 8406,
+        "ingest_accepted": 1906,
+        "ingest_rate_limited": 0,
+        "rejected_length": 0,
+        "rejected_crc": 0,
+        "rejected_epoch": 0,
+        "rejected_stale": 0,
+        "rejected_bounds": 0,
+        "rejected_sig": 0,
+        "rejected_other": 0,
+        "stations_evicted": 0,
+        "hazards_cancelled": 1,
+        "hazards_expired": 0,
+        "parser_crashes": 1,
+        "last_parser_signal": 11,
+        "last_recovery_us": 168,
+        "max_tick_jitter_us": 1719
+      }
+    },
+    "monolith": {
+      "alive": true,
+      "data": {
+        "mode": "monolith-baseline",
+        "state": {
+          "health": "NOMINAL",
+          "advisory": "BRAKE_ADVISORY",
+          "unverified_hold": false,
+          "parser_hung_request": false,
+          "active_epoch": 1,
+          "advisor_gen": 1,
+          "parser_pid": 921624,
+          "tick_count": 128,
+          "data_age_ms": 20,
+          "trigger_station_id": 42007,
+          "trigger_cause": 99,
+          "trigger_sub_cause": 1,
+          "trigger_distance_m": 60.0,
+          "trigger_ttc_s": 2.4,
+          "trigger_closing_mps": 25.0,
+          "ego_stopping_m": 89.6,
+          "ego_valid": true,
+          "ego_lat_1e7": 481371540,
+          "ego_lon_1e7": 115761240,
+          "ego_speed_cmps": 2500,
+          "ego_heading_cdeg": 0,
+          "stations_count": 1,
+          "hazards_count": 1,
+          "now_mono_ms": 177338
+        },
+        "tracked": {
+          "stations": [
+            {
+              "id": 41001,
+              "type": 5,
+              "role": 0,
+              "lat_1e7": 481387740,
+              "lon_1e7": 115761240,
+              "speed_cmps": 2500,
+              "heading_cdeg": 0,
+              "accel_cmps2": 0,
+              "dist_m": 180.1,
+              "age_ms": 962
+            }
+          ],
+          "hazards": [
+            {
+              "origin_id": 42007,
+              "seq": 7,
+              "cause": 99,
+              "sub_cause": 1,
+              "lat_1e7": 481376940,
+              "lon_1e7": 115761240,
+              "dist_m": 60.0
+            }
+          ]
+        },
+        "metrics": {
+          "tick_count": 128,
+          "ingest_accepted": 36,
+          "ingest_rate_limited": 0,
+          "rejected_length": 0,
+          "rejected_crc": 0,
+          "rejected_epoch": 0,
+          "rejected_stale": 0,
+          "rejected_bounds": 0,
+          "rejected_sig": 0,
+          "rejected_other": 0,
+          "stations_evicted": 0,
+          "hazards_cancelled": 1,
+          "hazards_expired": 0,
+          "parser_crashes": 0,
+          "last_parser_signal": 0,
+          "last_recovery_us": 0,
+          "max_tick_jitter_us": 0
+        }
+      }
+    }
+  },
+  {
+    "scenario": "crash_ab",
+    "captured_utc": "2026-12-06T14:07:33Z",
+    "qnx": {
+      "mode": "qnx-cits",
+      "state": {
+        "health": "NOMINAL",
+        "advisory": "BRAKE_ADVISORY",
+        "unverified_hold": false,
+        "parser_hung_request": false,
+        "active_epoch": 5,
+        "advisor_gen": 1,
+        "parser_pid": 1048578,
+        "tick_count": 8436,
+        "data_age_ms": 36,
+        "trigger_station_id": 42007,
+        "trigger_cause": 99,
+        "trigger_sub_cause": 1,
+        "trigger_distance_m": 60.0,
+        "trigger_ttc_s": 2.4,
+        "trigger_closing_mps": 25.0,
+        "ego_stopping_m": 89.6,
+        "ego_valid": true,
+        "ego_lat_1e7": 481371540,
+        "ego_lon_1e7": 115761240,
+        "ego_speed_cmps": 2500,
+        "ego_heading_cdeg": 0,
+        "stations_count": 0,
+        "hazards_count": 1,
+        "now_mono_ms": 177931
+      },
+      "tracked": {
+        "stations": [],
+        "hazards": [
+          {
+            "origin_id": 42007,
+            "seq": 7,
+            "cause": 99,
+            "sub_cause": 1,
+            "lat_1e7": 481376940,
+            "lon_1e7": 115761240,
+            "dist_m": 60.0
+          }
+        ]
+      },
+      "metrics": {
+        "tick_count": 8436,
+        "ingest_accepted": 1913,
+        "ingest_rate_limited": 0,
+        "rejected_length": 0,
+        "rejected_crc": 0,
+        "rejected_epoch": 0,
+        "rejected_stale": 0,
+        "rejected_bounds": 0,
+        "rejected_sig": 0,
+        "rejected_other": 0,
+        "stations_evicted": 0,
+        "hazards_cancelled": 1,
+        "hazards_expired": 0,
+        "parser_crashes": 2,
+        "last_parser_signal": 11,
+        "last_recovery_us": 65,
+        "max_tick_jitter_us": 1719
+      }
+    },
+    "monolith": {
+      "alive": false,
+      "data": null
+    }
+  },
+  {
+    "scenario": "ambulance",
+    "captured_utc": "2026-12-06T14:07:34Z",
+    "qnx": {
+      "mode": "qnx-cits",
+      "state": {
+        "health": "NOMINAL",
+        "advisory": "EMERGENCY_VEHICLE",
+        "unverified_hold": false,
+        "parser_hung_request": false,
+        "active_epoch": 5,
+        "advisor_gen": 1,
+        "parser_pid": 1048578,
+        "tick_count": 8491,
+        "data_age_ms": 37,
+        "trigger_station_id": 91101,
+        "trigger_cause": 95,
+        "trigger_sub_cause": 0,
+        "trigger_distance_m": 111.2,
+        "trigger_ttc_s": 3.47,
+        "trigger_closing_mps": 32.0,
+        "ego_stopping_m": 0.0,
+        "ego_valid": true,
+        "ego_lat_1e7": 481371540,
+        "ego_lon_1e7": 115761240,
+        "ego_speed_cmps": 0,
+        "ego_heading_cdeg": 0,
+        "stations_count": 1,
+        "hazards_count": 0,
+        "now_mono_ms": 179032
+      },
+      "tracked": {
+        "stations": [
+          {
+            "id": 91101,
+            "type": 10,
+            "role": 1,
+            "lat_1e7": 481361540,
+            "lon_1e7": 115761240,
+            "speed_cmps": 3200,
+            "heading_cdeg": 0,
+            "accel_cmps2": 100,
+            "dist_m": 111.2,
+            "age_ms": 146
+          }
+        ],
+        "hazards": []
+      },
+      "metrics": {
+        "tick_count": 8491,
+        "ingest_accepted": 1927,
+        "ingest_rate_limited": 0,
+        "rejected_length": 0,
+        "rejected_crc": 0,
+        "rejected_epoch": 0,
+        "rejected_stale": 0,
+        "rejected_bounds": 0,
+        "rejected_sig": 0,
+        "rejected_other": 0,
+        "stations_evicted": 0,
+        "hazards_cancelled": 2,
+        "hazards_expired": 0,
+        "parser_crashes": 2,
+        "last_parser_signal": 11,
+        "last_recovery_us": 65,
+        "max_tick_jitter_us": 1719
+      }
+    },
+    "monolith": {
+      "alive": false,
+      "data": null
+    }
+  }
+]

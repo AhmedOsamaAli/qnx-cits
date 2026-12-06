@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>QNX-CITS · Crash-Isolated ETSI V2X Safety Advisory</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">QNX</div>
+      <div>
+        <h1>QNX-CITS <span class="sub">ETSI Car2X Safety Advisory</span></h1>
+        <p class="tagline">Crash-Isolated Vanetza V2X Stack on QNX OS 8.0 · Immutable secpol</p>
+      </div>
+    </div>
+    <div class="status-pills">
+      <span id="mode-pill" class="pill pill-live">LIVE QNX 8.0 SECPOL</span>
+      <span id="policy-pill" class="pill pill-mono">policy 0xdd3c6e18</span>
+      <span id="tick-pill" class="pill pill-mono">50 Hz · tick 0</span>
+      <span id="jitter-pill" class="pill pill-mono">jitter 0 µs</span>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- LEFT: Driver Advisory + 2D Highway Corridor -->
+    <section class="panel panel-driver">
+      <div id="advisory-banner" class="advisory-banner banner-unknown">
+        <div class="advisory-icon" id="advisory-icon">!</div>
+        <div class="advisory-text">
+          <div class="advisory-kicker" id="advisory-kicker">INITIALIZING</div>
+          <div class="advisory-title" id="advisory-title">Waiting for QNX 8.0 Telemetry</div>
+          <div class="advisory-detail" id="advisory-detail">Advisory only — not automatic braking or certified safety equipment.</div>
+        </div>
+        <div class="advisory-badge" id="advisory-age">-- ms</div>
+      </div>
+
+      <div class="corridor-card">
+        <div class="card-head">
+          <h2>Live 2D Road Corridor (Authoritative QNX 8.0 State)</h2>
+          <span class="legend">
+            <span><i class="dot dot-ego"></i>Ego Vehicle</span>
+            <span><i class="dot dot-stop"></i>Stopping Zone</span>
+            <span><i class="dot dot-hazard"></i>EEBL / Braking</span>
+            <span><i class="dot dot-amb"></i>Emergency</span>
+            <span><i class="dot dot-rw"></i>Roadworks</span>
+          </span>
+        </div>
+        <svg id="corridor-svg" viewBox="0 0 720 340" role="img" aria-label="2D highway corridor showing ego vehicle, stopping zone, and nearby ETSI V2X vehicles">
+          <defs>
+            <linearGradient id="roadGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#141b24" />
+              <stop offset="100%" stop-color="#0f151d" />
+            </linearGradient>
+            <linearGradient id="stopZoneGrad" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.34" />
+              <stop offset="100%" stop-color="#ef4444" stop-opacity="0.08" />
+            </linearGradient>
+          </defs>
+          <!-- Background & distance markers -->
+          <rect x="0" y="0" width="720" height="340" fill="#0b1017" rx="10" />
+          <!-- Highway asphalt -->
+          <rect x="0" y="76" width="720" height="188" fill="url(#roadGrad)" />
+          <line x1="0" y1="78" x2="720" y2="78" stroke="#334155" stroke-width="2" />
+          <line x1="0" y1="262" x2="720" y2="262" stroke="#334155" stroke-width="2" />
+          <line x1="0" y1="138" x2="720" y2="138" stroke="#334155" stroke-width="1.5" stroke-dasharray="16 14" />
+          <line x1="0" y1="202" x2="720" y2="202" stroke="#334155" stroke-width="1.5" stroke-dasharray="16 14" />
+          <!-- Distance scale ticks (Ego fixed at x=250, 1m = 1.45px -> -150m behind .. +300m ahead) -->
+          <g class="scale-ticks" fill="#64748b" font-size="11" font-family="ui-monospace, monospace">
+            <line x1="105" y1="262" x2="105" y2="274" stroke="#475569" />
+            <text x="105" y="290" text-anchor="middle">-100 m</text>
+            <line x1="250" y1="262" x2="250" y2="274" stroke="#38bdf8" />
+            <text x="250" y="290" text-anchor="middle" fill="#38bdf8">EGO (0 m)</text>
+            <line x1="395" y1="262" x2="395" y2="274" stroke="#475569" />
+            <text x="395" y="290" text-anchor="middle">+100 m</text>
+            <line x1="540" y1="262" x2="540" y2="274" stroke="#475569" />
+            <text x="540" y="290" text-anchor="middle">+200 m</text>
+            <line x1="685" y1="262" x2="685" y2="274" stroke="#475569" />
+            <text x="685" y="290" text-anchor="middle">+300 m</text>
+          </g>
+          <!-- Dynamic stopping zone & forward corridor cone -->
+          <polygon id="corridor-cone" points="250,170 690,82 690,258" fill="#38bdf8" fill-opacity="0.04" />
+          <rect id="stopping-zone" x="266" y="142" width="130" height="56" rx="6" fill="url(#stopZoneGrad)" stroke="#f59e0b" stroke-opacity="0.55" stroke-dasharray="6 4" />
+          <text id="stopping-label" x="331" y="216" text-anchor="middle" fill="#fbbf24" font-size="11" font-weight="600" font-family="ui-monospace, monospace">Stopping: 89.6 m</text>
+          <!-- Ego vehicle -->
+          <g id="ego-car" transform="translate(250,170)">
+            <rect x="-20" y="-12" width="40" height="24" rx="6" fill="#0ea5e9" stroke="#e0f2fe" stroke-width="2" />
+            <polygon points="20,-7 29,0 20,7" fill="#38bdf8" />
+            <text x="0" y="4" text-anchor="middle" fill="#082f49" font-size="9" font-weight="700" font-family="ui-monospace, monospace">EGO</text>
+          </g>
+          <!-- Dynamic peer vehicles & DENM hazards layer -->
+          <g id="entities-layer"></g>
+        </svg>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi">
+          <span class="kpi-label">Ego Speed</span>
+          <span class="kpi-value" id="kpi-ego-speed">-- km/h</span>
+          <span class="kpi-sub" id="kpi-stopping">Stop dist: -- m</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Hazard Distance</span>
+          <span class="kpi-value" id="kpi-dist">-- m</span>
+          <span class="kpi-sub" id="kpi-station">Station: --</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Time-to-Collision</span>
+          <span class="kpi-value" id="kpi-ttc">-- s</span>
+          <span class="kpi-sub" id="kpi-closing">Closing: -- m/s</span>
+        </div>
+        <div class="kpi">
+          <span class="kpi-label">Tracked Peers</span>
+          <span class="kpi-value" id="kpi-peers">0 / 32</span>
+          <span class="kpi-sub" id="kpi-hazards">Active DENMs: 0</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT: A/B Architecture Comparison + Controls + Evidence -->
+    <section class="panel panel-ops">
+      <div class="ab-grid">
+        <div id="card-qnx" class="ab-card ab-healthy">
+          <div class="ab-head">
+            <div>
+              <span class="ab-kicker">ISOLATED MICROKERNEL</span>
+              <h3>QNX-CITS (4 Processes + secpol)</h3>
+            </div>
+            <span id="qnx-alive-badge" class="status-tag tag-ok">ALIVE</span>
+          </div>
+          <div class="proc-rows">
+            <div class="proc-row">
+              <div class="proc-label"><span>cits-advisor</span><small>uid 2003 · FIFO 30</small></div>
+              <strong id="qnx-advisor-stat">50 Hz · Gen 1</strong>
+            </div>
+            <div class="proc-row">
+              <div class="proc-label"><span>cits-parser</span><small>uid 2002 · sandbox</small></div>
+              <strong id="qnx-parser-stat">PID -- · Ep --</strong>
+            </div>
+            <div class="proc-row">
+              <div class="proc-label"><span>Crash / Recovery</span></div>
+              <strong id="qnx-crash-stat">0 faults · 0.0 ms</strong>
+            </div>
+          </div>
+        </div>
+
+        <div id="card-mono" class="ab-card ab-healthy">
+          <div class="ab-head">
+            <div>
+              <span class="ab-kicker">SINGLE-PROCESS BASELINE</span>
+              <h3>Monolith (Same Vanetza Code)</h3>
+            </div>
+            <span id="mono-alive-badge" class="status-tag tag-ok">ALIVE</span>
+          </div>
+          <div class="proc-rows">
+            <div class="proc-row">
+              <div class="proc-label"><span>Process</span><small>shared memory</small></div>
+              <strong id="mono-pid-stat">PID --</strong>
+            </div>
+            <div class="proc-row">
+              <div class="proc-label"><span>Advisory State</span></div>
+              <strong id="mono-adv-stat">--</strong>
+            </div>
+            <div class="proc-row">
+              <div class="proc-label"><span>Crash Survival</span></div>
+              <strong id="mono-crash-stat">1 process (no isolation)</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls-card">
+        <div class="card-head">
+          <h2>Live Linux Vanetza Scenario & Fault Drills</h2>
+          <span id="scenario-status" class="scenario-note">Ready</span>
+        </div>
+        <div class="btn-group">
+          <button class="btn" data-scn="nominal">Normal Cruise (CAM)</button>
+          <button class="btn btn-warn" data-scn="eebl">EEBL Brake (DENM 99/1)</button>
+          <button class="btn btn-info" data-scn="ambulance">Ambulance Behind (CAM)</button>
+          <button class="btn" data-scn="roadworks">Roadworks (DENM 3)</button>
+          <button class="btn" data-scn="cancel_denm">Cancel DENM</button>
+        </div>
+        <div class="btn-group btn-group-faults">
+          <button class="btn btn-danger" data-scn="crash_ab">Inject SIGSEGV (A/B Crash!)</button>
+          <button class="btn btn-warn" data-scn="hang_parser">Inject Parser Hang (250ms)</button>
+          <button class="btn" data-scn="sybil_flood">Malformed + 50 Sybil Flood</button>
+          <button class="btn btn-ghost" data-scn="restart_monolith">Respawn Monolith</button>
+        </div>
+      </div>
+
+      <div class="evidence-card">
+        <div class="tabs">
+          <button class="tab active" data-tab="stations">ETSI Peers & DENMs</button>
+          <button class="tab" data-tab="secpol">secpol EPERM & Metrics</button>
+          <button class="tab" data-tab="timeline">Live Event Timeline</button>
+        </div>
+
+        <div id="tab-stations" class="tab-body active">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Kind / ID</th>
+                <th>Role / Cause</th>
+                <th>Distance</th>
+                <th>Speed / Accel</th>
+                <th>Age</th>
+              </tr>
+            </thead>
+            <tbody id="stations-tbody">
+              <tr><td colspan="5" class="muted">No ETSI stations tracked yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div id="tab-secpol" class="tab-body">
+          <div class="secpol-grid" id="secpol-probes"></div>
+          <div class="metrics-bar" id="metrics-summary"></div>
+        </div>
+
+        <div id="tab-timeline" class="tab-body">
+          <ul class="timeline-list" id="timeline-list"></ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

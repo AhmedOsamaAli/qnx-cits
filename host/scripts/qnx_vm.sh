@@ -1,0 +1,204 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# One-command lifecycle & live verification script for QNX-CITS on QNX OS 8.0 KVM QEMU.
+# Usage: ./host/scripts/qnx_vm.sh [build-image|up|down|status|verify|restart-monolith]
+
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+VM_DIR="${CITS_VM_DIR:-$HOME/qnx-vm-cits}"
+QNX_SDP="${QNX_SDP:-$HOME/qnx800}"
+PEER_BIN="$REPO_DIR/build-host-rel/cits_peer"
+
+SSH_OPTS="-n -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -p 2222"
+
+cmd="${1:-status}"
+
+ensure_sdp() {
+  if [ -z "${QNX_HOST:-}" ]; then
+    # shellcheck disable=SC1091
+    source "$QNX_SDP/qnxsdp-env.sh" >/dev/null
+  fi
+}
+
+vm_running() {
+  [ -f "$VM_DIR/qemu.pid" ] && kill -0 "$(cat "$VM_DIR/qemu.pid")" 2>/dev/null
+}
+
+do_build_image() {
+  ensure_sdp
+  cd "$REPO_DIR"
+  cmake --build build-qnx -j "$(nproc)"
+  rm -rf build-qnx/stage && mkdir -p build-qnx/stage
+  for b in cits-advisor cits-parser cits-supervisor cits-telemetry cits-egosim cits-baseline-monolith; do
+    cp "build-qnx/$b" "build-qnx/stage/$b"
+    ntox86_64-strip "build-qnx/stage/$b"
+  done
+  cp "$QNX_TARGET/x86_64/lib/libstdc++.so.6.0.30" build-qnx/stage/libstdc++.so.6
+  ntox86_64-strip build-qnx/stage/libstdc++.so.6
+
+  cat secpol/base_system.secpol secpol/cits_rules.secpol > secpol/cits_full.secpol
+  secpolcompile -o build-qnx/secpol.bin secpol/cits_full.secpol
+
+  mkdir -p "$VM_DIR/local/snippets"
+  cat > "$VM_DIR/local/snippets/ifs_files.custom" << EOF
+[perms=0755] cits-advisor=$REPO_DIR/build-qnx/stage/cits-advisor
+[perms=0755] cits-parser=$REPO_DIR/build-qnx/stage/cits-parser
+[perms=0755] cits-supervisor=$REPO_DIR/build-qnx/stage/cits-supervisor
+[perms=0755] cits-telemetry=$REPO_DIR/build-qnx/stage/cits-telemetry
+[perms=0755] cits-egosim=$REPO_DIR/build-qnx/stage/cits-egosim
+[perms=0755] cits-baseline-monolith=$REPO_DIR/build-qnx/stage/cits-baseline-monolith
+[perms=0755] libstdc++.so.6=$REPO_DIR/build-qnx/stage/libstdc++.so.6
+EOF
+
+  cd "$VM_DIR"
+  mkqnximage --type=qemu --arch=x86_64 --data-size=512 \
+    --secpol=secure \
+    --policy="$REPO_DIR/secpol/cits_full.secpol" \
+    --ssh-ident="$HOME/.ssh/id_ed25519.pub" \
+    --clean --noprompt
+  echo "QNX_IMAGE_BUILT_OK dir=$VM_DIR"
+}
+
+do_down() {
+  if [ -f "$VM_DIR/qemu.pid" ]; then
+    kill "$(cat "$VM_DIR/qemu.pid")" 2>/dev/null || true
+    rm -f "$VM_DIR/qemu.pid"
+  fi
+  pkill -f "$VM_DIR/output" 2>/dev/null || true
+  echo "QNX_VM_STOPPED"
+}
+
+do_up() {
+  do_down >/dev/null 2>&1 || true
+  sleep 1
+  KVM_FLAGS="-enable-kvm -cpu host,host-phys-bits-limit=39"
+  if [ ! -r /dev/kvm ] || [ ! -w /dev/kvm ]; then
+    KVM_FLAGS=""
+  fi
+  # shellcheck disable=SC2086
+  qemu-system-x86_64 \
+    -daemonize $KVM_FLAGS -smp 4 -m 2G \
+    -drive "file=$VM_DIR/output/disk-qemu.vmdk,if=ide,id=drv0" \
+    -kernel "$VM_DIR/output/ifs.bin" \
+    -object rng-random,filename=/dev/urandom,id=rng0 \
+    -device virtio-rng-pci,rng=rng0 \
+    -netdev user,id=net0,hostfwd=tcp::2222-:22,hostfwd=udp::8947-:8947,hostfwd=udp::8948-:8948,hostfwd=tcp::9100-:9100,hostfwd=tcp::9101-:9101 \
+    -device virtio-net-pci,netdev=net0,mac=52:54:00:91:01:ea \
+    -display none \
+    -serial "file:$VM_DIR/serial.log" \
+    -pidfile "$VM_DIR/qemu.pid"
+
+  for i in $(seq 1 40); do
+    if ssh $SSH_OPTS -o ConnectTimeout=2 root@127.0.0.1 "uname -a" 2>/dev/null; then
+      break
+    fi
+    sleep 1
+  done
+
+  ssh $SSH_OPTS root@127.0.0.1 '
+    on -T cits_supervisor_t /proc/boot/cits-supervisor --bin-dir /proc/boot --allow-fault-inject > /tmp/sup.log 2>&1 &
+    sleep 1
+    on -T cits_ego_sim_t /proc/boot/cits-egosim --speed 2500 --heading 0 --loop >/dev/null 2>&1 &
+    /proc/boot/cits-baseline-monolith --udp-port 8948 --http-port 9101 --allow-fault-inject > /tmp/mono.log 2>&1 &
+    sleep 1
+    cat /tmp/sup.log || true
+    secpol -Q
+  '
+  echo "QNX_CITS_STACK_UP qnx_http=http://127.0.0.1:9100 monolith_http=http://127.0.0.1:9101"
+}
+
+do_restart_monolith() {
+  ssh $SSH_OPTS root@127.0.0.1 '
+    slay -f cits-baseline-monolith 2>/dev/null || true
+    /proc/boot/cits-baseline-monolith --udp-port 8948 --http-port 9101 --allow-fault-inject > /tmp/mono.log 2>&1 &
+    sleep 0.5
+  '
+  echo "MONOLITH_RESTARTED"
+}
+
+do_verify() {
+  mkdir -p "$REPO_DIR/docs/evidence"
+  OUT="$REPO_DIR/docs/evidence/live-qnx-verification.txt"
+  {
+    echo "=== QNX-CITS LIVE VERIFICATION RUN ($(date -u +%Y-%m-%dT%H:%M:%SZ)) ==="
+    ssh $SSH_OPTS root@127.0.0.1 '
+      echo "[GUEST] uname -a:"
+      uname -a
+      echo "[GUEST] secpol -Q:"
+      secpol -Q
+      echo "[GUEST] /dev/cits mounts:"
+      ls -la /dev/cits/
+      echo "[L4.1] Advisor network-isolation probe:"
+      on -T cits_advisor_t /proc/boot/cits-advisor --self-probe-secpol
+      echo "[L4.2] Parser sandbox breakout probes:"
+      on -T cits_parser_t /proc/boot/cits-parser --probe-breakout
+    '
+
+    echo "[L3.1] Normal cruise CAM -> CLEAR_NOMINAL"
+    "$PEER_BIN" --port 8947 --port 8948 --cmd cam-normal --station 41001 --repeat 2
+    sleep 0.3
+    echo "  QNX : $(curl -s http://127.0.0.1:9100/api/snapshot)"
+    echo "  MONO: $(curl -s http://127.0.0.1:9101/api/snapshot)"
+
+    echo "[L3.2] Official ETSI DENM EEBL (Cause 99, SubCause 1, 60m) -> BRAKE_ADVISORY"
+    "$PEER_BIN" --port 8947 --port 8948 --cmd denm-eebl --station 42007 --denm-seq 7 --repeat 2
+    sleep 0.3
+    echo "  QNX : $(curl -s http://127.0.0.1:9100/api/snapshot)"
+    echo "  MONO: $(curl -s http://127.0.0.1:9101/api/snapshot)"
+
+    echo "[L5.1] Simultaneous A/B SIGSEGV Crash Injection (same packet to :8947 & :8948)"
+    "$PEER_BIN" --port 8947 --port 8948 --cmd inject-sigsegv --repeat 1
+    sleep 0.4
+    echo "  QNX (SURVIVED + RECOVERED): $(curl -s http://127.0.0.1:9100/api/snapshot)"
+    if curl -s --max-time 2 http://127.0.0.1:9101/api/snapshot; then
+      echo "  MONO: UNEXPECTEDLY_ALIVE"
+    else
+      echo "  MONO: DEAD_SIGSEGV_CONFIRMED"
+    fi
+
+    echo "[L5.2] DENM ActionID Cancellation + Ambulance Approaching -> EMERGENCY_VEHICLE"
+    "$PEER_BIN" --port 8947 --cmd denm-cancel --station 42007 --denm-seq 7 --repeat 1
+    "$PEER_BIN" --port 8947 --cmd cam-ambulance --station 91101 --repeat 2
+    sleep 0.3
+    echo "  QNX : $(curl -s http://127.0.0.1:9100/api/snapshot)"
+
+    echo "[L5.3] Parser Hang Injection -> 250ms Watchdog -> Supervisor SIGKILL + Respawn"
+    "$PEER_BIN" --port 8947 --cmd inject-hang --repeat 1
+    sleep 0.7
+    echo "  QNX : $(curl -s http://127.0.0.1:9100/api/snapshot)"
+
+    echo "[L5.4] Fresh CAM Hard Braking + Malformed Garbage + 40 Distant Sybil Flood"
+    "$PEER_BIN" --port 8947 --cmd cam-brake --station 42009 --repeat 2
+    "$PEER_BIN" --port 8947 --cmd malformed --repeat 10 --interval-ms 5
+    "$PEER_BIN" --port 8947 --cmd flood-sybil --repeat 40 --interval-ms 10
+    sleep 0.3
+    echo "  QNX : $(curl -s http://127.0.0.1:9100/api/snapshot)"
+
+    echo "[GUEST] Final /dev/cits/metrics & slog2info:"
+    ssh $SSH_OPTS root@127.0.0.1 '
+      cat /dev/cits/metrics
+      slog2info | grep -i cits | tail -n 30 || true
+    '
+  } | tee "$OUT"
+  echo "EVIDENCE_SAVED=$OUT"
+}
+
+case "$cmd" in
+  build-image) do_build_image ;;
+  up) do_up ;;
+  down) do_down ;;
+  restart-monolith) do_restart_monolith ;;
+  verify) do_verify ;;
+  status)
+    if vm_running; then
+      echo "QNX_VM_RUNNING pid=$(cat "$VM_DIR/qemu.pid")"
+      curl -s --max-time 2 http://127.0.0.1:9100/api/snapshot | head -c 300; echo ""
+    else
+      echo "QNX_VM_STOPPED"
+    fi
+    ;;
+  *)
+    echo "Usage: $0 [build-image|up|down|status|verify|restart-monolith]"
+    exit 1
+    ;;
+esac
