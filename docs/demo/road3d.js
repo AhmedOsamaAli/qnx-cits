@@ -47,6 +47,11 @@ function buildStudioEnv(renderer) {
     envScene.add(wall);
   }
   const rt = pmrem.fromScene(envScene, 0.04);
+  // Dispose temporary PMREM studio scene resources (zero WebGL memory leak!)
+  envScene.traverse((obj) => {
+    if (obj.geometry) obj.geometry.dispose();
+    if (obj.material) obj.material.dispose();
+  });
   pmrem.dispose();
   return rt.texture;
 }
@@ -865,20 +870,17 @@ export class Road3DRenderer {
     }
   }
 
-  _smoothPeerPos(key, tx, tz, relVelMps, dt) {
+  _smoothPeerPhysical(key, tx, tdz, relVelMps, dt) {
     let cur = this.peerLerp.get(key);
-    if (!cur || Math.abs(tz - cur.z) > 45) {
-      cur = { x: tx, z: tz };
+    if (!cur || Math.abs(tdz - cur.dz) > 65) {
+      cur = { x: tx, dz: tdz };
       this.peerLerp.set(key, cur);
       return cur;
     }
-    // Real automotive dead-reckoning predictor: advance smoothly at 60 FPS by relative velocity,
-    // then gently pull toward latest QNX GPS sample (eliminates 100% of step/sawtooth jitter!).
-    cur.z += relVelMps * dt;
-    const kx = Math.min(1, dt * 10);
-    const kz = Math.min(1, dt * 7);
-    cur.x += (tx - cur.x) * kx;
-    cur.z += (tz - cur.z) * kz;
+    // Dead-reckon & interpolate strictly in PHYSICAL meters first, THEN compress to 3D Z!
+    cur.dz += relVelMps * dt;
+    cur.x += (tx - cur.x) * Math.min(1, dt * 10);
+    cur.dz += (tdz - cur.dz) * Math.min(1, dt * 7);
     return cur;
   }
 
@@ -963,20 +965,20 @@ export class Road3DRenderer {
     const seenKeys = new Set();
     let hasRearAmb = false;
 
-    // Live DENM hazards (EEBL Hard Brake & Autobahn Roadworks)
+    // Live DENM hazards (EEBL Hard Brake & Autobahn Roadworks — rendered in exact physical lane!)
     for (const h of (this.tracked.hazards || [])) {
       const dz = (h.lat_1e7 - egoLat) * 1e-7 * 111195.0;
       const worldX = -((h.lon_1e7 - BASE_LON_1E7) * 1e-7 * 74300.0);
-      if (dz < -50 || dz > 400) continue;
-      const zRaw = dz >= 0 ? compressForwardZ(dz) : compressRearZ(Math.abs(dz));
+      if (dz < -55 || dz > 400) continue;
       const key = `H_${h.origin_id}_${h.cause}`;
       seenKeys.add(key);
-      const relVel = (h.cause === 3 ? -this.smoothSpeedMps : (6.0 - this.smoothSpeedMps));
-      const pos = this._smoothPeerPos(key, worldX, zRaw, Math.abs(dz) <= 50 ? relVel : relVel * 0.35, dt);
+      const relVel = (h.cause === 3 ? -this.smoothSpeedMps : (2.0 - this.smoothSpeedMps));
+      const phys = this._smoothPeerPhysical(key, worldX, dz, relVel, dt);
+      const zVis = phys.dz >= 0 ? compressForwardZ(phys.dz) : compressRearZ(Math.abs(phys.dz));
 
       if (h.cause === 3) {
         this.roadworks.group.visible = true;
-        this.roadworks.group.position.set(pos.x, 0, pos.z);
+        this.roadworks.group.position.set(phys.x, 0, zVis);
         const step5 = Math.floor(tSec * 5);
         if (step5 !== this.lastArrowStep) {
           this.lastArrowStep = step5;
@@ -985,22 +987,21 @@ export class Road3DRenderer {
         const blink = Math.floor(tSec * 6) % 2 === 0;
         this.roadworks.beaconMat.color.setHex(blink ? 0xfde047 : 0x78350f);
         this.roadworks.amberLight.intensity = blink ? 18 : 6;
-        this._updateRf(this.rwRf, pos.x, pos.z, tSec + 0.3);
-        callouts.push({ x: pos.x, y: 3.7, z: pos.z, kind: 'warn', label: `ROADWORKS #${h.origin_id} · ${h.dist_m.toFixed(1)} m` });
+        this._updateRf(this.rwRf, phys.x, zVis, tSec + 0.3);
+        callouts.push({ x: phys.x, y: 3.7, z: zVis, kind: 'warn', label: `ROADWORKS #${h.origin_id} · ${h.dist_m.toFixed(1)} m` });
       } else {
         this.eeblCar.group.visible = true;
-        this.eeblCar.group.position.set(pos.x, 0, pos.z);
+        this.eeblCar.group.position.set(phys.x, 0, zVis);
         const hazBlink = Math.floor(tSec * 4.5) % 2 === 0;
         this.eeblCar.hazardMat.color.setHex(hazBlink ? 0xf59e0b : 0x3b2406);
-        this._updateRf(this.eeblRf, pos.x, pos.z, tSec);
-        callouts.push({ x: pos.x, y: 1.9, z: pos.z, kind: 'danger', label: `EEBL #${h.origin_id} · ${h.dist_m.toFixed(1)} m` });
+        this._updateRf(this.eeblRf, phys.x, zVis, tSec);
+        callouts.push({ x: phys.x, y: 1.9, z: zVis, kind: 'danger', label: `EEBL #${h.origin_id} · ${h.dist_m.toFixed(1)} m` });
       }
     }
 
-    // Live CAM peers (European Rescue Ambulance + up to 4 simultaneous cruising Autobahn sedans!)
+    // Live CAM peers (rendered strictly in their true QNX-reported lanes — ZERO lane warping!)
     let cruiseIdx = 0;
     for (const s of (this.tracked.stations || [])) {
-      // Skip duplicate CAM for active EEBL lead car (already rendered with DENM hazard visuals)
       if (s.id === 42007 && this.eeblCar.group.visible) continue;
       const dz = (s.lat_1e7 - egoLat) * 1e-7 * 111195.0;
       const worldX = -((s.lon_1e7 - BASE_LON_1E7) * 1e-7 * 74300.0);
@@ -1009,42 +1010,38 @@ export class Road3DRenderer {
       if (s.role === 1) {
         const isRear = dz < -4.0;
         if (isRear) hasRearAmb = true;
-        const zRaw = dz >= 0 ? compressForwardZ(dz) : compressRearZ(Math.abs(dz));
-        const xTarget = Math.abs(worldX) < 0.5 && isRear ? 3.7 : worldX;
         const key = `AMB_${s.id}`;
         seenKeys.add(key);
         const peerSpd = (s.speed_cmps || 3650) * 0.01;
-        const relVel = peerSpd - this.smoothSpeedMps;
-        const pos = this._smoothPeerPos(key, xTarget, zRaw, Math.abs(dz) <= 50 ? relVel : relVel * 0.35, dt);
+        const phys = this._smoothPeerPhysical(key, worldX, dz, peerSpd - this.smoothSpeedMps, dt);
+        const zVis = phys.dz >= 0 ? compressForwardZ(phys.dz) : compressRearZ(Math.abs(phys.dz));
 
         this.ambulance.group.visible = true;
-        this.ambulance.group.position.set(pos.x, 0, pos.z);
-        const ambWheel = ((s.speed_cmps || 3200) * 0.01 * dt) / 0.40;
+        this.ambulance.group.position.set(phys.x, 0, zVis);
+        const ambWheel = (peerSpd * dt) / 0.40;
         for (const w of this.ambulance.wheels) w.rotation.x += ambWheel;
         const phase = Math.floor(tSec * 9) % 2 === 0;
         this.ambulance.blueMat.color.setHex(phase ? 0x38bdf8 : 0x0c2d48);
         this.ambulance.redMat.color.setHex(!phase ? 0xff2244 : 0x3f0a14);
         this.ambulance.strobeLight.color.setHex(phase ? 0x38bdf8 : 0xff2244);
         this.ambulance.strobeLight.intensity = 24;
-        this._updateRf(this.ambRf, pos.x, pos.z, tSec + 0.15);
+        this._updateRf(this.ambRf, phys.x, zVis, tSec + 0.15);
         const kph = Math.round((s.speed_cmps || 0) * 0.036);
-        callouts.push({ x: pos.x, y: 2.95, z: pos.z, kind: 'info', label: `AMBULANCE #${s.id} · ${s.dist_m.toFixed(1)} m · ${kph} km/h` });
-      } else if (cruiseIdx < this.cruisePool.length && dz > -45 && dz < 260) {
+        callouts.push({ x: phys.x, y: 2.95, z: zVis, kind: 'info', label: `AMBULANCE #${s.id} · ${s.dist_m.toFixed(1)} m · ${kph} km/h` });
+      } else if (cruiseIdx < this.cruisePool.length && dz > -52 && dz < 260) {
         const slot = this.cruisePool[cruiseIdx++];
-        const zRaw = dz >= 0 ? compressForwardZ(dz) : compressRearZ(Math.abs(dz));
-        const xTarget = Math.abs(worldX) < 0.5 ? -3.7 : worldX;
         const key = `CAM_${s.id}`;
         seenKeys.add(key);
         const peerSpd = (s.speed_cmps || 2400) * 0.01;
-        const relVel = peerSpd - this.smoothSpeedMps;
-        const pos = this._smoothPeerPos(key, xTarget, zRaw, Math.abs(dz) <= 50 ? relVel : relVel * 0.35, dt);
+        const phys = this._smoothPeerPhysical(key, worldX, dz, peerSpd - this.smoothSpeedMps, dt);
+        const zVis = phys.dz >= 0 ? compressForwardZ(phys.dz) : compressRearZ(Math.abs(phys.dz));
 
         slot.car.group.visible = true;
-        slot.car.group.position.set(pos.x, 0, pos.z);
-        const cw = ((s.speed_cmps || 2400) * 0.01 * dt) / 0.35;
+        slot.car.group.position.set(phys.x, 0, zVis);
+        const cw = (peerSpd * dt) / 0.35;
         for (const w of slot.car.wheels) w.rotation.x += cw;
-        this._updateRf(slot.rf, pos.x, pos.z, tSec + cruiseIdx * 0.35);
-        callouts.push({ x: pos.x, y: 1.9, z: pos.z, kind: 'ok', label: `CAM #${s.id} · ${s.dist_m.toFixed(1)} m` });
+        this._updateRf(slot.rf, phys.x, zVis, tSec + cruiseIdx * 0.35);
+        callouts.push({ x: phys.x, y: 1.9, z: zVis, kind: 'ok', label: `CAM #${s.id} · ${s.dist_m.toFixed(1)} m` });
       }
     }
 

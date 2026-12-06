@@ -103,6 +103,9 @@ RelativeKinematics evaluate_relative(const Pose& ego, const Pose& target) noexce
 
     if (ego.has_heading) {
         out.rel_bearing_deg = wrap_angle_180(out.bearing_ego_to_target_deg - ego.heading_deg);
+        const double rel_rad = out.rel_bearing_deg * kDegToRad;
+        out.longitudinal_m = out.distance_m * std::cos(rel_rad);
+        out.lateral_m = out.distance_m * std::sin(rel_rad);
         out.in_forward_corridor = (out.distance_m <= kCoincidentEpsilonMeters) ||
                                   (std::abs(out.rel_bearing_deg) <= kForwardCorridorHalfDeg);
     }

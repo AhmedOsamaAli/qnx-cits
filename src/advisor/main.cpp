@@ -51,11 +51,11 @@ struct AdvisorRuntime {
     bool          strict_uid_check{true};
     bool          secpol_active{false};
     std::uint64_t last_tick_ns{0ULL};
-    std::array<char, 2048> state_json{};
-    std::size_t            state_json_len{0U};
-    std::array<char, 8192> stations_json{};
-    std::size_t            stations_json_len{0U};
-    std::array<char, 1024> metrics_json{};
+    std::array<char, 2048>  state_json{};
+    std::size_t             state_json_len{0U};
+    std::array<char, 16384> stations_json{};
+    std::size_t             stations_json_len{0U};
+    std::array<char, 1024>  metrics_json{};
     std::size_t            metrics_json_len{0U};
     iofunc_mount_t         mount{};
     std::array<CitsNodeAttr, 6> nodes{};
@@ -118,14 +118,12 @@ int io_read_handler(resmgr_context_t* ctp, io_read_t* msg, RESMGR_OCB_T* ocb) no
 }
 
 int check_client_uid(resmgr_context_t* ctp, uid_t expected_uid, bool allow_root) noexcept {
-    struct _client_info* info = nullptr;
-    const int rc = iofunc_client_info_ext(ctp, 0, &info, 0);
-    if (rc != EOK || info == nullptr) {
+    // Zero-allocation stack-resident QNX kernel credential check (no heap alloc on hot path!).
+    struct _client_info info{};
+    if (::ConnectClientInfo(ctp->info.scoid, &info, 0) != 0) {
         return EACCES;
     }
-    const uid_t euid = info->cred.euid;
-    iofunc_client_info_ext_free(&info);
-
+    const uid_t euid = info.cred.euid;
     if (euid == expected_uid) {
         return EOK;
     }
@@ -133,6 +131,19 @@ int check_client_uid(resmgr_context_t* ctp, uid_t expected_uid, bool allow_root)
         return EOK;
     }
     return EPERM;
+}
+
+int io_ro_metadata_deny(resmgr_context_t*, io_chmod_t*, RESMGR_OCB_T*) noexcept {
+    return EROFS;
+}
+int io_chown_deny(resmgr_context_t*, io_chown_t*, RESMGR_OCB_T*) noexcept {
+    return EROFS;
+}
+int io_utime_deny(resmgr_context_t*, io_utime_t*, RESMGR_OCB_T*) noexcept {
+    return EROFS;
+}
+int io_acl_deny(resmgr_context_t*, io_acl_t*, RESMGR_OCB_T*) noexcept {
+    return EROFS;
 }
 
 int io_devctl_handler(resmgr_context_t* ctp, io_devctl_t* msg, RESMGR_OCB_T* ocb) noexcept {
@@ -144,6 +155,11 @@ int io_devctl_handler(resmgr_context_t* ctp, io_devctl_t* msg, RESMGR_OCB_T* ocb
     const auto* node = reinterpret_cast<const CitsNodeAttr*>(ocb->attr);
     const int dcmd = msg->i.dcmd;
     const std::size_t nbytes = static_cast<std::size_t>(msg->i.nbytes);
+    // Validate actual received IPC message size before trusting client-supplied nbytes!
+    const std::size_t recv_size = (ctp->size > 0) ? static_cast<std::size_t>(ctp->size) : 0U;
+    if (recv_size < sizeof(msg->i) || (recv_size - sizeof(msg->i)) < nbytes) {
+        return EINVAL;
+    }
     void* data_ptr = _DEVCTL_DATA(msg->i);
     const std::uint64_t now_ns = monotonic_now_ns();
 
@@ -163,15 +179,15 @@ int io_devctl_handler(resmgr_context_t* ctp, io_devctl_t* msg, RESMGR_OCB_T* ocb
         const auto raw = std::span<const std::byte>(
             reinterpret_cast<const std::byte*>(data_ptr), nbytes);
         const auto res = g_rt.engine.on_ingest(raw, now_ns);
-        refresh_json_snapshots(now_ns);
         std::memset(&msg->o, 0, sizeof(msg->o));
         if (!res) {
             if (res.error() == Err::RateLimited) {
                 return EBUSY;
             }
-            msg->o.ret_val = static_cast<std::int32_t>(res.error());
-            return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o));
+            return EINVAL;
         }
+        // Only rebuild JSON snapshots on accepted ingests (flood rejects cost O(1)!).
+        refresh_json_snapshots(now_ns);
         msg->o.ret_val = 0;
         return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o));
     }
@@ -192,9 +208,12 @@ int io_devctl_handler(resmgr_context_t* ctp, io_devctl_t* msg, RESMGR_OCB_T* ocb
         const auto raw = std::span<const std::byte>(
             reinterpret_cast<const std::byte*>(data_ptr), nbytes);
         const auto res = g_rt.engine.on_ego_pose(raw, now_ns);
+        if (!res) {
+            return EINVAL;
+        }
         refresh_json_snapshots(now_ns);
         std::memset(&msg->o, 0, sizeof(msg->o));
-        msg->o.ret_val = res ? 0 : static_cast<std::int32_t>(res.error());
+        msg->o.ret_val = 0;
         return _RESMGR_PTR(ctp, &msg->o, sizeof(msg->o));
     }
 
@@ -313,6 +332,11 @@ int main(int argc, char** argv) {
     iofunc_func_init(_RESMGR_CONNECT_NFUNCS, &connect_funcs, _RESMGR_IO_NFUNCS, &io_funcs);
     io_funcs.read = io_read_handler;
     io_funcs.devctl = io_devctl_handler;
+    // Block all runtime metadata/ACL mutations (prevents fchmod(0000) & iofunc_acl heap allocs!).
+    io_funcs.chmod = io_ro_metadata_deny;
+    io_funcs.chown = io_chown_deny;
+    io_funcs.utime = io_utime_deny;
+    io_funcs.acl = io_acl_deny;
 
     // Enable ACL support on mount so secpol_resmgr_attach() can install policy ACLs.
     std::memset(&g_rt.mount, 0, sizeof(g_rt.mount));
@@ -334,9 +358,9 @@ int main(int argc, char** argv) {
         {kPathState,    NodeKind::State,    S_IFCHR | 0444, kUidAdvisor},
         {kPathStations, NodeKind::Stations, S_IFCHR | 0444, kUidAdvisor},
         {kPathMetrics,  NodeKind::Metrics,  S_IFCHR | 0444, kUidAdvisor},
-        {kPathIngest,   NodeKind::Ingest,   S_IFCHR | 0220, kUidParser},
-        {kPathCtl,      NodeKind::Ctl,      S_IFCHR | 0660, kUidSupervisor},
-        {kPathEgo,      NodeKind::Ego,      S_IFCHR | 0220, kUidEgoSim},
+        {kPathIngest,   NodeKind::Ingest,   S_IFCHR | 0220, kUidAdvisor},
+        {kPathCtl,      NodeKind::Ctl,      S_IFCHR | 0660, kUidAdvisor},
+        {kPathEgo,      NodeKind::Ego,      S_IFCHR | 0220, kUidAdvisor},
     }};
 
     for (std::size_t i = 0; i < kSpecs.size(); ++i) {
@@ -389,12 +413,18 @@ int main(int argc, char** argv) {
         return 6;
     }
 
-    // Raise to SCHED_FIFO 30, permanently lock out PATHSPACE, and drop root to UID 2003.
+    // Raise to SCHED_FIFO 30, drop root to UID 2003, and transition to locked runtime secpol type
+    // cits_advisor_t__run (permanently shedding pathspace, public_channel, prot_exec, map_fixed!).
     (void)set_realtime_fifo(kAdvisorFifoPrio);
     (void)lock_out_pathspace();
     constexpr std::array<unsigned, 1> kKeepAdvisor = {{PROCMGR_AID_PRIORITY}};
-    if (!drop_privileges_and_lock(kUidAdvisor, kUidAdvisor, kKeepAdvisor)) {
-        g_rt.log.warn(3, "privilege drop note: uid=%u", static_cast<unsigned>(::geteuid()));
+    if (!drop_privileges_and_lock(kUidAdvisor, kUidAdvisor, kKeepAdvisor) &&
+        ::geteuid() != kUidAdvisor) {
+        g_rt.log.crit(3, "fatal: failed to drop privileges to uid=%u", static_cast<unsigned>(kUidAdvisor));
+        return 8;
+    }
+    if (g_rt.secpol_active) {
+        (void)::secpol_transition_type(nullptr, "run", 0);
     }
 
     refresh_json_snapshots(monotonic_now_ns());
@@ -422,13 +452,14 @@ int main(int argc, char** argv) {
                   static_cast<unsigned>(::geteuid()));
 
     while (!g_stop) {
-        ctp = ::dispatch_block(ctp);
-        if (ctp == nullptr) {
+        dispatch_context_t* next = ::dispatch_block(ctp);
+        if (next == nullptr) {
             if (errno == EINTR) {
-                continue;
+                continue; // Keep original ctp intact on EINTR!
             }
             break;
         }
+        ctp = next;
         (void)::dispatch_handler(ctp);
     }
 

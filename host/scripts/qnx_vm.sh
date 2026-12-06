@@ -85,7 +85,7 @@ do_up() {
     -kernel "$VM_DIR/output/ifs.bin" \
     -object rng-random,filename=/dev/urandom,id=rng0 \
     -device virtio-rng-pci,rng=rng0 \
-    -netdev user,id=net0,hostfwd=tcp::2222-:22,hostfwd=udp::8947-:8947,hostfwd=udp::8948-:8948,hostfwd=tcp::9100-:9100,hostfwd=tcp::9101-:9101 \
+    -netdev user,id=net0,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=udp:127.0.0.1:8947-:8947,hostfwd=udp:127.0.0.1:8948-:8948,hostfwd=tcp:127.0.0.1:9100-:9100,hostfwd=tcp:127.0.0.1:9101-:9101 \
     -device virtio-net-pci,netdev=net0,mac=52:54:00:91:01:ea \
     -display none \
     -serial "file:$VM_DIR/serial.log" \
@@ -102,7 +102,7 @@ do_up() {
     on -T cits_supervisor_t /proc/boot/cits-supervisor --bin-dir /proc/boot --allow-fault-inject > /tmp/sup.log 2>&1 &
     sleep 1
     on -T cits_ego_sim_t /proc/boot/cits-egosim --speed 2500 --heading 0 --loop >/dev/null 2>&1 &
-    /proc/boot/cits-baseline-monolith --udp-port 8948 --http-port 9101 --allow-fault-inject > /tmp/mono.log 2>&1 &
+    on -T cits_monolith_t /proc/boot/cits-baseline-monolith --udp-port 8948 --http-port 9101 --allow-fault-inject > /tmp/mono.log 2>&1 &
     sleep 1
     cat /tmp/sup.log || true
     secpol -Q
@@ -113,7 +113,7 @@ do_up() {
 do_restart_monolith() {
   ssh $SSH_OPTS root@127.0.0.1 '
     slay -f cits-baseline-monolith 2>/dev/null || true
-    /proc/boot/cits-baseline-monolith --udp-port 8948 --http-port 9101 --allow-fault-inject > /tmp/mono.log 2>&1 &
+    on -T cits_monolith_t /proc/boot/cits-baseline-monolith --udp-port 8948 --http-port 9101 --allow-fault-inject > /tmp/mono.log 2>&1 &
     sleep 0.5
   '
   echo "MONOLITH_RESTARTED"

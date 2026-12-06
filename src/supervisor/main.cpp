@@ -33,12 +33,19 @@ inline constexpr int          kSupervisorFifoPrio = 25;
 
 inline constexpr std::size_t   kCrashWindowMax     = 5U;
 inline constexpr std::uint64_t kCrashWindowNs      = 10'000'000'000ULL; // 10 s
+inline constexpr std::uint64_t kLockoutCooldownNs  = 8'000'000'000ULL;  // 8 s cooldown before clean recovery
 inline constexpr std::uint64_t kAdvisorHangLimitNs = 500'000'000ULL;    // 500 ms
+inline constexpr std::uint64_t kDevctlTimeoutNs    = 200'000'000ULL;    // 200 ms QNX TimerTimeout
 
 volatile sig_atomic_t g_stop = 0;
+volatile sig_atomic_t g_unlock_req = 0;
 
 void handle_signal(int) noexcept {
     g_stop = 1;
+}
+
+void handle_unlock_signal(int) noexcept {
+    g_unlock_req = 1;
 }
 
 struct SupervisorConfig {
@@ -81,6 +88,8 @@ struct CrashWindow {
 
 pid_t spawn_with_secpol(secpol_file_t* secpol,
                         const char* secpol_type,
+                        uid_t child_uid,
+                        gid_t child_gid,
                         const char* path,
                         char* const argv[]) noexcept {
     posix_spawnattr_t attr{};
@@ -88,13 +97,32 @@ pid_t spawn_with_secpol(secpol_file_t* secpol,
         return -1;
     }
 
-    // Set security type first, preserving any flags set by libsecpol!
-    if (secpol != nullptr && secpol_type != nullptr && is_secpol_enforced()) {
+    // Fail closed under secpol: NEVER fall through to spawning an untrusted child inside cits_supervisor_t!
+    if (is_secpol_enforced()) {
+        if (secpol == nullptr || secpol_type == nullptr) {
+            (void)::posix_spawnattr_destroy(&attr);
+            std::fprintf(stderr, "cits-supervisor: secpol handle missing; refusing fail-open spawn\n");
+            return -1;
+        }
         const int trc = ::secpol_posix_spawnattr_settypeid(
             secpol, &attr, secpol_type, SECPOL_TYPE_NAME);
         if (trc != 0) {
-            std::fprintf(stderr, "cits-supervisor: secpol type %s failed: %s\n",
+            (void)::posix_spawnattr_destroy(&attr);
+            std::fprintf(stderr, "cits-supervisor: secpol type %s failed (%s); refusing spawn\n",
                          secpol_type, std::strerror(trc));
+            return -1;
+        }
+        // Assign target child UID/GID directly at spawn so children NEVER execute as supervisor UID 2001!
+        if (child_uid != 0U) {
+            if (::posix_spawnattr_setcred(&attr, child_uid, child_gid) != 0) {
+                (void)::posix_spawnattr_destroy(&attr);
+                std::fprintf(stderr, "cits-supervisor: posix_spawnattr_setcred(%u) failed\n",
+                             static_cast<unsigned>(child_uid));
+                return -1;
+            }
+            std::uint32_t xflags = 0U;
+            (void)::posix_spawnattr_getxflags(&attr, &xflags);
+            (void)::posix_spawnattr_setxflags(&attr, xflags | POSIX_SPAWN_SETCRED);
         }
     }
 
@@ -134,6 +162,11 @@ bool send_ctl(int ctl_fd,
     req.reserved0 = 0U;
     stamp_crc(req);
 
+    // Bound synchronous devctl() with QNX kernel TimerTimeout so a wedged advisor can NEVER
+    // wedge cits-supervisor!
+    std::uint64_t tmo_ns = kDevctlTimeoutNs;
+    (void)::TimerTimeout(CLOCK_MONOTONIC, _NTO_TIMEOUT_SEND | _NTO_TIMEOUT_REPLY,
+                         nullptr, &tmo_ns, nullptr);
     const int rc = send_devctl_inout(ctl_fd, kDcmdSupervisor, req, reply_out);
     if (rc != 0) {
         return false;
@@ -180,6 +213,7 @@ int main(int argc, char** argv) {
 
     std::signal(SIGTERM, handle_signal);
     std::signal(SIGINT, handle_signal);
+    std::signal(SIGUSR1, handle_unlock_signal);
     // Keep SIGCHLD default (NEVER SIG_IGN!) so waitpid() captures exact child crash signals.
 
     Slog2Logger log;
@@ -260,9 +294,13 @@ int main(int argc, char** argv) {
     std::int32_t  last_signal = 0;
     std::uint64_t last_recovery_us = 0ULL;
     bool          locked_out = false;
+    std::uint64_t lockout_until_ns = 0ULL;
     bool          respawn_pending = false;
     std::uint64_t respawn_not_before_ns = 0ULL;
     std::uint64_t last_crash_ns = 0ULL;
+    bool          telemetry_respawn_pending = false;
+    std::uint64_t telemetry_not_before_ns = 0ULL;
+    bool          advisor_retry_pending = false;
 
     std::uint64_t last_advisor_ticks = 0ULL;
     std::uint64_t last_advisor_progress_ns = monotonic_now_ns();
@@ -278,22 +316,27 @@ int main(int argc, char** argv) {
         char arg1[] = "--gen";
         char* av[] = {arg0, arg1, gen_str.data(), nullptr};
         advisor_pid = spawn_with_secpol(secpol_file.get(), "cits_advisor_t",
-                                        advisor_path.data(), av);
+                                        kUidAdvisor, kUidAdvisor, advisor_path.data(), av);
         if (advisor_pid < 0) {
+            advisor_retry_pending = true;
             return false;
         }
-        // Wait for /dev/cits/ctl to mount cleanly.
+        // Wait for /dev/cits/ctl to mount cleanly (O_CLOEXEC prevents leaking ctl_fd into children!).
         for (int i = 0; i < 60; ++i) {
-            const int fd = ::open(kPathCtl, O_RDWR);
+            const int fd = ::open(kPathCtl, O_RDWR | O_CLOEXEC);
             if (fd >= 0) {
                 ctl_fd.reset(fd);
                 last_advisor_ticks = 0ULL;
                 last_advisor_progress_ns = monotonic_now_ns();
+                advisor_retry_pending = false;
                 log.info(22, "cits-advisor ready pid=%d gen=%u", advisor_pid, advisor_gen);
                 return true;
             }
             ::usleep(25000);
         }
+        // Kill & reap orphan advisor that failed to mount /dev/cits/ctl!
+        kill_and_reap(advisor_pid);
+        advisor_retry_pending = true;
         return false;
     };
 
@@ -307,7 +350,7 @@ int main(int argc, char** argv) {
         char arg1[] = "--port";
         char* av[] = {arg0, arg1, port_str.data(), nullptr};
         telemetry_pid = spawn_with_secpol(secpol_file.get(), "cits_telemetry_t",
-                                          telemetry_path.data(), av);
+                                          kUidTelemetry, kUidTelemetry, telemetry_path.data(), av);
     };
 
     // Race-free spawn: synchronously ACK epoch=N+1 at advisor BEFORE posix_spawn(cits-parser)!
@@ -343,7 +386,7 @@ int main(int argc, char** argv) {
         char* av_no[] = {arg0, arg1, ep_str.data(), arg3, port_str.data(), nullptr};
 
         parser_pid = spawn_with_secpol(secpol_file.get(), "cits_parser_t",
-                                       parser_path.data(),
+                                       kUidParser, kUidParser, parser_path.data(),
                                        cfg.allow_fault_inject ? av_fi : av_no);
         if (parser_pid < 0) {
             return false;
@@ -376,12 +419,13 @@ int main(int argc, char** argv) {
 
         if (storm) {
             locked_out = true;
+            lockout_until_ns = now_ns + kLockoutCooldownNs;
             respawn_pending = false;
             (void)send_ctl(ctl_fd.get(),
                            SupervisorCtlOp::SetParserStateAndEpoch,
                            SupervisorParserEvent::ParserLockedOut,
                            fence_epoch, last_signal, 0U, total_crashes, 0ULL, rep);
-            log.crit(25, "CRASH_STORM: >=5 parser faults in 10s; LOCKED_OUT epoch=%u", fence_epoch);
+            log.crit(25, "CRASH_STORM: >=5 parser faults in 10s; LOCKED_OUT epoch=%u (8s cooldown)", fence_epoch);
             return;
         }
 
@@ -397,7 +441,10 @@ int main(int argc, char** argv) {
                  static_cast<unsigned long long>(delay_ns / 1'000'000ULL));
 
         if (delay_ns == 0ULL) {
-            (void)spawn_parser_race_free(monotonic_now_ns());
+            if (!spawn_parser_race_free(monotonic_now_ns())) {
+                respawn_pending = true;
+                respawn_not_before_ns = now_ns + 250'000'000ULL;
+            }
         } else {
             respawn_pending = true;
             respawn_not_before_ns = now_ns + delay_ns;
@@ -415,12 +462,16 @@ int main(int argc, char** argv) {
                 advisor_pid = -1;
                 log.crit(27, "cits-advisor exited (status=0x%x); restarting advisor + parser", st);
                 if (start_advisor() && !locked_out) {
-                    (void)spawn_parser_race_free(monotonic_now_ns());
+                    if (!spawn_parser_race_free(monotonic_now_ns())) {
+                        respawn_pending = true;
+                        respawn_not_before_ns = now_ns + 250'000'000ULL;
+                    }
                 }
             } else if (dead == telemetry_pid) {
                 telemetry_pid = -1;
-                log.warn(28, "cits-telemetry exited; respawning");
-                start_telemetry();
+                log.warn(28, "cits-telemetry exited; scheduling 1s backoff respawn");
+                telemetry_respawn_pending = true;
+                telemetry_not_before_ns = now_ns + 1'000'000'000ULL;
             }
         }
     };
@@ -457,22 +508,47 @@ int main(int argc, char** argv) {
         } else if (pulse.code == kPulseWatchdog100ms) {
             reap_children(now_ns);
 
-            if (respawn_pending && !locked_out && now_ns >= respawn_not_before_ns) {
-                (void)spawn_parser_race_free(now_ns);
+            if (advisor_retry_pending && advisor_pid < 0) {
+                if (start_advisor() && !locked_out) {
+                    (void)spawn_parser_race_free(now_ns);
+                }
             }
 
-            // Poll advisor health & tick progress.
+            if (telemetry_respawn_pending && now_ns >= telemetry_not_before_ns) {
+                telemetry_respawn_pending = false;
+                start_telemetry();
+            }
+
+            // Cooldown auto-unlock or explicit SIGUSR1 recovery after crash-storm lockout
+            if (locked_out && (g_unlock_req != 0 || now_ns >= lockout_until_ns)) {
+                g_unlock_req = 0;
+                locked_out = false;
+                crash_win.count = 0U;
+                log.info(31, "lockout cooldown expired / reset; respawning cits-parser cleanly");
+                if (!spawn_parser_race_free(now_ns)) {
+                    respawn_pending = true;
+                    respawn_not_before_ns = now_ns + 250'000'000ULL;
+                }
+            }
+
+            if (respawn_pending && !locked_out && now_ns >= respawn_not_before_ns) {
+                if (!spawn_parser_race_free(now_ns)) {
+                    respawn_not_before_ns = now_ns + 250'000'000ULL;
+                }
+            }
+
+            // Bounded-timeout poll of advisor health & tick progress.
             SupervisorCtlReply rep{};
-            if (ctl_fd.valid() &&
-                send_ctl(ctl_fd.get(), SupervisorCtlOp::QueryAdvisorHealth,
-                         SupervisorParserEvent::ParserStarting, 0U, 0, 0U,
-                         total_crashes, last_recovery_us, rep)) {
-                if (rep.tick_count != last_advisor_ticks) {
+            if (ctl_fd.valid()) {
+                const bool ctl_ok = send_ctl(ctl_fd.get(), SupervisorCtlOp::QueryAdvisorHealth,
+                                             SupervisorParserEvent::ParserStarting, 0U, 0, 0U,
+                                             total_crashes, last_recovery_us, rep);
+                if (ctl_ok && rep.tick_count != last_advisor_ticks) {
                     last_advisor_ticks = rep.tick_count;
                     last_advisor_progress_ns = now_ns;
                 } else if (now_ns >= last_advisor_progress_ns &&
                            (now_ns - last_advisor_progress_ns) > kAdvisorHangLimitNs) {
-                    log.crit(29, "cits-advisor stalled (ticks stuck at %llu); restarting",
+                    log.crit(29, "cits-advisor stalled/unresponsive (ticks=%llu); restarting",
                              static_cast<unsigned long long>(last_advisor_ticks));
                     kill_and_reap(advisor_pid);
                     if (start_advisor() && !locked_out) {
@@ -482,7 +558,7 @@ int main(int argc, char** argv) {
                 }
 
                 // If advisor's 250ms heartbeat watchdog flagged parser hung -> SIGKILL & recover!
-                if (rep.parser_hung_flag != 0U && parser_pid > 0 && !locked_out) {
+                if (ctl_ok && rep.parser_hung_flag != 0U && parser_pid > 0 && !locked_out) {
                     log.warn(30, "advisor flagged hung parser pid=%d; issuing SIGKILL", parser_pid);
                     kill_and_reap(parser_pid);
                     handle_parser_death(SIGKILL, true, monotonic_now_ns());

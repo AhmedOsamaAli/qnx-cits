@@ -39,14 +39,20 @@ void send_http_json(int client_fd, const std::string& body) {
     resp.reserve(body.size() + 256U);
     resp += "HTTP/1.1 200 OK\r\n"
             "Content-Type: application/json\r\n"
-            "Access-Control-Allow-Origin: *\r\n"
             "Cache-Control: no-store\r\n"
             "Connection: close\r\n"
             "Content-Length: ";
     resp += std::to_string(body.size());
     resp += "\r\n\r\n";
     resp += body;
-    (void)::send(client_fd, resp.data(), resp.size(), 0);
+    std::size_t sent = 0U;
+    while (sent < resp.size()) {
+        const ssize_t n = ::send(client_fd, resp.data() + sent, resp.size() - sent, 0);
+        if (n <= 0) {
+            break;
+        }
+        sent += static_cast<std::size_t>(n);
+    }
 }
 
 } // namespace
@@ -138,7 +144,7 @@ int main(int argc, char** argv) {
     std::uint64_t last_hb = 0ULL;
     std::array<std::byte, 2048> rx_buf{};
     std::array<char, 2048> j_state{};
-    std::array<char, 8192> j_stations{};
+    std::array<char, 16384> j_stations{};
     std::array<char, 1024> j_metrics{};
 
     while (!g_stop) {
@@ -179,6 +185,9 @@ int main(int argc, char** argv) {
         if ((pfds[1].revents & POLLIN) != 0) {
             UniqueFd client(::accept(http_fd.get(), nullptr, nullptr));
             if (client.valid()) {
+                timeval tv{0, 200000};
+                (void)::setsockopt(client.get(), SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
+                (void)::setsockopt(client.get(), SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
                 std::array<char, 512> req{};
                 (void)::recv(client.get(), req.data(), req.size() - 1U, 0);
                 const std::size_t s_len = engine.format_state_json(j_state, now_ns);

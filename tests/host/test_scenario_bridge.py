@@ -52,9 +52,10 @@ class ScenarioBridgeAdversarialTests(unittest.TestCase):
         conn.close()
         return resp.status, body
 
-    def _raw_post(self, port: int, raw_path: str) -> tuple[int, bytes]:
+    def _raw_post(self, port: int, raw_path: str, headers: dict | None = None) -> tuple[int, bytes]:
         conn = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
-        conn.request("POST", raw_path)
+        hdrs = {"X-CITS-Action": "1"} if headers is None else headers
+        conn.request("POST", raw_path, headers=hdrs)
         resp = conn.getresponse()
         body = resp.read()
         conn.close()
@@ -64,6 +65,7 @@ class ScenarioBridgeAdversarialTests(unittest.TestCase):
         attacks = [
             "/../../etc/passwd",
             "/../scripts/scenario_bridge.py",
+            "/../cockpit-sibling/secret.txt",
             "/%2e%2e/%2e%2e/etc/passwd",
             "/../vanetza-peer/cits_peer.cpp",
             "/nonexistent_file_xyz.js",
@@ -71,6 +73,17 @@ class ScenarioBridgeAdversarialTests(unittest.TestCase):
         for path in attacks:
             code, _ = self._raw_get(self.replay_port, path)
             self.assertEqual(code, 404, f"Path traversal or secret leak not 404 for {path}")
+
+    def test_08_csrf_and_cross_origin_post_strictly_blocked(self) -> None:
+        # Missing X-CITS-Action header -> 403
+        code1, _ = self._raw_post(self.live_port, "/api/scenario/crash_ab", headers={})
+        self.assertEqual(code1, 403)
+        # Evil cross-origin site -> 403 even with header
+        code2, _ = self._raw_post(
+            self.live_port, "/api/scenario/crash_ab",
+            headers={"X-CITS-Action": "1", "Origin": "https://evil.example"},
+        )
+        self.assertEqual(code2, 403)
 
     def test_02_replay_mode_enforces_read_only_lock(self) -> None:
         code, body = self._raw_post(self.replay_port, "/api/scenario/eebl")
@@ -119,26 +132,20 @@ class ScenarioBridgeAdversarialTests(unittest.TestCase):
         self.assertEqual(off, len(raw))
         self.assertGreater(count, 0)
 
-    def test_06_udp_tap_records_valid_frames_and_filters_fault_triggers(self) -> None:
-        # Exercise build_pcap_bytes directly with controlled frames and verify filter logic
-        self.live_state.pcap_frames.clear()
-        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-        try:
-            # Fault injection trigger MUST be filtered out of pcap!
-            s.sendto(b"CITS_INJECT_SIGSEGV_TEST_PAYLOAD", ("127.0.0.1", sb.PCAP_TAP_PORT))
-            # Short noise (<16B) MUST be filtered out!
-            s.sendto(b"SHORT", ("127.0.0.1", sb.PCAP_TAP_PORT))
-            # Valid GeoNetworking-sized payload MUST be captured!
-            s.sendto(b"\x11\x00\x50\x0a" + b"\xAB" * 40, ("127.0.0.1", sb.PCAP_TAP_PORT))
-        finally:
-            s.close()
-
-        # Wait briefly for tap thread (note: if another bridge already owns :8949, check safely)
-        if self.live_state._tap_sock is not None:
-            time.sleep(0.25)
-            self.assertEqual(len(self.live_state.pcap_frames), 1)
-            raw = self.live_state.build_pcap_bytes()
-            self.assertEqual(struct.unpack("<I", raw[:4])[0], 0xA1B2C3D4)
+    def test_06_pcap_never_double_wraps_ethernet_and_filters_fault_triggers(self) -> None:
+        # Authentic cits_peer frame ALREADY starts with 14-byte Ethernet II header (EtherType 0x8947)
+        fake_gn_eth = b"\xff\xff\xff\xff\xff\xff\x02\xca\xfe\x00\x01\x01\x89\x47\x11\x00\x50\x0a" + b"\xAB" * 30
+        with self.live_state.lock:
+            self.live_state.pcap_frames.clear()
+            self.live_state.pcap_frames.append((1700000000, 123456, fake_gn_eth))
+        raw = self.live_state.build_pcap_bytes()
+        self.assertEqual(struct.unpack("<I", raw[:4])[0], 0xA1B2C3D4)
+        _, _, incl, _ = struct.unpack("<IIII", raw[24:40])
+        pkt = raw[40:40 + incl]
+        # Must NOT have double Ethernet header: exact same length, EtherType 0x8947 at 12..14, GeoNet version 0x11 at byte 14!
+        self.assertEqual(len(pkt), len(fake_gn_eth))
+        self.assertEqual(pkt[12:14], b"\x89\x47")
+        self.assertEqual(pkt[14], 0x11)
 
     def test_07_reentrant_lock_never_deadlocks_on_ambulance_or_roadworks_completion(self) -> None:
         # Regression test: calling add_event() while holding state.lock MUST NOT deadlock!

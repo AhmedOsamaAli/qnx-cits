@@ -1,7 +1,9 @@
 #include "cits/advisor_fsm.hpp"
 #include "cits/plausibility.hpp"
 
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 
 namespace cits {
 
@@ -72,16 +74,22 @@ void AdvisorEngine::record_reject(Err e) noexcept {
 
 Result<bool> AdvisorEngine::on_ingest(std::span<const std::byte> raw_bytes,
                                       std::uint64_t now_mono_ns) noexcept {
-    // Admission check runs FIRST (O(1)) before CRC/validation so floods cannot burn CPU.
-    if (ingests_this_tick_ >= kMaxIngestsPerTick) {
-        ++metrics_.ingest_rate_limited;
-        return Result<bool>::err(Err::RateLimited);
-    }
-    ++ingests_this_tick_;
-
     if (parser_locked_out_) {
         ++metrics_.rejected_epoch;
         return Result<bool>::err(Err::StaleEpoch);
+    }
+
+    // Peek kind cheaply via offsetof() so ParserHeartbeat has its own reserved slot and
+    // can NEVER be starved into a false 250ms hang kill by a UDP data flood!
+    const bool is_hb = (raw_bytes.size() == sizeof(ipc::CitsEventEnvelope)) &&
+                       (static_cast<std::uint8_t>(raw_bytes[offsetof(ipc::CitsEventEnvelope, kind)]) ==
+                        static_cast<std::uint8_t>(ipc::MsgKind::ParserHeartbeat));
+    if (!is_hb) {
+        if (ingests_this_tick_ >= kMaxIngestsPerTick) {
+            ++metrics_.ingest_rate_limited;
+            return Result<bool>::err(Err::RateLimited);
+        }
+        ++ingests_this_tick_;
     }
 
     const auto parsed = plausibility::validate_envelope(raw_bytes, active_epoch_, now_mono_ns);
@@ -122,6 +130,10 @@ Result<bool> AdvisorEngine::on_ego_pose(std::span<const std::byte> raw_bytes,
         return Result<bool>::err(parsed.error());
     }
     const ipc::EgoPoseUpdate& p = parsed.value();
+    if (ego_valid_ && p.ts_mono_ns < last_ego_ns_) {
+        ++metrics_.rejected_stale;
+        return Result<bool>::err(Err::StaleMessage);
+    }
     ego_.latitude_1e7 = p.latitude_1e7;
     ego_.longitude_1e7 = p.longitude_1e7;
     ego_.speed_mps = static_cast<double>(p.speed_cmps) * 0.01;
@@ -129,7 +141,7 @@ Result<bool> AdvisorEngine::on_ego_pose(std::span<const std::byte> raw_bytes,
     ego_.has_speed = true;
     ego_.has_heading = true;
     ego_valid_ = true;
-    last_ego_ns_ = now_mono_ns;
+    last_ego_ns_ = p.ts_mono_ns;
 
     recompute_advisory(now_mono_ns);
     return Result<bool>::ok(true);
@@ -162,13 +174,15 @@ Result<ipc::SupervisorCtlReply> AdvisorEngine::on_supervisor_ctl(
         const auto ev = static_cast<ipc::SupervisorParserEvent>(req.parser_event);
         switch (ev) {
             case ipc::SupervisorParserEvent::ParserStarting:
-                active_epoch_ = req.new_epoch;
-                last_parser_seq_ = 0U;
-                parser_seen_in_epoch_ = false;
+                if (req.new_epoch != active_epoch_) {
+                    active_epoch_ = req.new_epoch;
+                    last_parser_seq_ = 0U;
+                    parser_seen_in_epoch_ = false;
+                    parser_epoch_start_ns_ = now_mono_ns;
+                    last_parser_activity_ns_ = now_mono_ns;
+                }
                 parser_faulted_ = false;
                 parser_locked_out_ = false;
-                parser_epoch_start_ns_ = now_mono_ns;
-                last_parser_activity_ns_ = now_mono_ns;
                 snap_.parser_hung_request = false;
                 break;
             case ipc::SupervisorParserEvent::ParserCrashed:
@@ -249,8 +263,11 @@ void AdvisorEngine::enter_parser_fault(HealthState fault_state,
 void AdvisorEngine::upsert_cam(const ipc::CitsEventEnvelope& env) noexcept {
     for (auto& st : stations_) {
         if (st.station_id == env.station_id) {
-            if (env.gen_delta_time_ms != st.last_gen_delta_ms &&
-                !plausibility::is_gen_delta_time_newer(st.last_gen_delta_ms,
+            if (env.gen_delta_time_ms == st.last_gen_delta_ms) {
+                // Exact duplicate CAM: do not refresh stale rx timestamp.
+                return;
+            }
+            if (!plausibility::is_gen_delta_time_newer(st.last_gen_delta_ms,
                                                        env.gen_delta_time_ms)) {
                 ++metrics_.rejected_stale;
                 return;
@@ -292,27 +309,51 @@ void AdvisorEngine::upsert_cam(const ipc::CitsEventEnvelope& env) noexcept {
         return;
     }
 
-    // Distance-priority eviction: Sybil flood of distant fake stations cannot evict close hazards.
+    // Distance-priority eviction with distance-bounded emergency quota (<= 8 protected slots
+    // ONLY for emergency vehicles actually within kEmergencyRadiusMeters = 350m!).
+    constexpr std::size_t kMaxProtectedEmergency = 8U;
+    auto station_dist = [&](const TrackedStation& s) noexcept -> double {
+        return ego_valid_
+                   ? kinematics::haversine_meters(ego_.latitude_1e7, ego_.longitude_1e7,
+                                                  s.latitude_1e7, s.longitude_1e7)
+                   : s.last_distance_m;
+    };
+
+    std::size_t near_emergency_count = 0U;
+    std::size_t farthest_emg_idx = stations_.size();
+    double farthest_emg_m = -1.0;
     std::size_t victim = stations_.size();
     double farthest_m = -1.0;
+
     for (std::size_t i = 0; i < stations_.size(); ++i) {
-        if (is_emergency_station(stations_[i])) {
+        const double d = station_dist(stations_[i]);
+        const bool is_near_emg = is_emergency_station(stations_[i]) && (d <= kEmergencyRadiusMeters);
+        if (is_near_emg) {
+            ++near_emergency_count;
+            if (d > farthest_emg_m) {
+                farthest_emg_m = d;
+                farthest_emg_idx = i;
+            }
             continue;
         }
-        const double d = ego_valid_
-                             ? kinematics::haversine_meters(
-                                   ego_.latitude_1e7, ego_.longitude_1e7,
-                                   stations_[i].latitude_1e7, stations_[i].longitude_1e7)
-                             : stations_[i].last_distance_m;
         if (d > farthest_m) {
             farthest_m = d;
             victim = i;
         }
     }
 
-    const bool incoming_emergency = is_emergency_station(incoming);
-    if (victim < stations_.size() &&
-        (incoming_emergency || incoming.last_distance_m < farthest_m)) {
+    const bool incoming_near_emg = is_emergency_station(incoming) &&
+                                   (incoming.last_distance_m <= kEmergencyRadiusMeters);
+    if (incoming_near_emg) {
+        if (near_emergency_count < kMaxProtectedEmergency && victim < stations_.size()) {
+            stations_[victim] = incoming;
+            ++metrics_.stations_evicted;
+        } else if (farthest_emg_idx < stations_.size() &&
+                   incoming.last_distance_m < farthest_emg_m) {
+            stations_[farthest_emg_idx] = incoming;
+            ++metrics_.stations_evicted;
+        }
+    } else if (victim < stations_.size() && incoming.last_distance_m < farthest_m) {
         stations_[victim] = incoming;
         ++metrics_.stations_evicted;
     }
@@ -386,8 +427,19 @@ void AdvisorEngine::upsert_denm(const ipc::CitsEventEnvelope& env,
     const std::uint64_t validity_s = (env.validity_duration_s == 0U)
                                          ? static_cast<std::uint64_t>(ipc::kDefaultDenmValidSec)
                                          : static_cast<std::uint64_t>(env.validity_duration_s);
-    const std::uint64_t expires_ns = env.rx_mono_ns + (validity_s * 1'000'000'000ULL);
+    // Anchor expiration to initial reception when an unchanged ref_time is repeated so stale
+    // repetitions cannot keep an expired DENM alive indefinitely (update extends only on newer ref_time).
+    std::uint64_t base_rx_ns = env.rx_mono_ns;
+    if (existing_idx < hazards_.size() &&
+        env.etsi_ref_time_ms != 0ULL &&
+        env.etsi_ref_time_ms == hazards_[existing_idx].etsi_ref_time_ms) {
+        base_rx_ns = hazards_[existing_idx].rx_mono_ns;
+    }
+    const std::uint64_t expires_ns = base_rx_ns + (validity_s * 1'000'000'000ULL);
     if (expires_ns <= now_mono_ns) {
+        if (existing_idx < hazards_.size()) {
+            hazards_.swap_erase(existing_idx);
+        }
         ++metrics_.hazards_expired;
         return;
     }
@@ -398,7 +450,7 @@ void AdvisorEngine::upsert_denm(const ipc::CitsEventEnvelope& env,
     h.cause_code = env.denm_cause_code;
     h.sub_cause = env.denm_sub_cause;
     h.etsi_ref_time_ms = env.etsi_ref_time_ms;
-    h.rx_mono_ns = env.rx_mono_ns;
+    h.rx_mono_ns = base_rx_ns;
     h.expires_mono_ns = expires_ns;
     h.latitude_1e7 = env.latitude_1e7;
     h.longitude_1e7 = env.longitude_1e7;
@@ -524,6 +576,21 @@ void AdvisorEngine::recompute_advisory(std::uint64_t now_mono_ns) noexcept {
     double        best_ttc = 0.0;
     double        best_closing = 0.0;
     bool          best_has_ttc = false;
+    bool          left_clear = true;
+    bool          right_clear = true;
+
+    auto update_lane_clearance = [&](const kinematics::RelativeKinematics& rk) noexcept {
+        // Real C++20 blind-spot & adjacent-lane collision envelope:
+        // Left adjacent lane: lateral in [-5.6m, -1.8m], longitudinal in [-26m, +30m]
+        // Right adjacent lane: lateral in [+1.8m, +5.6m], longitudinal in [-26m, +30m]
+        if (rk.longitudinal_m >= -26.0 && rk.longitudinal_m <= 30.0) {
+            if (rk.lateral_m <= -1.8 && rk.lateral_m >= -5.6) {
+                left_clear = false;
+            } else if (rk.lateral_m >= 1.8 && rk.lateral_m <= 5.6) {
+                right_clear = false;
+            }
+        }
+    };
 
     auto consider = [&](AdvisoryLevel lvl, std::uint32_t st_id,
                         std::uint8_t cause, std::uint8_t sub,
@@ -553,24 +620,31 @@ void AdvisorEngine::recompute_advisory(std::uint64_t now_mono_ns) noexcept {
         st.last_distance_m = rk.distance_m;
         st.last_ttc_s = rk.ttc_sec;
         st.has_ttc = rk.has_ttc;
+        update_lane_clearance(rk);
 
-        if (is_emergency_station(st) &&
-            rk.distance_m <= kEmergencyRadiusMeters &&
-            (rk.approaching || rk.distance_m <= 40.0)) {
+        // Conservative proximity policy when emergency vehicle heading is unknown (<= 150m).
+        const bool emg_threat = rk.approaching ||
+                                rk.distance_m <= 40.0 ||
+                                (!tp.has_heading && rk.distance_m <= 150.0);
+        if (is_emergency_station(st) && rk.distance_m <= kEmergencyRadiusMeters && emg_threat) {
             consider(AdvisoryLevel::EmergencyVehicle, st.station_id,
                      ipc::etsi_cause::kEmergencyVehicle, 0U, rk);
         }
 
+        // Same-lane corridor filter: ignore parallel adjacent-lane vehicles unless CPA converges!
+        const bool same_lane_or_converging = (std::abs(rk.lateral_m) <= 2.3) ||
+                                             (rk.approaching && rk.cpa_distance_m <= 2.3);
         const bool hard_braking = (st.valid_mask & ipc::kValidLongAccel) != 0U &&
                                   st.long_accel_cmps2 <= kHardBrakingAccelCmps2;
-        if (hard_braking && rk.in_forward_corridor) {
-            if (rk.distance_m <= (1.25 * rk.stopping_distance_m) ||
-                (rk.has_ttc && rk.ttc_sec <= 3.0 && rk.cpa_distance_m <= 15.0)) {
+        if (hard_braking && rk.in_forward_corridor && same_lane_or_converging) {
+            const double brake_thresh = std::max(1.25 * rk.stopping_distance_m, 48.0);
+            if (rk.distance_m <= brake_thresh ||
+                (rk.has_ttc && rk.ttc_sec <= 3.0 && rk.cpa_distance_m <= 5.0)) {
                 consider(AdvisoryLevel::BrakeAdvisory, st.station_id,
                          ipc::etsi_cause::kDangerousSituation,
                          ipc::etsi_cause::kSubDangerousEebl, rk);
-            } else if (rk.distance_m <= (2.0 * rk.stopping_distance_m) ||
-                       (rk.has_ttc && rk.ttc_sec <= 6.0 && rk.cpa_distance_m <= 20.0)) {
+            } else if (rk.distance_m <= std::max(2.0 * rk.stopping_distance_m, 110.0) ||
+                       (rk.has_ttc && rk.ttc_sec <= 6.0 && rk.cpa_distance_m <= 8.0)) {
                 consider(AdvisoryLevel::Caution, st.station_id,
                          ipc::etsi_cause::kDangerousSituation,
                          ipc::etsi_cause::kSubDangerousEebl, rk);
@@ -578,7 +652,7 @@ void AdvisorEngine::recompute_advisory(std::uint64_t now_mono_ns) noexcept {
         }
 
         if (is_roadworks_station(st) && rk.in_forward_corridor &&
-            rk.distance_m <= kRoadworksRadiusMeters) {
+            same_lane_or_converging && rk.distance_m <= kRoadworksRadiusMeters) {
             const AdvisoryLevel rw_lvl = (rk.distance_m <= (1.5 * rk.stopping_distance_m))
                                              ? AdvisoryLevel::Caution
                                              : AdvisoryLevel::Roadworks;
@@ -599,29 +673,30 @@ void AdvisorEngine::recompute_advisory(std::uint64_t now_mono_ns) noexcept {
         hz.last_distance_m = rk.distance_m;
         hz.last_ttc_s = rk.ttc_sec;
         hz.has_ttc = rk.has_ttc;
+        update_lane_clearance(rk);
 
+        const bool same_lane_ahead = rk.longitudinal_m >= -2.0 && std::abs(rk.lateral_m) <= 2.3;
         if (hz.cause_code == ipc::etsi_cause::kEmergencyVehicle &&
             rk.distance_m <= kEmergencyRadiusMeters &&
             (rk.approaching || rk.distance_m <= 40.0)) {
             consider(AdvisoryLevel::EmergencyVehicle, hz.origin_station_id,
                      hz.cause_code, hz.sub_cause, rk);
-        } else if (is_braking_denm(hz.cause_code, hz.sub_cause) && rk.in_forward_corridor) {
-            if (rk.distance_m <= (1.25 * rk.stopping_distance_m) ||
-                (rk.has_ttc && rk.ttc_sec <= 3.0 && rk.cpa_distance_m <= 15.0)) {
+        } else if (is_braking_denm(hz.cause_code, hz.sub_cause) &&
+                   rk.in_forward_corridor && same_lane_ahead) {
+            const double brake_thresh = std::max(1.25 * rk.stopping_distance_m, 48.0);
+            if (rk.distance_m <= brake_thresh ||
+                (rk.has_ttc && rk.ttc_sec <= 3.0 && rk.cpa_distance_m <= 5.0)) {
                 consider(AdvisoryLevel::BrakeAdvisory, hz.origin_station_id,
                          hz.cause_code, hz.sub_cause, rk);
-            } else if (rk.distance_m <= (2.0 * rk.stopping_distance_m) ||
-                       (rk.has_ttc && rk.ttc_sec <= 6.0 && rk.cpa_distance_m <= 20.0)) {
+            } else if (rk.distance_m <= std::max(2.0 * rk.stopping_distance_m, 110.0) ||
+                       (rk.has_ttc && rk.ttc_sec <= 6.0 && rk.cpa_distance_m <= 8.0)) {
                 consider(AdvisoryLevel::Caution, hz.origin_station_id,
                          hz.cause_code, hz.sub_cause, rk);
             }
         } else if (hz.cause_code == ipc::etsi_cause::kRoadworks &&
                    rk.in_forward_corridor &&
                    rk.distance_m <= kRoadworksRadiusMeters) {
-            const AdvisoryLevel rw_lvl = (rk.distance_m <= (1.5 * rk.stopping_distance_m))
-                                             ? AdvisoryLevel::Caution
-                                             : AdvisoryLevel::Roadworks;
-            consider(rw_lvl, hz.origin_station_id, hz.cause_code, hz.sub_cause, rk);
+            consider(AdvisoryLevel::Roadworks, hz.origin_station_id, hz.cause_code, hz.sub_cause, rk);
         }
     }
 
@@ -634,6 +709,8 @@ void AdvisorEngine::recompute_advisory(std::uint64_t now_mono_ns) noexcept {
     snap_.trigger_ttc_s = best_ttc;
     snap_.trigger_closing_mps = best_closing;
     snap_.has_trigger_ttc = best_has_ttc;
+    snap_.left_lane_clear = left_clear;
+    snap_.right_lane_clear = right_clear;
 
     if (best_level >= AdvisoryLevel::EmergencyVehicle) {
         held_level_ = best_level;
@@ -644,6 +721,10 @@ void AdvisorEngine::recompute_advisory(std::uint64_t now_mono_ns) noexcept {
         held_distance_m_ = best_dist;
         held_ttc_s_ = best_ttc;
         held_has_ttc_ = best_has_ttc;
+    } else if (best_level == AdvisoryLevel::ClearNominal) {
+        // Conclusive nominal clearance wipes prior hold so a later parser fault never resurrects it.
+        held_level_ = AdvisoryLevel::UnknownDegraded;
+        held_until_ns_ = 0ULL;
     } else if (now_mono_ns >= held_until_ns_) {
         held_level_ = AdvisoryLevel::UnknownDegraded;
     }
@@ -680,6 +761,8 @@ std::size_t AdvisorEngine::format_state_json(std::span<char> out,
     w.key("ego_lon_1e7"); w.i64(ego_.longitude_1e7); w.ch(',');
     w.key("ego_speed_cmps"); w.i64(round_scaled(ego_.speed_mps, 100.0)); w.ch(',');
     w.key("ego_heading_cdeg"); w.i64(round_scaled(ego_.heading_deg, 100.0)); w.ch(',');
+    w.key("left_lane_clear"); w.boolean(snap_.left_lane_clear); w.ch(',');
+    w.key("right_lane_clear"); w.boolean(snap_.right_lane_clear); w.ch(',');
     w.key("stations_count"); w.u64(stations_.size()); w.ch(',');
     w.key("hazards_count"); w.u64(hazards_.size()); w.ch(',');
     w.key("now_mono_ms"); w.u64(now_mono_ns / 1'000'000ULL);

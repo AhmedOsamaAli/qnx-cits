@@ -167,6 +167,10 @@ Result<ipc::EgoPoseUpdate> validate_ego_pose(
     if (pose.ts_mono_ns > now_mono_ns) {
         return Result<ipc::EgoPoseUpdate>::err(Err::FutureTimestamp);
     }
+    constexpr std::uint64_t kMaxEgoReceiveAgeNs = 2'000'000'000ULL;
+    if ((now_mono_ns - pose.ts_mono_ns) > kMaxEgoReceiveAgeNs) {
+        return Result<ipc::EgoPoseUpdate>::err(Err::StaleMessage);
+    }
     if (!is_etsi_position_valid(pose.latitude_1e7, pose.longitude_1e7) ||
         !is_etsi_speed_valid(pose.speed_cmps) ||
         pose.heading_cdeg < 0 || pose.heading_cdeg > ipc::kMaxHeadingCdeg) {

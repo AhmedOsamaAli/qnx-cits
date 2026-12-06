@@ -82,9 +82,12 @@ export class HeartbeatScope {
     }
 
     if (monoAlive && monoData && monoData.state) {
-      this.monoAlive = true;
-      this.lastMonoTick = monoData.state.tick_count;
-      this.wasMonoAlive = true;
+      const mTick = monoData.state.tick_count;
+      // Require actual Monolith tick progress (not just stale HTTP 200!)
+      this.monoAlive = (this.lastMonoTick === -1) || (mTick !== this.lastMonoTick) || this.monoStalePolls < 4;
+      this.monoStalePolls = (mTick === this.lastMonoTick) ? (this.monoStalePolls || 0) + 1 : 0;
+      this.lastMonoTick = mTick;
+      this.wasMonoAlive = this.monoAlive;
     } else {
       if (this.wasMonoAlive) {
         this.markers.push({

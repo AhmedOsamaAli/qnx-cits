@@ -17,6 +17,8 @@ struct RelativeKinematics {
     double distance_m{0.0};
     double bearing_ego_to_target_deg{0.0};
     double rel_bearing_deg{0.0};        // [-180, +180) relative to ego heading
+    double longitudinal_m{0.0};         // + ahead of ego, - behind ego (ego body frame)
+    double lateral_m{0.0};              // + right of ego, - left of ego (ego body frame)
     double closing_speed_mps{0.0};      // Positive => ego & target approaching along LOS
     double ttc_sec{0.0};                // Valid only when has_ttc == true
     double stopping_distance_m{0.0};

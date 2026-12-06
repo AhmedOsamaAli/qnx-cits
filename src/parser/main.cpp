@@ -12,6 +12,7 @@
 #include <fcntl.h>
 #include <netinet/in.h>
 #include <poll.h>
+#include <secpol/secpol.h>
 #include <spawn.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -172,10 +173,14 @@ int main(int argc, char** argv) {
     Slog2Logger log;
     (void)log.init("cits_parser");
 
-    // Switch permanently to UID/GID 2002 FIRST so /dev/cits/ingest (owned 2002:2002)
-    // and unprivileged UDP port 8947 are opened strictly under the sandboxed UID!
+    // Switch permanently to UID/GID 2002 FIRST (fail closed if privilege drop fails!).
     constexpr std::array<unsigned, 0> kNoAbilities{};
-    (void)drop_privileges_and_lock(kUidParser, kUidParser, kNoAbilities);
+    if (!drop_privileges_and_lock(kUidParser, kUidParser, kNoAbilities) &&
+        ::geteuid() != kUidParser) {
+        std::fprintf(stderr, "cits-parser: fatal privilege drop failure (uid=%u)\n",
+                     static_cast<unsigned>(::geteuid()));
+        return 4;
+    }
 
     if (probe_breakout) {
         return run_breakout_probes();
@@ -213,6 +218,11 @@ int main(int argc, char** argv) {
         return 3;
     }
 
+    // Transition to locked runtime secpol type cits_parser_t__run (sheds prot_exec, map_fixed -> W^X!).
+    if (is_secpol_enforced()) {
+        (void)::secpol_transition_type(nullptr, "run", 0);
+    }
+
     log.info(10, "cits-parser online epoch=%u port=%u uid=%u fault_inject=%d",
              epoch, static_cast<unsigned>(udp_port), static_cast<unsigned>(::geteuid()),
              allow_fault_inject ? 1 : 0);
@@ -231,8 +241,9 @@ int main(int argc, char** argv) {
         hb.kind = static_cast<std::uint8_t>(MsgKind::ParserHeartbeat);
         hb.sig_status = static_cast<std::uint8_t>(SigStatus::UnsignedTestProfile);
         stamp_crc(hb);
-        (void)send_devctl_in(ingest_fd.get(), kDcmdIngestEvent, hb);
-        last_hb_ns = now_ns;
+        if (send_devctl_in(ingest_fd.get(), kDcmdIngestEvent, hb) == 0) {
+            last_hb_ns = now_ns;
+        }
     };
 
     // Immediate startup heartbeat so advisor transitions out of INITIALIZING cleanly.
@@ -268,8 +279,9 @@ int main(int argc, char** argv) {
                 } else if (res.outcome == DecodeOutcome::DecodedCam ||
                            res.outcome == DecodeOutcome::DecodedDenm) {
                     ++seq_no;
+                    // Send decoded event; heartbeat cadence stays strictly independent so
+                    // rejected/rate-limited traffic can NEVER cause false 250ms hang lockouts!
                     (void)send_devctl_in(ingest_fd.get(), kDcmdIngestEvent, res.envelope);
-                    last_hb_ns = now_ns;
                 }
             }
         }

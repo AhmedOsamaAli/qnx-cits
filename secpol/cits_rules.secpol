@@ -5,18 +5,24 @@
 
 type cits_supervisor_t;
 type cits_advisor_t;
+type cits_advisor_t__run;
 type cits_parser_t;
+type cits_parser_t__run;
 type cits_telemetry_t;
 type cits_ego_sim_t;
+type cits_monolith_t;
 
-# Allow SSH administrative shell (user_root_t) to start cits-supervisor,
-# inspect /dev/cits/{state,stations,metrics}, and run automated secpol probes.
+derive_type cits_advisor_t run cits_advisor_t__run;
+derive_type cits_parser_t  run cits_parser_t__run;
+
+# Allow SSH administrative shell (user_root_t) to start cits-supervisor, cits-egosim,
+# isolated cits-monolith, inspect /dev/cits/{state,stations,metrics}, and run automated probes.
 allow sshd_t self:ability {
     gain_priv:setuid,setgid,wait,signal,priority,event,channel_connect,settypeid,trace
 };
 allow user_root_t self:ability {
-    settypeid:cits_supervisor_t,cits_advisor_t,cits_parser_t,cits_telemetry_t,cits_ego_sim_t
-    channel_connect:cits_advisor_t,io_sock_t,slogger_t,devb_t,random_t,pipe_t,devc_pty_t,devc_t
+    settypeid:cits_supervisor_t,cits_advisor_t,cits_advisor_t__run,cits_parser_t,cits_parser_t__run,cits_telemetry_t,cits_ego_sim_t,cits_monolith_t
+    channel_connect:cits_advisor_t,cits_advisor_t__run,io_sock_t,slogger_t,devb_t,random_t,pipe_t,devc_pty_t,devc_t
     wait
     signal
     priority
@@ -31,32 +37,32 @@ allow user_root_t self:ability {
 };
 
 # --- [1] cits_supervisor_t (UID 2001, SCHED_FIFO prio 25) -------------------
-# Direct parent of advisor, parser, and telemetry; ZERO network access (no io_sock_t!).
+# Direct parent of advisor (2003), parser (2002), telemetry (2004);
+# Bounded spawn_setuid/gid strictly to 2002-2004 (CANNOT spawn UID 0 or UID 2005!).
 allow cits_supervisor_t self:ability {
     nonroot
     setuid:2001
     setgid:2001
     spawn
-    spawn_setuid
-    spawn_setgid
-    settypeid:cits_advisor_t,cits_parser_t,cits_telemetry_t
+    spawn_setuid:2002-2004
+    spawn_setgid:2002-2004
+    settypeid:cits_advisor_t,cits_advisor_t__run,cits_parser_t,cits_parser_t__run,cits_telemetry_t
     wait
     signal
     event
-    priority
+    priority:1-30
     public_channel
     prot_exec
     map_fixed
-    channel_connect:cits_advisor_t,slogger_t,devc_pty_t,devc_t,pipe_t
+    channel_connect:cits_advisor_t,cits_advisor_t__run,slogger_t,devc_pty_t,devc_t,pipe_t
 };
 allow cits_supervisor_t self:ability {
     gain_priv:setuid,setgid,pathspace,channel_connect,network/jailroot
 };
 
-# --- [2] cits_advisor_t (UID 2003, SCHED_FIFO prio 30) ----------------------
-# Pure real-time safety core: mounts /dev/cits/* via secpol_resmgr_attach(),
-# then locks out pathspace. ZERO network (no io_sock_t), ZERO disk (no devb_t),
-# ZERO spawn/fork!
+# --- [2] cits_advisor_t -> cits_advisor_t__run (UID 2003, SCHED_FIFO prio 30) -
+# Startup type mounts /dev/cits/* via secpol_resmgr_attach(), then transitions
+# permanently to cits_advisor_t__run (shedding pathspace, public_channel, prot_exec, map_fixed!).
 allow_attach cits_advisor_t {
     /dev/cits/state
     /dev/cits/stations
@@ -70,17 +76,23 @@ allow cits_advisor_t self:ability {
     setuid:2003
     setgid:2003
     pathspace
-    priority
+    priority:1-30
     public_channel
     prot_exec
     map_fixed
+    settypeid:cits_advisor_t__run
+    channel_connect:slogger_t,devc_pty_t,devc_t,pipe_t
+};
+allow cits_advisor_t__run self:ability {
+    nonroot
+    priority:1-30
     channel_connect:slogger_t,devc_pty_t,devc_t,pipe_t
 };
 
-# --- [3] cits_parser_t (UID 2002, SCHED_OTHER prio 12) ----------------------
+# --- [3] cits_parser_t -> cits_parser_t__run (UID 2002, SCHED_OTHER prio 12) -
 # Untrusted ETSI ASN.1 / Vanetza UDP parser sandbox:
-# Allowed ONLY io_sock_t (UDP recv), cits_advisor_t (/dev/cits/ingest), slogger_t.
-# DENIED: devb_t (filesystem), spawn, fork, settypeid, priority, connection!
+# Transitions to cits_parser_t__run after socket bind (shedding prot_exec & map_fixed -> W^X!).
+# DENIED: devb_t (filesystem), spawn, fork, priority, setuid after init!
 allow cits_parser_t self:ability {
     nonroot
     setuid:2002
@@ -88,12 +100,16 @@ allow cits_parser_t self:ability {
     prot_exec
     map_fixed
     network/jailroot
-    channel_connect:io_sock_t,cits_advisor_t,slogger_t,random_t,devc_pty_t,devc_t,pipe_t
+    settypeid:cits_parser_t__run
+    channel_connect:io_sock_t,cits_advisor_t,cits_advisor_t__run,slogger_t,random_t,devc_pty_t,devc_t,pipe_t
+};
+allow cits_parser_t__run self:ability {
+    nonroot
+    network/jailroot
+    channel_connect:io_sock_t,cits_advisor_t,cits_advisor_t__run,slogger_t,random_t,devc_pty_t,devc_t,pipe_t
 };
 
 # --- [4] cits_telemetry_t (UID 2004) ----------------------------------------
-# Read-only /dev/cits/* -> HTTP/JSON exporter on :9100.
-# DENIED: devb_t, spawn, fork, /dev/cits/{ingest,ctl,ego} writes!
 allow cits_telemetry_t self:ability {
     nonroot
     setuid:2004
@@ -101,24 +117,34 @@ allow cits_telemetry_t self:ability {
     prot_exec
     map_fixed
     network/jailroot
-    channel_connect:io_sock_t,cits_advisor_t,slogger_t,devc_pty_t,devc_t,pipe_t
+    channel_connect:io_sock_t,cits_advisor_t,cits_advisor_t__run,slogger_t,devc_pty_t,devc_t,pipe_t
 };
 
 # --- [5] cits_ego_sim_t (UID 2005) ------------------------------------------
-# Scenario ego-pose injector (/dev/cits/ego write only). NO network, NO disk!
 allow cits_ego_sim_t self:ability {
     nonroot
     setuid:2005
     setgid:2005
     prot_exec
     map_fixed
-    channel_connect:cits_advisor_t,slogger_t,devc_pty_t,devc_t,pipe_t
+    channel_connect:cits_advisor_t,cits_advisor_t__run,slogger_t,devc_pty_t,devc_t,pipe_t
+};
+
+# --- [6] cits_monolith_t (Confined A/B Baseline, ZERO advisor/disk/settypeid!)
+allow cits_monolith_t self:ability {
+    nonroot
+    prot_exec
+    map_fixed
+    network/jailroot
+    channel_connect:io_sock_t,slogger_t,random_t,devc_pty_t,devc_t,pipe_t
 };
 
 # --- Compiled secpol_resmgr_attach() mount-point permissions & ACLs ---------
+# ALL nodes owned strictly by advisor UID 2003:2003 (clients granted narrow POSIX ACLs ONLY,
+# so untrusted clients can NEVER chmod/acl_set /dev/cits/*!).
 mount_point 2003:2003 { u::r g::r o::r } /dev/cits/state;
 mount_point 2003:2003 { u::r g::r o::r } /dev/cits/stations;
 mount_point 2003:2003 { u::r g::r o::r } /dev/cits/metrics;
-mount_point 2002:2002 { u::w g::w } /dev/cits/ingest;
-mount_point 2001:2001 { u::rw g::rw } /dev/cits/ctl;
-mount_point 2005:2005 { u::w g::w u:0:rw } /dev/cits/ego;
+mount_point 2003:2003 { u::rw g:: u:2002:w } /dev/cits/ingest;
+mount_point 2003:2003 { u::rw g:: u:2001:rw } /dev/cits/ctl;
+mount_point 2003:2003 { u::rw g:: u:2005:w u:0:rw } /dev/cits/ego;

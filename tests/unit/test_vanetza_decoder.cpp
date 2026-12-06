@@ -234,14 +234,21 @@ TEST_CASE("Decoder round-trips valid CAM/DENM and strips ETSI unavailable sentin
         REQUIRE((res.envelope.valid_mask & kValidSpecialRole) != 0U);
     }
 
-    SECTION("ETSI unavailable sentinels MUST clear valid_mask bits instead of passing bogus values") {
-        const auto pkt = build_cam(Latitude_unavailable, Longitude_unavailable,
+    SECTION("ETSI unavailable position drops at parser; unavailable kinematics clear valid_mask bits") {
+        // Unavailable position MUST be dropped in parser so remote floods cannot burn advisor tick slots!
+        const auto bad_pos = build_cam(Latitude_unavailable, Longitude_unavailable,
+                                       SpeedValue_unavailable, HeadingValue_unavailable,
+                                       LongitudinalAccelerationValue_unavailable, false);
+        REQUIRE(decode_udp_frame(as_byte_span(bad_pos), 1U, 1U, t, false).outcome == DecodeOutcome::DroppedAsn1Error);
+
+        // Valid position with unavailable speed/heading/accel MUST decode with those mask bits cleared!
+        const auto pkt = build_cam(481371540, 115761240,
                                    SpeedValue_unavailable, HeadingValue_unavailable,
                                    LongitudinalAccelerationValue_unavailable, false);
         const auto res = decode_udp_frame(as_byte_span(pkt), 1U, 2U, t, false);
         REQUIRE(res.outcome == DecodeOutcome::DecodedCam);
         REQUIRE(verify_crc(res.envelope));
-        REQUIRE((res.envelope.valid_mask & kValidPosition) == 0U);
+        REQUIRE((res.envelope.valid_mask & kValidPosition) != 0U);
         REQUIRE((res.envelope.valid_mask & kValidSpeed) == 0U);
         REQUIRE((res.envelope.valid_mask & kValidHeading) == 0U);
         REQUIRE((res.envelope.valid_mask & kValidLongAccel) == 0U);

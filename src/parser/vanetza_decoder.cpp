@@ -284,14 +284,17 @@ DecodeResult decode_udp_frame(
             return out;
         }
 
-        std::size_t app_len = raw.size() - offset;
         const std::size_t declared_payload = common.payload;
-        if (declared_payload >= btp::HeaderB::length_bytes) {
-            const std::size_t declared_app = declared_payload - btp::HeaderB::length_bytes;
-            if (declared_app > 0U && declared_app <= app_len) {
-                app_len = declared_app;
-            }
+        if (declared_payload < btp::HeaderB::length_bytes) {
+            out.outcome = DecodeOutcome::DroppedTooShort;
+            return out;
         }
+        const std::size_t declared_app = declared_payload - btp::HeaderB::length_bytes;
+        if (declared_app == 0U || (offset + declared_app) > raw.size()) {
+            out.outcome = DecodeOutcome::DroppedTooShort;
+            return out;
+        }
+        const std::size_t app_len = declared_app;
 
         ByteBuffer app_bytes(raw.begin() + static_cast<std::ptrdiff_t>(offset),
                              raw.begin() + static_cast<std::ptrdiff_t>(offset + app_len));
@@ -304,6 +307,11 @@ DecodeResult decode_udp_frame(
                 return out;
             }
             fill_cam_envelope(cam, parser_epoch, seq_no, rx_mono_ns, out.envelope);
+            // Drop unavailable-position CAMs before IPC so remote floods cannot burn advisor tick slots!
+            if ((out.envelope.valid_mask & ipc::kValidPosition) == 0U) {
+                out.outcome = DecodeOutcome::DroppedAsn1Error;
+                return out;
+            }
             out.outcome = DecodeOutcome::DecodedCam;
             return out;
         }
@@ -315,6 +323,10 @@ DecodeResult decode_udp_frame(
                 return out;
             }
             fill_denm_envelope(denm, parser_epoch, seq_no, rx_mono_ns, out.envelope);
+            if ((out.envelope.valid_mask & ipc::kValidPosition) == 0U) {
+                out.outcome = DecodeOutcome::DroppedAsn1Error;
+                return out;
+            }
             out.outcome = DecodeOutcome::DecodedDenm;
             return out;
         }

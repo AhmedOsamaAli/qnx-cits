@@ -90,16 +90,21 @@ function applyChapter(key) {
     $('hud-alert-glyph').textContent = '+';
     $('hud-alert-title').textContent = `EMERGENCY VEHICLE · ${st.trigger_distance_m.toFixed(1)} m`;
     $('hud-alert-sub').textContent = `Closing ${st.trigger_closing_mps.toFixed(1)} m/s · Station #${st.trigger_station_id} · Yield lane`;
-  } else if (st.advisory === 'ROADWORKS') {
+  } else if (st.advisory === 'ROADWORKS' || st.advisory === 'CAUTION') {
     box.classList.add('state-warn');
     $('hud-alert-glyph').textContent = '▲';
-    $('hud-alert-title').textContent = `ROADWORKS · ${st.trigger_distance_m.toFixed(1)} m`;
+    $('hud-alert-title').textContent = `${st.advisory} · ${st.trigger_distance_m.toFixed(1)} m`;
     $('hud-alert-sub').textContent = `${causeName(st.trigger_cause, st.trigger_sub_cause)} · Station #${st.trigger_station_id}`;
-  } else {
+  } else if (st.advisory === 'CLEAR_NOMINAL') {
     box.classList.add('state-clear');
     $('hud-alert-glyph').textContent = '✓';
     $('hud-alert-title').textContent = 'CORRIDOR CLEAR';
     $('hud-alert-sub').textContent = 'QNX 8.0 4-process secpol stack nominal · 0 active hazards';
+  } else {
+    box.classList.add('state-degraded');
+    $('hud-alert-glyph').textContent = '?';
+    $('hud-alert-title').textContent = `DEGRADED · ${st.health}`;
+    $('hud-alert-sub').textContent = 'Fail-conservative: never displays CLEAR without live parser';
   }
 
   // Airlock SVG
@@ -128,26 +133,50 @@ function applyChapter(key) {
   };
   scope.pushTelemetry(clonedQnx, monoOk, data.monolith?.data);
 
-  // Inspector tabs
+  // Zero-XSS DOM construction for static replay traces & secpol audit
+  const ALLOWED_SEV = new Set(['ok', 'info', 'warn', 'danger']);
   const hash = JSON.stringify(data.traces || []);
   if (hash !== lastTraceHash) {
     lastTraceHash = hash;
-    $('trace-list').innerHTML = (data.traces || []).map((tr, i) => `
-      <details class="trace-item sev-${tr.severity}" ${i === 0 ? 'open' : ''}>
-        <summary>
-          <div class="trace-row-top">
-            <span class="trace-proto">${tr.proto} · BTP ${tr.btp_port} · Eth ${tr.ethertype}</span>
-            <span>${tr.ts}</span>
-          </div>
-          <div class="trace-summary">${tr.summary}</div>
-        </summary>
-        <pre class="trace-fields">${JSON.stringify(tr.fields, null, 2)}</pre>
-      </details>
-    `).join('');
+    const list = $('trace-list');
+    list.replaceChildren();
+    (data.traces || []).forEach((tr, i) => {
+      const sev = ALLOWED_SEV.has(tr.severity) ? tr.severity : 'info';
+      const det = document.createElement('details');
+      det.className = `trace-item sev-${sev}`;
+      if (i === 0) det.open = true;
+      const sum = document.createElement('summary');
+      const top = document.createElement('div');
+      top.className = 'trace-row-top';
+      const p = document.createElement('span');
+      p.className = 'trace-proto';
+      p.textContent = `${tr.proto} · BTP ${tr.btp_port} · Eth ${tr.ethertype}`;
+      const ts = document.createElement('span');
+      ts.textContent = String(tr.ts || '');
+      top.append(p, ts);
+      const summ = document.createElement('div');
+      summ.className = 'trace-summary';
+      summ.textContent = String(tr.summary || '');
+      sum.append(top, summ);
+      const pre = document.createElement('pre');
+      pre.className = 'trace-fields';
+      pre.textContent = JSON.stringify(tr.fields, null, 2);
+      det.append(sum, pre);
+      list.appendChild(det);
+    });
   }
-  $('secpol-list').innerHTML = Object.entries(data.secpol || {}).map(([k, v]) =>
-    `<div class="audit-row"><span>${k}</span><strong>${v}</strong></div>`
-  ).join('');
+  const spList = $('secpol-list');
+  spList.replaceChildren();
+  for (const [k, v] of Object.entries(data.secpol || {})) {
+    const row = document.createElement('div');
+    row.className = 'audit-row';
+    const s = document.createElement('span');
+    s.textContent = String(k);
+    const stEl = document.createElement('strong');
+    stEl.textContent = String(v);
+    row.append(s, stEl);
+    spList.appendChild(row);
+  }
   $('metrics-strip').textContent =
     `accepted=${mt.ingest_accepted}  rate_limited=${mt.ingest_rate_limited}  evicted=${mt.stations_evicted}\n` +
     `rej_crc=${mt.rejected_crc}  rej_epoch=${mt.rejected_epoch}  rej_stale=${mt.rejected_stale}  rej_bounds=${mt.rejected_bounds}\n` +

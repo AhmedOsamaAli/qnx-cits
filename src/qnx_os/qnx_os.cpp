@@ -154,7 +154,10 @@ bool drop_privileges_and_lock(uid_t uid, gid_t gid,
         }
     }
 
-    // 2. Switch to dedicated non-root GID then UID (works both from root and under secpol nonroot setuid!).
+    // 2. Clear inherited supplementary groups when dropping from root, then switch GID -> UID.
+    if (::geteuid() == 0U) {
+        (void)::setgroups(0, nullptr);
+    }
     if (::getegid() != gid) {
         if (::setgid(gid) != 0) {
             return false;

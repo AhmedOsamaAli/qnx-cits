@@ -428,3 +428,31 @@ TEST_CASE("Stale ego GPS pose degrades safety authority; epoch rollback and lock
     REQUIRE_FALSE(res.has_value());
     REQUIRE(res.error() == Err::StaleEpoch);
 }
+
+TEST_CASE("C++20 core computes blind-spot lane clearance and prevents adjacent-lane false braking", "[advisor][lanes]") {
+    AdvisorEngine eng(1U);
+    std::uint64_t t = 70'000'000'000ULL;
+
+    REQUIRE(eng.on_supervisor_ctl(as_bytes(make_sup_req(SupervisorParserEvent::ParserStarting, 1U, 800U)), t).has_value());
+    REQUIRE(eng.on_ego_pose(as_bytes(make_ego(481371540, 115761240, 2500, 0, t)), t).has_value());
+
+    // Car in RIGHT adjacent lane (+3.7m East -> lon +498), 10m ahead, braking hard:
+    // Must mark right_lane_clear == false AND NOT trigger same-lane BRAKE_ADVISORY!
+    const auto adj_right = make_cam(1U, 1U, 61001U, 481372440, 115761738, 2000, 0, -500, 100U, t);
+    REQUIRE(eng.on_ingest(as_bytes(adj_right), t).has_value());
+    REQUIRE_FALSE(eng.snapshot().right_lane_clear);
+    REQUIRE(eng.snapshot().left_lane_clear);
+    REQUIRE(eng.snapshot().level == AdvisoryLevel::ClearNominal);
+
+    // Car in LEFT adjacent lane (-3.7m West -> lon -498), 8m behind:
+    // Must mark left_lane_clear == false as well!
+    const auto adj_left = make_cam(1U, 2U, 61002U, 481370820, 115760742, 2600, 0, 0, 100U, t);
+    REQUIRE(eng.on_ingest(as_bytes(adj_left), t).has_value());
+    REQUIRE_FALSE(eng.snapshot().left_lane_clear);
+    REQUIRE_FALSE(eng.snapshot().right_lane_clear);
+
+    // Same-lane lead vehicle (lon = 115761240) 55m ahead braking hard -> MUST trigger BRAKE_ADVISORY!
+    const auto same_lane = make_cam(1U, 3U, 61003U, 481376490, 115761240, 1000, 0, -650, 100U, t);
+    REQUIRE(eng.on_ingest(as_bytes(same_lane), t).has_value());
+    REQUIRE(eng.snapshot().level == AdvisoryLevel::BrakeAdvisory);
+}

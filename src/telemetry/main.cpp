@@ -86,7 +86,6 @@ void send_http_json(int client_fd, int status, const std::string& body) {
     resp += ' ';
     resp += status_text;
     resp += "\r\nContent-Type: application/json\r\n"
-            "Access-Control-Allow-Origin: *\r\n"
             "Cache-Control: no-store\r\n"
             "Connection: close\r\n"
             "Content-Length: ";
@@ -124,9 +123,16 @@ int main(int argc, char** argv) {
     Slog2Logger log;
     (void)log.init("cits_telemetry");
 
+    // Drop root permanently to UID 2004 BEFORE opening/binding any network socket!
+    constexpr std::array<unsigned, 0> kNoAbilities{};
+    if (!drop_privileges_and_lock(kUidTelemetry, kUidTelemetry, kNoAbilities) &&
+        ::geteuid() != kUidTelemetry) {
+        std::fprintf(stderr, "cits-telemetry: fatal privilege drop failure (uid=%u)\n",
+                     static_cast<unsigned>(::geteuid()));
+        return 4;
+    }
+
     if (probe_breakout) {
-        constexpr std::array<unsigned, 0> kNoAbilities{};
-        (void)drop_privileges_and_lock(kUidTelemetry, kUidTelemetry, kNoAbilities);
         return run_telemetry_breakout_probes();
     }
 
@@ -151,10 +157,6 @@ int main(int argc, char** argv) {
         return 3;
     }
 
-    // Drop root permanently to UID 2004 (read-only on /dev/cits/*).
-    constexpr std::array<unsigned, 0> kNoAbilities{};
-    (void)drop_privileges_and_lock(kUidTelemetry, kUidTelemetry, kNoAbilities);
-
     log.info(40, "cits-telemetry listening port=%u uid=%u",
              static_cast<unsigned>(port), static_cast<unsigned>(::geteuid()));
 
@@ -167,19 +169,29 @@ int main(int argc, char** argv) {
         if (!client.valid()) {
             continue;
         }
-        timeval tv{1, 0};
+        timeval tv{0, 200000}; // 200 ms bounded I/O so slow clients cannot stall polling
         (void)::setsockopt(client.get(), SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof(tv));
         (void)::setsockopt(client.get(), SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof(tv));
 
         std::array<char, 1024> req{};
-        const ssize_t n = ::recv(client.get(), req.data(), req.size() - 1U, 0);
-        if (n <= 0) {
+        std::size_t total = 0U;
+        while (total < req.size() - 1U) {
+            const ssize_t n = ::recv(client.get(), req.data() + total, (req.size() - 1U) - total, 0);
+            if (n <= 0) {
+                break;
+            }
+            total += static_cast<std::size_t>(n);
+            req[total] = '\0';
+            if (std::strstr(req.data(), "\r\n\r\n") != nullptr || std::strchr(req.data(), '\n') != nullptr) {
+                break;
+            }
+        }
+        if (total == 0U) {
             continue;
         }
-        req[static_cast<std::size_t>(n)] = '\0';
 
-        if (std::strstr(req.data(), "GET /api/snapshot") != nullptr ||
-            std::strstr(req.data(), "GET / ") != nullptr) {
+        if (std::strncmp(req.data(), "GET /api/snapshot ", 18) == 0 ||
+            std::strncmp(req.data(), "GET / ", 6) == 0) {
             const std::string st = read_dev_file(kPathState);
             const std::string tr = read_dev_file(kPathStations);
             const std::string mt = read_dev_file(kPathMetrics);
@@ -191,7 +203,7 @@ int main(int argc, char** argv) {
             body += mt;
             body += "}";
             send_http_json(client.get(), 200, body);
-        } else if (std::strstr(req.data(), "GET /api/health") != nullptr) {
+        } else if (std::strncmp(req.data(), "GET /api/health ", 16) == 0) {
             send_http_json(client.get(), 200, "{\"ok\":true}");
         } else {
             send_http_json(client.get(), 404, "{\"error\":\"not_found\"}");

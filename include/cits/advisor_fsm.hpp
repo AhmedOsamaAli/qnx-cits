@@ -131,6 +131,8 @@ struct AdvisorySnapshot {
     double        ego_stopping_m{0.0};
     std::uint64_t data_age_ms{0};
     bool          has_trigger_ttc{false};
+    bool          left_lane_clear{true};
+    bool          right_lane_clear{true};
 };
 
 class AdvisorEngine {
