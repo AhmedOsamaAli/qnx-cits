@@ -1,47 +1,56 @@
 # QNX-CITS — 2:45 YouTube Demo Video Script
 
-**Hard Rule:** Keep total video length strictly **under 2:55** (judges are not required to watch past 3:00). Show the QNX 8.0 target running live in the first 15 seconds. No copyrighted music or unlicensed marks.
+**Hard Rule:** Keep total video length strictly **under 2:55** (judges are not required to watch past 3:00). Show the live QNX OS 8.0 3D Workbench running in the first 15 seconds. No copyrighted music or unlicensed marks.
 
 ---
 
-## Pre-Recording Setup (1 minute before hitting Record)
+## Pre-Recording Setup (Already Running Locally!)
+If restarting from scratch:
 ```bash
 cd ~/qnx-cits
 ./host/scripts/qnx_vm.sh up
-python3 host/scripts/scenario_bridge.py --host 0.0.0.0 --port 8080 &
-# Open http://127.0.0.1:8080 full-screen (1920x1080) on the left/main window
-# Keep one crisp terminal window ready for the 30-second QNX shell verification shot
+./build-host-noasan/cits_workbench --port 8080 --repo . &
+# Open http://127.0.0.1:8080 full-screen (1920x1080)
+# Keep one crisp terminal window ready for the 30-second QNX 8.0 kernel proof shot
 ```
 
 ---
 
 ## Shot-by-Shot Script (2:45 Total)
 
-### 0:00 – 0:30 · The 30-Second Hook (Live A/B Crash Survival on QNX 8.0)
-- **Visual:** Cockpit HUD (`http://127.0.0.1:8080`) live on screen. Top bar shows `LIVE QNX 8.0 SECPOL · policy 0xdd3c6e18 · 50 Hz`. Click **`EEBL Brake (DENM 99/1)`** -> red **`BRAKE ADVISORY — 60.0 m ahead (TTC 2.40 s)`** flashes inside the amber stopping zone on BOTH QNX-CITS and Monolith.
-- **Action (at 0:12):** Click **`Inject SIGSEGV (A/B Crash!)`**.
-- **Visual Result:** Right card (**Monolith**) flips red to **`DEAD (SIGSEGV) · TERMINATED (exit 139) · LOST — 0 HEARTBEAT`**. Left card (**QNX-CITS**) stays green **`ALIVE`**, bumps `Epoch 1 -> 3`, respawns `cits-parser` in milliseconds, and keeps **`BRAKE ADVISORY — 60.0 m ahead`** locked on screen!
-- **Narration:** *"Over two million cars in Europe already broadcast open Car2X road-safety alerts—braking cars, ambulances, roadworks. That means your car parses untrusted binary packets from total strangers. Watch what happens when one crash hits both systems at once: the single-process app dies completely; QNX-CITS isolates the crash in a locked-down sandbox, keeps the 50 Hz safety advisor alive, and respawns the parser in 11 milliseconds."*
+### 0:00 – 0:35 · The 30-Second Hook (Live A/B SIGSEGV Survival on QNX OS 8.0)
+- **Visual:** Native C++20 60 Hz 3D Workbench (`http://127.0.0.1:8080`) live on screen. Top bar shows `LIVE · QNX 8.0` and `secpol 0xd0c05808`. Bottom oscilloscope shows **both CH1 (QNX-CITS) and CH2 (Monolith) pulsing green/cyan at 50 Hz**.
+- **Action (at 0:06):** Press **`2`** (`EEBL Brake`) -> sculpted 3D fastback Ego smoothly brakes behind the hard-braking lead car as the red chevron carpet locks onto **`BRAKE ADVISORY`**.
+- **Action (at 0:14):** Press **`C`** (`SIGSEGV A/B Flatline`).
+- **Visual Result:** Bottom **CH2 (Monolith)** immediately snaps to a **crimson red FLATLINE (`MONOLITH DEAD · EXIT 139`)**, Airlock Monolith card turns red `DEAD · SIGSEGV (139)`. **CH1 (QNX-CITS)** never misses a beat — yellow marker shows `SIGSEGV -> Ep 3`, `cits-advisor` stays `NOMINAL` (`0` missed deadlines), and `cits-supervisor` brings a fresh sandboxed `cits-parser` online in **`~11 ms`** end-to-end!
+- **Narration:** *"Over two million cars in Europe already broadcast open Car2X road-safety alerts—emergency braking, ambulances, roadworks. That means your car parses untrusted binary packets from total strangers. Watch what happens when one crash hits both systems at once: the single-process Monolith flatlines permanently; QNX-CITS isolates the crash in a locked-down sandbox, keeps the 50 Hz safety advisor alive, and respawns the parser in 11 milliseconds."*
 
-### 0:30 – 1:10 · Why This Needed QNX 8.0 & How It Works
-- **Visual:** Click **`Ambulance Behind (CAM)`** (ego stops at 0 km/h, cyan ambulance rushes up from behind at 111.2 m -> **`EMERGENCY VEHICLE`** via line-of-sight closing speed), then click **`Inject Parser Hang (250ms)`** -> watch advisor watchdog trigger `SIGKILL` & recover automatically.
-- **Narration:** *"We ported `riebl/vanetza`—the leading open-source C++ ETSI C-ITS stack—to QNX OS 8.0 with three clean upstreamable patches, and wrapped it in four privilege-separated QNX processes. The untrusted ASN.1 decoder runs as UID 2002 with zero disk or spawn rights. The safety advisor runs as a single-threaded, zero-heap-allocation `SCHED_FIFO` resource manager at `/dev/cits/*` with zero network access."*
+### 0:35 – 1:15 · Multi-Hazard 3D Kinematics, Composable Scenarios & Watchdog Recovery
+- **Visual:** Press **`1`** (Cruise — notice live `DISTANCE / CLOSING` kinematics even with zero hazards), press **`3`** (`Ambulance` — Ego smoothly yields right as the strobing 3D European Rescue Ambulance rushes past on the express lane), then click **`4`** (`Roadworks` — composable multi-hazard arbitration with zero collisions), then press **`H`** (`Hang Parser` — 250 ms QNX watchdog detects silent parser -> `SIGKILL` -> automatic respawn).
+- **Click:** `ETSI ASN.1 Trace` tab (`↓ Export .pcap` downloads single-Ethernet `0x8947` capture openable directly in Wireshark) and `QNX slog2` tab (newest QNX kernel events at top).
+- **Narration:** *"We ported `riebl/vanetza`—the leading open-source European ETSI C-ITS stack—to QNX OS 8.0 with three clean upstreamable hunks, passing 116 of 117 native upstream GTest suites directly on QNX 8.0. Four privilege-separated QNX processes split untrusted ASN.1 decoding from our zero-heap-allocation `SCHED_FIFO` resource manager at `/dev/cits/*`."*
 
-### 1:10 – 1:55 · Live QNX 8.0 Kernel & `secpol` Proof (Terminal Shot)
-- **Visual:** Switch briefly to terminal running inside QNX 8.0 QEMU (`uname -a`, `secpol -Q`, `ls -la /dev/cits/`, live breakout probes, and `slog2info` showing the 11 ms crash recovery!).
-- **Commands to show cleanly:**
+### 1:15 – 2:00 · Live QNX 8.0 Immutable `secpol` & Root-Denial Proof (Terminal Shot)
+- **Visual:** Switch briefly to terminal running commands directly against the QNX OS 8.0 KVM QEMU VM:
   ```bash
   ssh -p 2222 root@127.0.0.1 "uname -a; secpol -Q; ls -la /dev/cits/"
-  ssh -p 2222 root@127.0.0.1 "on -T cits_advisor_t /proc/boot/cits-advisor --self-probe-secpol"
-  ssh -p 2222 root@127.0.0.1 "on -T cits_parser_t /proc/boot/cits-parser --probe-breakout"
-  ssh -p 2222 root@127.0.0.1 "slog2info | grep cits | tail -n 10"
+  ssh -p 2222 root@127.0.0.1 "on -T cits_advisor_t /proc/boot/cits-advisor --probe-impostor || true"
+  ssh -p 2222 root@127.0.0.1 "/proc/boot/cits-advisor --probe-impostor || true"
+  ssh -p 2222 root@127.0.0.1 "chmod 000 /dev/cits/ingest || true"
+  ssh -p 2222 root@127.0.0.1 "slog2info | grep cits | tail -n 8"
   ```
-- **Narration:** *"Here is real QNX OS 8.0 running under an immutable compiled security policy. Every `/dev/cits` node is mounted with `secpol_resmgr_attach`. When the advisor tries to open a network socket, the QNX kernel returns `Operation not permitted`. When the parser tries to write to `/data`, touch supervisor control, or spawn a shell, every single attempt is blocked by the kernel. And in `slog2info`, you can see the exact `SIGSEGV` timestamp to fresh parser online: 11 milliseconds."*
+- **What judges see:**
+  1. `QNX noname 8.0.0 ... x86pc x86_64` and `policy id:d0c05808 (immutable)` (boot-launched via `post_start.custom`).
+  2. All 6 `/dev/cits/*` nodes owned `2003:2003` with POSIX ACLs.
+  3. **Even `root` (`uid=0`) is blocked by `procnto`:** `on -T cits_advisor_t` → `Operation not permitted`, `resmgr_attach("/dev/cits/ingest")` → `EPERM`, `chmod /dev/cits/ingest` → `Read-only file system (EROFS)`!
+  4. `slog2info` shows the exact `CRASH_INJECTION` → `parser exited sig=11` → `spawned cits-parser` → `cits-parser online` timeline.
+- **Narration:** *"Here is real QNX OS 8.0 running an immutable boot-launched security policy. Even a root SSH shell gets `Operation not permitted` trying to impersonate the safety advisor or hijack `/dev/cits/ingest`, and `EROFS` trying to alter permissions. Every single boundary is enforced inside the QNX microkernel."*
 
-### 1:55 – 2:30 · Strict Engineering Standards, Interop & Flood Defense
-- **Visual:** Back to HUD -> click **`secpol EPERM & Metrics`** tab, then click **`Malformed + 50 Sybil Flood`** -> show `stations_count = 32/32` with zero eviction of the close hazard! Briefly flash terminal showing `147/147` ASan+UBSan assertions, `100,000` fuzz iterations, `ZERO_ALLOC_PASS violations=0`, `clang-tidy` 0 warnings, and `113/116` Vanetza tests passing natively on QNX 8.0.
-- **Narration:** *"All traffic comes from unmodified Linux Vanetza over standard ETSI GeoNetworking, BTP, CAM, and DENM frames—no mocked browser state. The safety core compiles with `-fno-exceptions -fno-rtti -Werror`, passes 100,000 ASan/UBSan fuzz iterations, and passes a linker-wrapped zero-allocation tripwire with zero `malloc` or `new` calls across 10,000 events."*
+### 2:00 – 2:30 · Flood Defense, CI, ARM64 Pi 4/5 & Stress Evidence
+- **Visual:** Back to Workbench -> press **`2`** (`EEBL`) + **`F`** (`50× Sybil Flood`) to show `32 / 32` station cap + `ingest_rate_limited` while the close `BRAKE_ADVISORY` is never evicted. Briefly flash GitHub repo (`https://github.com/AhmedOsamaAli/qnx-cits`) showing the **green GitHub Actions CI badge** (**22/22 ASan/UBSan test cases / 202,042 assertions**, 100k bit-flip fuzz, 5k Vanetza decoder fuzz, `ZERO_ALLOC_PASS violations=0`, zero-warning `clang-tidy`), plus **6/6 ARM64 `aarch64le` Raspberry Pi 4/5 binaries** and the **3,125-event `.kev` kernel trace**.
+- **Narration:** *"All traffic is real Vanetza ETSI GeoNetworking, BTP, CAM, and DENM frames—even exportable as a live `0x8947` `.pcap` for Wireshark. Every commit runs ASan, UBSan, 100,000 fuzz iterations, a zero-heap-allocation tripwire, and zero-warning `clang-tidy` in CI, and the full stack cross-compiles cleanly for both `x86_64` and ARM64 Raspberry Pi 4 and 5."*
 
-### 2:30 – 2:45 · Reproducibility & Codelab Wrap-Up
-- **Visual:** Show repo README, `patches/vanetza/0001-qnx8-support.patch`, and `docs/CODELAB.md`.
-- **Narration:** *"Everything is MIT-licensed, reproducible in one command on free QNX Everywhere and QEMU with zero physical hardware—including an offline replay mode and a step-by-step QNX 8.0 Codelab. Thank you!"*
+### 2:30 – 2:45 · Zero-Setup Browser Replay & 7-Step Interactive Codelab Wrap-Up
+- **Visual:** Flash live GitHub Pages (`https://ahmedosamaali.github.io/qnx-cits/`) and click **`Interactive Codelab ↗`** (`https://ahmedosamaali.github.io/qnx-cits/codelab/`).
+- **Narration:** *"Judges can explore the recorded QNX 8.0 3D replay and our 7-step interactive QNX OS 8.0 Codelab right in the browser with zero setup—or reproduce the entire system in one command on free QNX Everywhere. Thank you!"*
+

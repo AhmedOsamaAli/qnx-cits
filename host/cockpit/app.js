@@ -276,7 +276,11 @@ function applyLiveData(data) {
 
   const { state: st, tracked, metrics } = data.qnx.data;
   if (st.policy_id) {
-    $('policy-label').textContent = `secpol 0x${Number(st.policy_id).toString(16).padStart(8, '0')} (immutable)`;
+    const phex = `0x${(Number(st.policy_id) >>> 0).toString(16).padStart(8, '0')}`;
+    $('policy-label').textContent = `secpol ${phex} (immutable)`;
+    if ($('svg-secpol-title')) {
+      $('svg-secpol-title').textContent = `QNX 8.0 MICROKERNEL · SECPOL ${phex}`;
+    }
   }
   const lTag = st.left_lane_clear === false ? 'L:OCC' : 'L:CLR';
   const rTag = st.right_lane_clear === false ? 'R:OCC' : 'R:CLR';
