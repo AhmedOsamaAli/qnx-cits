@@ -5,9 +5,10 @@
 > **Built for the QNX Global Hackathon 2026**
 > - **Primary Category:** Automotive & Mobility
 > - **Bonus Targets:** Best Use of QNX-Specific Technologies · Best Codelab / Tutorial
+> - **Live Interactive 3D Replay (Zero Setup):** **[Launch QNX-CITS Pro Workbench](https://ahmedosamaali.github.io/qnx-cits/)** · **[7-Step Interactive QNX 8.0 Codelab](https://ahmedosamaali.github.io/qnx-cits/codelab/)**
 > - **Architectures Verified:** `x86_64` (live QNX OS 8.0 KVM QEMU, immutable `secpol` `0xd0c05808`) + **`aarch64le`** (6/6 Raspberry Pi 4/5 ELFs cross-compiled with Boost 1.83 + Vanetza)
 > - **Upstream Open-Source Port:** [`riebl/vanetza`](https://github.com/riebl/vanetza) v26.09 (pinned `12eb84d`) ported cleanly to QNX OS 8.0 ([`patches/vanetza/0001-qnx8-support.patch`](patches/vanetza/0001-qnx8-support.patch), **114/117** native QNX GTests passing incl. `IoVector`) + `qnx-ports/build-files`-compatible recipe ([`ports/vanetza/`](ports/vanetza/))
-> - **Interactive Web Assets:** [`docs/index.html`](docs/index.html) (Recorded QNX 8.0 3D Replay) · [`docs/codelab/index.html`](docs/codelab/index.html) (7-Step Interactive QNX 8.0 Codelab) · [`docs/evidence/qnx-cits-etsi-capture.pcap`](docs/evidence/qnx-cits-etsi-capture.pcap) (256 real single-Ethernet `0x8947` frames for Wireshark)
+> - **Wireshark Capture:** [`docs/evidence/qnx-cits-etsi-capture.pcap`](docs/evidence/qnx-cits-etsi-capture.pcap) (256 real single-Ethernet `0x8947` frames)
 > - **License:** MIT (original QNX-CITS code; Vanetza is referenced/patched by URL and pinned at commit `12eb84d`, never forked)
 
 <p align="center">
