@@ -456,3 +456,32 @@ TEST_CASE("C++20 core computes blind-spot lane clearance and prevents adjacent-l
     REQUIRE(eng.on_ingest(as_bytes(same_lane), t).has_value());
     REQUIRE(eng.snapshot().level == AdvisoryLevel::BrakeAdvisory);
 }
+
+TEST_CASE("AdvisorEngine measures true end-to-end fault-to-first-valid-frame recovery latency", "[advisor][recovery]") {
+    AdvisorEngine eng(1U);
+    std::uint64_t t = 80'000'000'000ULL;
+
+    REQUIRE(eng.on_supervisor_ctl(as_bytes(make_sup_req(SupervisorParserEvent::ParserStarting, 1U, 900U)), t).has_value());
+    REQUIRE(eng.on_ego_pose(as_bytes(make_ego(481371540, 115761240, 2500, 0, t)), t).has_value());
+    const auto cam1 = make_cam(1U, 1U, 41001U, 481390000, 115761240, 2500, 0, 0, 100U, t);
+    REQUIRE(eng.on_ingest(as_bytes(cam1), t).has_value());
+    REQUIRE(eng.metrics().last_recovery_us == 0ULL);
+
+    // Parser crashes at t + 10ms -> supervisor fences epoch 2, then spawns epoch 3 at t + 14ms (recovery_us=0).
+    t += 10'000'000ULL;
+    REQUIRE(eng.on_supervisor_ctl(as_bytes(make_sup_req(SupervisorParserEvent::ParserCrashed, 2U, 0U, 1U, 11, 0ULL)), t).has_value());
+    REQUIRE(eng.snapshot().health == HealthState::DegradedParserFault);
+
+    t += 4'000'000ULL;
+    REQUIRE(eng.on_supervisor_ctl(as_bytes(make_sup_req(SupervisorParserEvent::ParserStarting, 3U, 901U, 1U, 11, 0ULL)), t).has_value());
+    // Respawned parser has NOT sent its first valid frame yet -> recovery_us must still be 0!
+    REQUIRE(eng.metrics().last_recovery_us == 0ULL);
+
+    // 25 ms after crash (t + 21ms after spawn), respawned parser sends first valid epoch-3 frame -> true 25,000 us recovery!
+    t += 21'000'000ULL;
+    const auto cam2 = make_cam(3U, 1U, 41001U, 481390000, 115761240, 2500, 0, 0, 200U, t);
+    REQUIRE(eng.on_ingest(as_bytes(cam2), t).has_value());
+    REQUIRE(eng.snapshot().health == HealthState::Nominal);
+    REQUIRE(eng.metrics().last_recovery_us == 25'000ULL);
+}
+

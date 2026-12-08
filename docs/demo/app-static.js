@@ -68,11 +68,24 @@ function applyChapter(key) {
   const mt = qnx.metrics;
   const monoOk = Boolean(data.monolith && data.monolith.alive && data.monolith.data);
 
+  if (st.policy_id && $('policy-label')) {
+    $('policy-label').textContent = `secpol 0x${(st.policy_id >>> 0).toString(16).padStart(8, '0')}`;
+  }
+  if ($('jitter-label')) {
+    const jMs = ((mt.max_tick_jitter_us || 0) / 1000).toFixed(2);
+    $('jitter-label').textContent = `50 Hz · jitter ${jMs}ms · miss ${mt.missed_deadlines || 0}`;
+  }
+
   $('hud-speed-val').textContent = Math.round((st.ego_speed_cmps || 0) * 0.036);
   $('hud-stop-val').textContent = `STOP ${(st.ego_stopping_m || 0).toFixed(1)} m`;
-  $('hud-dist').textContent = st.trigger_station_id ? `${st.trigger_distance_m.toFixed(1)} m` : '-- m';
-  $('hud-ttc').textContent = st.trigger_ttc_s !== null ? `${st.trigger_ttc_s.toFixed(2)} s` : '-- s';
-  $('hud-closing').textContent = `${(st.trigger_closing_mps || 0).toFixed(1)} m/s`;
+  const hasTrigger = Boolean(st.trigger_station_id);
+  const hasNearest = Boolean(st.nearest_station_id);
+  const dispDist = hasTrigger ? st.trigger_distance_m : (hasNearest ? st.nearest_distance_m : null);
+  const dispTtc = hasTrigger ? st.trigger_ttc_s : (hasNearest ? st.nearest_ttc_s : null);
+  const dispClose = hasTrigger ? (st.trigger_closing_mps || 0) : (hasNearest ? (st.nearest_closing_mps || 0) : 0);
+  $('hud-dist').textContent = dispDist !== null && dispDist !== undefined ? `${dispDist.toFixed(1)} m` : '-- m';
+  $('hud-ttc').textContent = dispTtc !== null && dispTtc !== undefined ? `${dispTtc.toFixed(2)} s` : '-- s';
+  $('hud-closing').textContent = `${dispClose.toFixed(1)} m/s`;
   $('hud-peers').textContent = `${st.stations_count} / 32`;
 
   // Alert pill
@@ -124,15 +137,22 @@ function applyChapter(key) {
     $('scope-mono-readout').textContent = 'DEAD · 0 Hz (SIGSEGV)';
   }
   // Animate oscilloscope playback strictly for recorded inspection (never alters recorded tick_count!)
-  $('scope-qnx-readout').textContent = `RECORDED · ${st.health} · tick ${st.tick_count}`;
+  $('scope-qnx-readout').textContent = `REPLAY · ${st.health} · tick ${st.tick_count}`;
 
-  // 3D viewport + Oscilloscope
+  // 3D viewport + Oscilloscope (advance both QNX & live Monolith playback counters so Monolith
+  // only flatlines in red on crash_ab where monoOk === false!)
   road.update(st, qnx.tracked);
   const clonedQnx = {
     state: { ...st, tick_count: st.tick_count + simTickOffset },
     metrics: mt,
   };
-  scope.pushTelemetry(clonedQnx, monoOk, data.monolith?.data);
+  const clonedMono = monoOk
+    ? {
+        state: { ...data.monolith.data.state, tick_count: data.monolith.data.state.tick_count + simTickOffset },
+        metrics: data.monolith.data.metrics,
+      }
+    : null;
+  scope.pushTelemetry(clonedQnx, monoOk, clonedMono);
 
   // Zero-XSS DOM construction for static replay traces & secpol audit
   const ALLOWED_SEV = new Set(['ok', 'info', 'warn', 'danger']);
@@ -247,7 +267,7 @@ async function boot() {
     applyChapter('eebl');
   }
 
-  // Keep oscilloscope pulses streaming cleanly in recorded playback
+  // Keep illustrative recorded-replay oscilloscope pulses streaming cleanly without false Monolith flatlines
   setInterval(() => {
     simTickOffset += 11;
     const data = chapters[activeKey];
@@ -257,7 +277,13 @@ async function boot() {
       metrics: data.qnx.data.metrics,
     };
     const monoOk = Boolean(data.monolith && data.monolith.alive && data.monolith.data);
-    scope.pushTelemetry(cloned, monoOk, data.monolith?.data);
+    const clonedMono = monoOk
+      ? {
+          state: { ...data.monolith.data.state, tick_count: data.monolith.data.state.tick_count + simTickOffset },
+          metrics: data.monolith.data.metrics,
+        }
+      : null;
+    scope.pushTelemetry(cloned, monoOk, clonedMono);
   }, 220);
 }
 

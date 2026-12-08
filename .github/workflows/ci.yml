@@ -1,0 +1,88 @@
+name: QNX-CITS Safety & Interop CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  host-safety-and-vanetza:
+    name: ASan/UBSan + 100k Fuzz + Zero-Alloc + Vanetza Patch + clang-tidy
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build & verification toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential cmake ninja-build git curl ca-certificates \
+            catch2 clang-tidy libboost-dev libboost-date-time-dev \
+            libboost-system-dev libssl-dev python3
+
+      - name: Cache Linux Vanetza build (pinned 12eb84d + QNX patch)
+        id: cache-vanetza
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/src/vanetza
+            ~/build/vanetza-linux/lib/static
+          key: vanetza-linux-12eb84d-${{ hashFiles('patches/vanetza/0001-qnx8-support.patch') }}
+
+      - name: Clone pinned riebl/vanetza, verify QNX patch & build Linux libs
+        if: steps.cache-vanetza.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p "$HOME/src" "$HOME/build"
+          git clone https://github.com/riebl/vanetza.git "$HOME/src/vanetza"
+          git -C "$HOME/src/vanetza" checkout 12eb84d
+          git -C "$HOME/src/vanetza" apply --check "$GITHUB_WORKSPACE/patches/vanetza/0001-qnx8-support.patch"
+          git -C "$HOME/src/vanetza" apply "$GITHUB_WORKSPACE/patches/vanetza/0001-qnx8-support.patch"
+          cmake -S "$HOME/src/vanetza" -B "$HOME/build/vanetza-linux" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DBUILD_SOCKTAP=OFF \
+            -DBUILD_CERTIFY=OFF \
+            -DBUILD_TESTS=OFF \
+            -DVANETZA_WITH_OPENSSL=ON \
+            -DVANETZA_WITH_GEOGRAPHICLIB=OFF
+          cmake --build "$HOME/build/vanetza-linux" -j "$(nproc)"
+
+      - name: Verify Vanetza patch applies cleanly on fresh commit 12eb84d
+        if: steps.cache-vanetza.outputs.cache-hit == 'true'
+        run: |
+          git -C "$HOME/src/vanetza" checkout -- .
+          git -C "$HOME/src/vanetza" apply --check "$GITHUB_WORKSPACE/patches/vanetza/0001-qnx8-support.patch"
+          git -C "$HOME/src/vanetza" apply "$GITHUB_WORKSPACE/patches/vanetza/0001-qnx8-support.patch"
+
+      - name: Build & test Host ASan + UBSan suite (Unit, 50k IDM Sim, 100k Fuzz, 5k Vanetza Decoder Fuzz)
+        run: |
+          cmake -S . -B build-host-asan -G Ninja \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCITS_ENABLE_SANITIZERS=ON
+          cmake --build build-host-asan -j "$(nproc)"
+          ctest --test-dir build-host-asan --output-on-failure
+
+      - name: Build & test Host Release + Zero-Heap-Allocation Tripwire + cits_peer + cits_workbench
+        run: |
+          cmake -S . -B build-host-rel -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCITS_ENABLE_SANITIZERS=OFF
+          cmake --build build-host-rel -j "$(nproc)"
+          ctest --test-dir build-host-rel --output-on-failure
+          ./build-host-rel/cits_zero_alloc_test
+
+      - name: Run clang-tidy zero-warning static analysis on safety core
+        run: |
+          clang-tidy -p build-host-rel \
+            -checks='-*,bugprone-*,cert-*,performance-*,readability-braces-around-statements,-bugprone-easily-swappable-parameters' \
+            --warnings-as-errors='*' src/domain/*.cpp
+
+      - name: Run Bridge security tests (CSRF, path traversal, single-Ethernet 0x8947 .pcap)
+        run: |
+          python3 -m unittest discover -s tests/host -v
+
+      - name: Verify SHA-256 checksums of all QNX 8.0 evidence artifacts
+        run: |
+          cd docs/evidence && sha256sum -c sha256sums.txt

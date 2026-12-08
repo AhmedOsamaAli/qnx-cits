@@ -145,7 +145,7 @@
         <h1>Why Wireless Car2X Parsing Must Never Share Memory With Driving Safety</h1>
         <p>Every Car2X-equipped vehicle receives unauthenticated 5.9 GHz radio packets (ETSI EN 302 637 CAM/DENM) from strangers on the highway. Decoding ASN.1 UPER requires tens of thousands of lines of C/C++ parser code. In a traditional monolithic ECU, a single null dereference or memory corruption inside the ASN.1 parser kills the entire safety loop.</p>
         <div class="callout ok">
-          <strong>What you will build &amp; verify on QNX OS 8.0:</strong> A 4-process, immutable-<code>secpol</code> isolated ETSI C-ITS safety stack (<code>cits-parser</code>, <code>cits-advisor</code>, <code>cits-supervisor</code>, <code>cits-telemetry</code>) that survives a live <code>SIGSEGV</code> in ~11 ms with zero missed 50 Hz ticks while an identical single-process Monolith dies (<code>exit 139</code>).
+          <strong>What you will build &amp; verify on QNX OS 8.0:</strong> A 4-process, immutable-<code>secpol</code> isolated ETSI C-ITS safety stack (<code>cits-parser</code>, <code>cits-advisor</code>, <code>cits-supervisor</code>, <code>cits-telemetry</code>) that survives a live <code>SIGSEGV</code> with <strong>10.94 ms</strong> end-to-end fault-to-online recovery and <strong>0 missed 50 Hz deadlines</strong> while an identical single-process Monolith dies (<code>exit 139</code>).
         </div>
         <table>
           <thead><tr><th>Process</th><th>secpol Type</th><th>UID</th><th>Scheduler</th><th>Allowed Capabilities</th></tr></thead>
@@ -161,21 +161,32 @@
       <section class="step-panel" data-step="1">
         <div class="kicker">Step 2 · Upstream Open-Source Port</div>
         <h1>Porting <code>riebl/vanetza</code> v26.09 to QNX OS 8.0 in 3 Minimal Hunks</h1>
-        <p>Before this project, <code>riebl/vanetza</code> (the reference European ETSI C-ITS stack) did not build on QNX OS 8.0. We kept our port surgical—just 3 upstreamable hunks in <code>patches/vanetza/0001-qnx8-support.patch</code> (plus an official <code>qnx-ports/build-files</code> recipe in <code>ports/vanetza/</code>)—achieving <strong>114/117 native upstream GTest suites passing on QNX 8.0</strong> (raw log in <code>docs/evidence/vanetza-qnx8-gtests.txt</code>).</p>
+        <p>Before this project, <code>riebl/vanetza</code> (the reference European ETSI C-ITS stack) did not build on QNX OS 8.0. We kept our port surgical—just 3 upstreamable hunks in <code>patches/vanetza/0001-qnx8-support.patch</code> (plus a <code>qnx-ports/build-files</code>-compatible recipe in <code>ports/vanetza/</code>)—achieving <strong>116/117 native upstream GTest suites passing on QNX 8.0</strong> (100% parity with Linux under <code>-DVANETZA_WITH_GEOGRAPHICLIB=OFF</code>; raw log in <code>docs/evidence/vanetza-qnx8-gtests.txt</code>).</p>
         <h2>Key QNX SDP 8.0 Porting Gotchas Solved</h2>
         <p>1. Use <code>__QNX__</code> (not deprecated <code>__QNXNTO__</code>) and always define <code>-D_QNX_SOURCE</code> with <code>-std=c++20</code>.<br/>
-           2. Match ABI strictly: cross-compile Boost 1.83 and Vanetza with <code>gcc_ntox86_64_gpp</code> (<code>libstdc++</code>) — never mix <code>libc++</code>.<br/>
+           2. Match ABI strictly: cross-compile Boost 1.83 (see <code>docs/CODELAB.md</code> Step 2) and Vanetza with <code>gcc_ntox86_64_gpp</code> (<code>libstdc++</code>) into <code>~/qnx-sysroot/usr</code> — never mix <code>libc++</code>.<br/>
            3. Link ASN.1 decoder binaries with <code>-N 2048K</code> (QNX's default 512 KiB main thread stack overflows on deep ETSI UPER frames).</p>
         <div class="code-wrap">
           <button class="copy-btn">Copy</button>
-          <pre>source ~/qnx800/qnxsdp-env.sh
+          <pre># Run from the qnx-cits repository root (after cross-compiling Boost 1.83 into ~/qnx-sysroot/usr)
+source ~/qnx800/qnxsdp-env.sh
 git clone https://github.com/riebl/vanetza.git ~/src/vanetza
 git -C ~/src/vanetza checkout 12eb84d
-git -C ~/src/vanetza apply ~/qnx-cits/patches/vanetza/0001-qnx8-support.patch
+git -C ~/src/vanetza apply "$PWD/patches/vanetza/0001-qnx8-support.patch"
+
+# 1) Cross-compile Vanetza for QNX OS 8.0 x86_64
 cmake -S ~/src/vanetza -B ~/build/vanetza-qnx -G Ninja \
-  -DCMAKE_TOOLCHAIN_FILE=cmake/qnx800-x86_64.cmake \
-  -DCMAKE_BUILD_TYPE=Release
-cmake --build ~/build/vanetza-qnx -j "$(nproc)"</pre>
+  -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/qnx800-x86_64.cmake" \
+  -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+  -DBUILD_SOCKTAP=OFF -DVANETZA_WITH_OPENSSL=ON -DVANETZA_WITH_GEOGRAPHICLIB=OFF
+cmake --build ~/build/vanetza-qnx -j "$(nproc)"
+cmake --install ~/build/vanetza-qnx --prefix "$HOME/qnx-sysroot/usr"
+
+# 2) Build Linux Vanetza static libs (enables cits_peer, cits_workbench &amp; 5k decoder fuzz tests)
+cmake -S ~/src/vanetza -B ~/build/vanetza-linux -G Ninja \
+  -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DBUILD_SOCKTAP=OFF \
+  -DBUILD_TESTS=OFF -DVANETZA_WITH_OPENSSL=ON -DVANETZA_WITH_GEOGRAPHICLIB=OFF
+cmake --build ~/build/vanetza-linux -j "$(nproc)"</pre>
         </div>
       </section>
 
@@ -203,12 +214,14 @@ cmake --build build-host-noasan -j
         <div class="code-wrap">
           <button class="copy-btn">Copy</button>
           <pre># From secpol/cits_rules.secpol: ONLY cits_advisor_t may mount /dev/cits/*
+# All 6 nodes are owned by 2003:2003 with explicit POSIX ACLs (chmod/chown return EROFS).
 allow_attach cits_advisor_t {
     /dev/cits/state  /dev/cits/stations  /dev/cits/metrics
     /dev/cits/ingest /dev/cits/ctl       /dev/cits/ego
 };
-mount_point 2002:2002 { u::w g::w }  /dev/cits/ingest;
-mount_point 2001:2001 { u::rw g::rw } /dev/cits/ctl;</pre>
+mount_point 2003:2003 { u::rw g::r o::0 u:2002:w }          /dev/cits/ingest;
+mount_point 2003:2003 { u::rw g::r o::0 u:2001:rw }         /dev/cits/ctl;
+mount_point 2003:2003 { u::rw g::r o::0 u:2005:w u:0:rw }   /dev/cits/ego;</pre>
         </div>
         <div class="quiz" id="secpol-quiz">
           <strong>Quick Check:</strong> What happens if a compromised <code>cits-parser</code> (or even a <code>root</code> shell!) tries to call <code>resmgr_attach("/dev/cits/ingest")</code> while <code>cits-advisor</code> is restarting?
@@ -227,7 +240,7 @@ mount_point 2001:2001 { u::rw g::rw } /dev/cits/ctl;</pre>
         <p>In QNX 8.0, <code>cits-supervisor</code> registers with <code>procmgr_event_notify()</code> and runs a single <code>MsgReceivePulse()</code> reactor (zero blocking <code>waitpid()</code> deadlocks). When <code>cits-parser</code> dies with <code>SIGSEGV</code>:</p>
         <p>1. Supervisor receives child-death pulse and calls non-blocking <code>waitpid(pid, &amp;st, WNOHANG)</code>.<br/>
            2. Supervisor sends synchronous <code>devctl(/dev/cits/ctl, EPOCH_ADVANCE)</code> to <code>cits-advisor</code> and waits for ACK <em>before</em> spawning—guaranteeing zero race conditions with stale frames.<br/>
-           3. Supervisor spawns a fresh <code>cits-parser --epoch N+1</code> under <code>cits_parser_t</code> via <code>secpol_posix_spawnattr_settypeid()</code> in ~11 ms.</p>
+           3. Supervisor spawns a fresh <code>cits-parser --epoch N+1</code> under <code>cits_parser_t</code> via <code>secpol_posix_spawnattr_settypeid()</code> (<strong>2.98 ms</strong> spawn dispatch; <strong>10.94 ms</strong> end-to-end fault-to-first-valid-frame measured in <code>cits-advisor</code>).</p>
         <div class="code-wrap">
           <button class="copy-btn">Copy</button>
           <pre># Key QNX 8.0 ChannelCreate flags (NEVER use _NTO_CHF_COID_DISCONNECT for clients!)
@@ -241,18 +254,23 @@ const int chid = ::ChannelCreate(ch_flags);</pre>
       <section class="step-panel" data-step="5">
         <div class="kicker">Step 6 · Live Verification, CPU-Hog Soak &amp; .kev Kernel Trace</div>
         <h1>Prove It Under Fire: Simultaneous A/B SIGSEGV + 4-vCPU Saturation</h1>
-        <p>Boot the immutable QNX 8.0 image in one command and verify all 6 <code>secpol</code> probes, live Linux↔QNX Vanetza decoding, simultaneous A/B <code>SIGSEGV</code> survival, 30-second 4-vCPU saturation (1,563/1,563 advisor ticks = <strong>1.0000 ratio</strong>, max jitter <strong>1.185 ms</strong>), and native QNX <code>tracelogger</code> <code>.kev</code> kernel traces.</p>
+        <p>Build the host and QNX targets, boot the immutable QNX 8.0 image in one command, and verify all hardened <code>secpol</code> probes, live Linux↔QNX Vanetza decoding, simultaneous A/B <code>SIGSEGV</code> survival (<strong>10.94 ms</strong> fault-to-online recovery, <strong>0 missed deadlines</strong>, <strong>1.47 ms</strong> max jitter), and optional 30-second 4-vCPU saturation + QNX <code>tracelogger</code> <code>.kev</code> kernel tracing.</p>
         <div class="code-wrap">
           <button class="copy-btn">Copy</button>
-          <pre>cmake -S . -B build-host-noasan -G Ninja -DCITS_ENABLE_SANITIZERS=OFF -DCMAKE_BUILD_TYPE=Release
+          <pre>source ~/qnx800/qnxsdp-env.sh
+cmake -S . -B build-qnx -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/qnx800-x86_64.cmake -DCMAKE_BUILD_TYPE=Release -DCITS_BUILD_TESTS=OFF
+cmake --build build-qnx -j "$(nproc)"
+
+cmake -S . -B build-host-noasan -G Ninja -DCITS_ENABLE_SANITIZERS=OFF -DCMAKE_BUILD_TYPE=Release
 cmake --build build-host-noasan -j "$(nproc)"   # Builds unit/fuzz tests + cits_peer + cits_workbench
+
 ./host/scripts/qnx_vm.sh build-image
 ./host/scripts/qnx_vm.sh up
-./host/scripts/qnx_vm.sh verify
+./host/scripts/qnx_vm.sh verify                 # L3/L4/L5 live assertions (writes /tmp/qnx-cits-verify-latest.txt)
 ./build-host-noasan/cits_workbench --port 8080 --repo .   # Open http://127.0.0.1:8080</pre>
         </div>
         <div class="callout ok">
-          <strong>Verified on QNX 8.0 KVM QEMU (Policy <code>0xd0c05808</code>):</strong> SSH <code>root</code> blocked from <code>cits_advisor_t</code>, <code>cits_supervisor_t</code>, and <code>/dev/cits/ingest</code> attach (<code>EPERM</code>); <code>chmod</code> blocked (<code>EROFS</code>); 3,125 kernel events captured via <code>tracelogger</code> (<code>docs/evidence/qnx-cits-fault-recovery.kev</code>); 1,621/1,621 50 Hz ticks across 31.27M CPU-hog iterations.
+          <strong>Verified on QNX 8.0 KVM QEMU (Policy <code>0xd0c05808</code>):</strong> SSH <code>root</code> blocked from <code>cits_advisor_t</code>, <code>cits_supervisor_t</code>, and <code>/dev/cits/ingest</code> attach (<code>EPERM</code>); <code>chmod</code> blocked (<code>EROFS</code>); 3,125 kernel events captured via <code>tracelogger</code> (<code>docs/evidence/qnx-cits-fault-recovery.kev</code>); 30 s 4-vCPU <code>SCHED_RR(15)</code> soak delivered 1,621/1,621 50 Hz ticks across 31.27M hog iterations (<code>NOMINAL</code> throughout; transparent nested-KVM max jitter <code>15.55 ms</code> with 170 &gt;5 ms excursions under 100% saturation vs <code>0</code> missed deadlines / <code>1.47 ms</code> max jitter in normal traffic).
         </div>
       </section>
 
@@ -269,7 +287,7 @@ cmake -S . -B build-qnx-aarch64le -G Ninja \
 cmake --build build-qnx-aarch64le -j "$(nproc)"
 file build-qnx-aarch64le/cits-*</pre>
         </div>
-        <p>Download the live tapped single-Ethernet ETSI GeoNetworking capture (<a href="../evidence/qnx-cits-etsi-capture.pcap" download><code>qnx-cits-etsi-capture.pcap</code></a> — 256 frames / 29,524 bytes, EtherType <code>0x8947</code>) directly from the Workbench's <strong>ETSI ASN.1 Trace</strong> tab and open it in desktop Wireshark to inspect native GeoNetworking → BTP → ITS CAM/DENM dissection.</p>
+        <p>Download the live tapped single-Ethernet ETSI GeoNetworking capture (<a href="../evidence/qnx-cits-etsi-capture.pcap" download><code>qnx-cits-etsi-capture.pcap</code></a> — 256 frames / 29,605 bytes, EtherType <code>0x8947</code>) directly from the Workbench's <strong>ETSI ASN.1 Trace</strong> tab and open it in desktop Wireshark to inspect native GeoNetworking → BTP → ITS CAM/DENM dissection.</p>
       </section>
 
       <div class="pager">

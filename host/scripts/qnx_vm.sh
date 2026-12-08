@@ -134,7 +134,11 @@ do_restart_monolith() {
 
 do_verify() {
   mkdir -p "$REPO_DIR/docs/evidence"
-  OUT="$REPO_DIR/docs/evidence/live-qnx-verification.txt"
+  if [ "${2:-}" = "--update-evidence" ]; then
+    OUT="$REPO_DIR/docs/evidence/live-qnx-verification.txt"
+  else
+    OUT="/tmp/qnx-cits-verify-latest.txt"
+  fi
   if [ ! -x "$PEER_BIN" ]; then
     echo "ERROR: $PEER_BIN missing — build host targets first (cmake --build build-host-noasan --target cits_peer)" >&2
     exit 1
@@ -192,13 +196,25 @@ do_verify() {
     sleep 0.4
     Q3=$(curl -fsS http://127.0.0.1:9100/api/snapshot)
     echo "  QNX (SURVIVED + RECOVERED): $Q3"
-    echo "$Q3" | grep -q '"health":"NOMINAL"'
+    python3 - "$Q2" "$Q3" << 'PYEOF'
+import json, sys
+q2 = json.loads(sys.argv[1])
+q3 = json.loads(sys.argv[2])
+assert q3["state"]["health"] == "NOMINAL", f"expected NOMINAL, got {q3['state']['health']}"
+assert q3["state"]["tick_count"] > q2["state"]["tick_count"], "advisor tick_count did not advance"
+assert q3["metrics"]["parser_crashes"] > q2["metrics"]["parser_crashes"], "parser_crashes did not increment"
+assert q3["metrics"]["last_recovery_us"] > 0, "last_recovery_us was not measured"
+print(f"  ASSERT_OK: advisor_ticks={q2['state']['tick_count']}->{q3['state']['tick_count']} crashes={q3['metrics']['parser_crashes']} recovery_ms={q3['metrics']['last_recovery_us']/1000.0:.2f}")
+PYEOF
     if curl -fsS --max-time 2 http://127.0.0.1:9101/api/snapshot >/dev/null 2>&1; then
       echo "  FAIL: MONO UNEXPECTEDLY_ALIVE"
       exit 1
-    else
-      echo "  MONO: DEAD_SIGSEGV_CONFIRMED"
     fi
+    if ssh $SSH_OPTS root@127.0.0.1 'pidin -F "%a %n" | grep -q cits-baseline-monolith'; then
+      echo "  FAIL: cits-baseline-monolith process still present in pidin"
+      exit 1
+    fi
+    echo "  MONO: DEAD_SIGSEGV_CONFIRMED (HTTP :9101 refused + absent from QNX pidin)"
 
     echo "[L5.2] DENM ActionID Cancellation + Ambulance Approaching -> EMERGENCY_VEHICLE"
     "$PEER_BIN" --port 8947 --cmd denm-cancel --station 42007 --denm-seq 7 --repeat 1
@@ -213,7 +229,15 @@ do_verify() {
     sleep 0.7
     Q5=$(curl -fsS http://127.0.0.1:9100/api/snapshot)
     echo "  QNX : $Q5"
-    echo "$Q5" | grep -q '"health":"NOMINAL"'
+    python3 - "$Q4" "$Q5" << 'PYEOF'
+import json, sys
+q4 = json.loads(sys.argv[1])
+q5 = json.loads(sys.argv[2])
+assert q5["state"]["health"] == "NOMINAL", f"expected NOMINAL after hang recovery, got {q5['state']['health']}"
+assert q5["metrics"]["parser_crashes"] > q4["metrics"]["parser_crashes"], "hang SIGKILL crash count did not increment"
+assert q5["metrics"]["last_parser_signal"] == 9, f"expected SIGKILL(9), got {q5['metrics']['last_parser_signal']}"
+print(f"  ASSERT_OK: hang_kill sig=9 crashes={q5['metrics']['parser_crashes']} recovery_ms={q5['metrics']['last_recovery_us']/1000.0:.2f}")
+PYEOF
 
     echo "[L5.4] Fresh CAM Hard Braking + Malformed Garbage + 40 Distant Sybil Flood"
     "$PEER_BIN" --port 8947 --cmd cam-brake --station 42009 --repeat 2
@@ -239,7 +263,7 @@ case "$cmd" in
   up) do_up ;;
   down) do_down ;;
   restart-monolith) do_restart_monolith ;;
-  verify) do_verify ;;
+  verify) do_verify "$@" ;;
   status)
     if vm_running; then
       echo "QNX_VM_RUNNING pid=$(cat "$VM_DIR/qemu.pid")"

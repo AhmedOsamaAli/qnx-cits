@@ -39,6 +39,7 @@ html, body {
 
 body {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: 38px 1fr 138px;
 }
 
@@ -47,19 +48,29 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 14px;
+  padding: 0 12px;
   background: var(--pane);
   border-bottom: 1px solid var(--line);
-  gap: 12px;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
   user-select: none;
 }
 
 .chrome-left, .chrome-center, .chrome-right {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
   white-space: nowrap;
+  font-size: 11.5px;
+}
+.chrome-center {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chrome-right {
+  flex-shrink: 0;
 }
 
 .brand-sig {

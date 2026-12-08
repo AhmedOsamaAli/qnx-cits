@@ -56,7 +56,7 @@ EOF
 When porting Vanetza to QNX OS 8.0, you hit exactly **three small, clean portability fixes** (captured in [`patches/vanetza/0001-qnx8-support.patch`](../patches/vanetza/0001-qnx8-support.patch)):
 
 1. **`vanetza/asn1/support/GeneralizedTime.c`:** Add `|| defined(__QNX__)` to the `HAVE_TM_GMTOFF` guard (QNX 8.0's `<time.h>` provides both `tm_gmtoff` and `timegm()`).
-2. **`vanetza/net/CMakeLists.txt`:** Use `check_include_file_cxx("netpacket/packet.h" VANETZA_HAS_NETPACKET_PACKET_H)` so portable POSIX `io_vector.cpp` stays **enabled** on QNX 8.0 while only Linux-only `sockaddr.cpp` (`AF_PACKET`) is gated.
+2. **`vanetza/net/CMakeLists.txt`:** Gate Linux-only `sockaddr.cpp` (`AF_PACKET`) behind `if(CMAKE_SYSTEM_NAME STREQUAL "Linux")` so portable POSIX `io_vector.cpp` stays **enabled** on QNX 8.0.
 3. **`cmake/GoogleTestTargets.cmake`:** Find and link QNX's `libregex` (`find_library(QNX_REGEX_LIBRARY regex)`) when `CMAKE_SYSTEM_NAME STREQUAL "QNX"` so all 116 upstream GTest executables link cleanly.
 
 Apply to the pinned Vanetza commit `12eb84d` (v26.09) and build:
@@ -126,13 +126,14 @@ Run the automated end-to-end verification suite:
 ```
 
 Inspect what you just proved on real QNX OS 8.0:
-1. **`secpol -Q`** prints `policy id:dd3c6e18 (immutable)`.
-2. **All 5 breakout probes fail at the QNX kernel:** `cits_advisor_t` `socket()` -> `EPERM`; `cits_parser_t` `/data` write -> `EPERM`; `/dev/cits/ctl` & `/dev/cits/ego` -> `EACCES`; `posix_spawn("/proc/boot/ksh")` -> `EPERM`.
+1. **`secpol -Q`** prints `policy id:d0c05808 (immutable)` (launched at boot via `post_start.custom`).
+2. **All kernel breakout & escalation probes fail at `procnto`:** SSH `root` (`user_root_t`) is denied `on -T cits_advisor_t`, `on -T cits_supervisor_t`, `/dev/cits/ingest` attach (`EPERM`), and `chmod /dev/cits/ingest` (`EROFS`); `cits_advisor_t__run` `socket()` -> `EPERM`; `cits_parser_t__run` `/data` write, `/dev/cits/ctl`, `/dev/cits/ego`, `posix_spawn("ksh")` -> `EPERM`/`EACCES`.
 3. **Cross-OS ETSI Interop:** Unmodified Linux Vanetza sends real DENM EEBL (Cause 99, SubCause 1, 60 m ahead) -> QNX 8.0 calculates `BRAKE_ADVISORY`, `60.0 m`, `TTC 2.40 s`, stopping distance `89.6 m`.
-4. **Live A/B Crash Containment:** Sending the same `SIGSEGV` packet to both ports kills `cits-baseline-monolith` permanently (`exit 139`), while `QNX-CITS` keeps `cits-advisor` ticking uninterrupted and brings a new sandboxed `cits-parser` online in **11 ms**!
+4. **Live A/B Crash Containment:** Sending the same `SIGSEGV` packet to both ports kills `cits-baseline-monolith` permanently (`exit 139`, absent from QNX `pidin`), while `QNX-CITS` keeps `cits-advisor` ticking uninterrupted (**0 missed deadlines**, **1.47 ms** max jitter) and brings a fresh sandboxed `cits-parser` online in **10.94 ms** end-to-end fault-to-first-frame (`2.98 ms` spawn dispatch, `14 ms` `slog2` wall clock)!
 
-Launch the interactive **Automotive Cockpit HUD** to drive scenarios and fault drills live:
+Launch the native **C++20 60 Hz Automotive Workbench** to drive scenarios and fault drills live:
 ```bash
-python3 host/scripts/scenario_bridge.py --host 0.0.0.0 --port 8080
+./build-host-noasan/cits_workbench --port 8080 --repo .
 # Open http://127.0.0.1:8080
+# (Or inspect recorded QNX 8.0 captures without QNX SDP: python3 host/scripts/scenario_bridge.py --replay docs/evidence/recorded-session.json)
 ```

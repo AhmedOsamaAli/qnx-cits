@@ -105,6 +105,11 @@ Result<bool> AdvisorEngine::on_ingest(std::span<const std::byte> raw_bytes,
     }
     last_parser_seq_ = env.seq_no;
 
+    if (!parser_seen_in_epoch_ && fault_started_ns_ != 0ULL && now_mono_ns >= fault_started_ns_) {
+        metrics_.last_recovery_us = (now_mono_ns - fault_started_ns_) / 1000ULL;
+        fault_started_ns_ = 0ULL;
+    }
+
     parser_seen_in_epoch_ = true;
     parser_faulted_ = false;
     last_parser_activity_ns_ = now_mono_ns;
@@ -252,6 +257,9 @@ void AdvisorEngine::on_tick_50hz(std::uint64_t now_mono_ns,
 void AdvisorEngine::enter_parser_fault(HealthState fault_state,
                                        std::uint64_t now_mono_ns) noexcept {
     parser_faulted_ = true;
+    if (fault_started_ns_ == 0ULL) {
+        fault_started_ns_ = now_mono_ns;
+    }
     if (snap_.level >= AdvisoryLevel::EmergencyVehicle && !snap_.unverified_hold) {
         held_level_ = snap_.level;
         held_until_ns_ = now_mono_ns + kConservativeHoldNs;

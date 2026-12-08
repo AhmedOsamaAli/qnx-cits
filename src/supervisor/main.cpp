@@ -292,7 +292,6 @@ int main(int argc, char** argv) {
     std::uint32_t active_epoch = 0U;
     std::uint32_t total_crashes = 0U;
     std::int32_t  last_signal = 0;
-    std::uint64_t last_recovery_us = 0ULL;
     bool          locked_out = false;
     std::uint64_t lockout_until_ns = 0ULL;
     bool          respawn_pending = false;
@@ -354,20 +353,17 @@ int main(int argc, char** argv) {
     };
 
     // Race-free spawn: synchronously ACK epoch=N+1 at advisor BEFORE posix_spawn(cits-parser)!
-    auto spawn_parser_race_free = [&](std::uint64_t now_ns) noexcept -> bool {
+    auto spawn_parser_race_free = [&](std::uint64_t /*now_ns*/) noexcept -> bool {
         if (!ctl_fd.valid() || locked_out) {
             return false;
         }
         const std::uint32_t next_epoch = active_epoch + 1U;
-        if (last_crash_ns != 0ULL && now_ns >= last_crash_ns) {
-            last_recovery_us = (now_ns - last_crash_ns) / 1000ULL;
-        }
 
         SupervisorCtlReply rep{};
         if (!send_ctl(ctl_fd.get(),
                       SupervisorCtlOp::SetParserStateAndEpoch,
                       SupervisorParserEvent::ParserStarting,
-                      next_epoch, last_signal, 0U, total_crashes, last_recovery_us, rep)) {
+                      next_epoch, last_signal, 0U, total_crashes, 0ULL, rep)) {
             log.error(23, "advisor refused epoch %u ACK; staying degraded", next_epoch);
             return false;
         }
@@ -392,16 +388,25 @@ int main(int argc, char** argv) {
             return false;
         }
 
-        // Update PID in advisor (same epoch, non-destructive).
+        // Measure post-spawn dispatch latency; true end-to-end crash-to-online latency
+        // is measured by cits-advisor when the respawned parser sends its first epoch frame.
+        const std::uint64_t spawned_ns = monotonic_now_ns();
+        std::uint64_t spawn_dispatch_us = 0ULL;
+        if (last_crash_ns != 0ULL && spawned_ns >= last_crash_ns) {
+            spawn_dispatch_us = (spawned_ns - last_crash_ns) / 1000ULL;
+        }
+
+        // Update PID in advisor (same epoch, non-destructive; pass recovery_us=0 so
+        // AdvisorEngine's fault-to-first-frame timer records true end-to-end online time).
         (void)send_ctl(ctl_fd.get(),
                        SupervisorCtlOp::SetParserStateAndEpoch,
                        SupervisorParserEvent::ParserStarting,
                        active_epoch, last_signal, static_cast<std::uint32_t>(parser_pid),
-                       total_crashes, last_recovery_us, rep);
+                       total_crashes, 0ULL, rep);
 
-        log.info(24, "spawned cits-parser pid=%d epoch=%u crashes=%u recovery_us=%llu",
+        log.info(24, "spawned cits-parser pid=%d epoch=%u crashes=%u spawn_dispatch_us=%llu",
                  parser_pid, active_epoch, total_crashes,
-                 static_cast<unsigned long long>(last_recovery_us));
+                 static_cast<unsigned long long>(spawn_dispatch_us));
         respawn_pending = false;
         return true;
     };
@@ -542,7 +547,7 @@ int main(int argc, char** argv) {
             if (ctl_fd.valid()) {
                 const bool ctl_ok = send_ctl(ctl_fd.get(), SupervisorCtlOp::QueryAdvisorHealth,
                                              SupervisorParserEvent::ParserStarting, 0U, 0, 0U,
-                                             total_crashes, last_recovery_us, rep);
+                                             total_crashes, 0ULL, rep);
                 if (ctl_ok && rep.tick_count != last_advisor_ticks) {
                     last_advisor_ticks = rep.tick_count;
                     last_advisor_progress_ns = now_ns;

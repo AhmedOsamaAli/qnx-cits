@@ -557,7 +557,7 @@ struct ServerContext {
                 fault_cmds.push_back(name);
             }
             if (name == "crash_ab") {
-                push_trace("FAULT INJ", 8947, 0, "Controlled SIGSEGV -> Monolith DEAD, QNX parser respawned ~11ms",
+                push_trace("FAULT INJ", 8947, 0, "Controlled SIGSEGV -> Monolith DEAD, QNX parser respawned live",
                            "{\"Trigger\":\"CITS_INJECT_SIGSEGV\",\"Outcome\":\"QNX keeps 50Hz tracking; Monolith exit 139\"}", "danger");
             } else if (name == "hang_parser") {
                 push_trace("WATCHDOG", 8947, 0, "Parser deadlock injected -> 250ms QNX advisor deadman SIGKILL",

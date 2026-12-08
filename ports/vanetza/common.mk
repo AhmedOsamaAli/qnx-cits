@@ -6,7 +6,7 @@ include $(QCONFIG)
 include $(MKFILES_ROOT)/qmacros.mk
 
 NAME := vanetza
-QNX_PROJECT_ROOT ?= $(PRODUCT_ROOT)/../../vanetza
+QNX_PROJECT_ROOT ?= $(abspath $(PROJECT_ROOT)/../../../vanetza)
 INSTALL_ROOT ?= $(INSTALL_ROOT_$(OS))
 PREFIX ?= /usr
 CMAKE_BUILD_TYPE ?= Release
@@ -44,12 +44,24 @@ MAKE_ARGS ?= -j $(firstword $(JLEVEL) 4)
 
 ifndef NO_TARGET_OVERRIDE
 $(NAME)_all:
+	@if [ ! -f "$(QNX_PROJECT_ROOT)/CMakeLists.txt" ]; then \
+	  echo "ERROR: Vanetza source not found at QNX_PROJECT_ROOT=$(QNX_PROJECT_ROOT)"; \
+	  echo "Set QNX_PROJECT_ROOT=/path/to/vanetza (patched with patches/vanetza/0001-qnx8-support.patch)"; \
+	  exit 1; \
+	fi
 	@mkdir -p build
-	@cd build && cmake -G Ninja $(CMAKE_ARGS) $(QNX_PROJECT_ROOT)
+	@cd build && cmake -G Ninja $(CMAKE_ARGS) "$(QNX_PROJECT_ROOT)"
 	@cd build && ninja $(MAKE_ARGS)
 
-install check: $(NAME)_all
+install: $(NAME)_all
 	@cd build && ninja install $(MAKE_ARGS)
+
+check: $(NAME)_all
+	@if [ "$(BUILD_TESTS)" != "ON" ]; then \
+	  echo "Run with BUILD_TESTS=ON to build native QNX GTest_* binaries under build/tests/ for target execution."; \
+	else \
+	  echo "Built native QNX GTest binaries under $$(pwd)/build/tests/ (copy to QNX 8.0 target to execute)."; \
+	fi
 
 clean iclean spotless:
 	rm -rf build

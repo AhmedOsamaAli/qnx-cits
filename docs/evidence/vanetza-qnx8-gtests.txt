@@ -1,40 +1,32 @@
-72M	/tmp/vt-stripped
 QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+total 16
+drwxr-xr-x  2 root root 4096 2026-12-08 12:03 .
+drwxr-xr-x  3 root root 4096 2026-12-08 12:03 ..
+-rw-r--r--  1 root root  138 2026-12-08 12:03 test_key.der
+-rw-r--r--  1 root root  241 2026-12-08 12:03 test_key.pem
 FAIL: GTest_CamFunctions
+[----------] 3 tests from CamFunctionsPathHistory/1 (0 ms total)
 
-[  FAILED  ] CamFunctionsReferencePosition/0.distance_reference_positions, where TypeParam = ReferencePosition (0 ms)
-/home/qnxdev/src/vanetza/vanetza/facilities/tests/cam_functions.cpp:178: Failure
-Value of: NearDistance(distance(pos5, pos6), 105010.0 * si::meter , 300.0 * si::meter)
-  Actual: false (actual difference 355.95617277132988 m exceeds delta of 300 m)
-Expected: true
+[----------] 1 test from CamFunctionsPrint/0, where TypeParam = vanetza::asn1::r1::Cam
+[ RUN      ] CamFunctionsPrint/0.protected_zone_optional_fields
+[       OK ] CamFunctionsPrint/0.protected_zone_optional_fields (0 ms)
+[----------] 1 test from CamFunctionsPrint/0 (0 ms total)
 
-[  FAILED  ] CamFunctionsReferencePosition/1.distance_reference_positions, where TypeParam = Vanetza_ITS2_ReferencePosition (0 ms)
-[==========] 21 tests from 9 test suites ran. (0 ms total)
+[----------] 1 test from CamFunctionsPrint/1, where TypeParam = vanetza::asn1::r2::Cam
+[ RUN      ] CamFunctionsPrint/1.protected_zone_optional_fields
+[       OK ] CamFunctionsPrint/1.protected_zone_optional_fields (0 ms)
+[----------] 1 test from CamFunctionsPrint/1 (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 21 tests from 9 test suites ran. (9 ms total)
 [  PASSED  ] 19 tests.
-FAIL: GTest_Persistence
-unknown file: Failure
-C++ exception with description "Cannot open key file: /home/qnxdev/src/vanetza/vanetza/security/tests/assets/test_key.pem" thrown in the test body.
+[  FAILED  ] 2 tests, listed below:
+[  FAILED  ] CamFunctionsReferencePosition/0.distance_reference_positions, where TypeParam = ReferencePosition
+[  FAILED  ] CamFunctionsReferencePosition/1.distance_reference_positions, where TypeParam = Vanetza_ITS2_ReferencePosition
 
-[  FAILED  ] Persistence.openssl_load_pem (0 ms)
-unknown file: Failure
-C++ exception with description "Cannot open key file: /home/qnxdev/src/vanetza/vanetza/security/tests/assets/test_key.der" thrown in the test body.
-
-[  FAILED  ] Persistence.openssl_load_der (0 ms)
-[==========] 7 tests from 1 test suite ran. (1 ms total)
-[  PASSED  ] 2 tests.
-FAIL: GTest_PersistenceV2
-/home/qnxdev/src/vanetza/vanetza/security/v2/tests/persistence.cpp:87: Failure
-Expected equality of these values:
-  oss.str()
-    Which is: "0\x81\x87\x2\x1\00\x13\x6\a*\x86H\xCE=\x2\x1\x6\b*\x86H\xCE=\x3\x1\a\x4m0k\x2\x1\x1\x4 S\xB7~\xB8H.<\x1A\xD3" "6p\xC0\xC6\xC4k\xC0" "6\x90\xD4\0Y\xD3\xCB\xB5\x81\xB3" "6\xAF\x8A\x98\x93\xF4\xA1" "D\x3" "B\0\x4\x1C\x85\r\xC7" "Ec)<\xB0\xF3\xE5^\xDA{\x10\xEC\xB4\xE9to\x83o\x84v\x96\xC3\x1E\xE8hN7v(\xF1g\xFB" "d\xCE{y\xA6\x2\x6*\xAC\x11\x7FYk\xACw\xC7\x1C\xD6\xF4\xCA\xA7\bz\xCC\xCD\xAB\x91\xAB"
-  reference
-    Which is: ""
-
-[  FAILED  ] Persistence.save_der_matches_reference_file (0 ms)
-[==========] 3 tests from 1 test suite ran. (1 ms total)
-[  PASSED  ] 0 tests.
+ 2 FAILED TESTS
 =========================================
 QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
-QNX 8.0 VANETZA GTEST RESULTS: PASSED=114 FAILED=3 TOTAL=117
-Failed: GTest_CamFunctions GTest_Persistence GTest_PersistenceV2
+QNX 8.0 VANETZA GTEST RESULTS: PASSED=116 FAILED=1 TOTAL=117
+Failed: GTest_CamFunctions
 =========================================

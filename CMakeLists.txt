@@ -115,6 +115,8 @@ if(CITS_BUILD_TESTS AND NOT CMAKE_SYSTEM_NAME STREQUAL "QNX")
         )
         target_link_libraries(cits_workbench PRIVATE ${CITS_HOST_VANETZA_LIBS} pthread)
         target_compile_options(cits_workbench PRIVATE -Wall -Wextra -Werror)
+    else()
+        message(STATUS "Host Vanetza static libs not found at '${CITS_HOST_VANETZA_LIB}' — skipping cits_decoder_tests, cits_peer, cits_workbench. Build Vanetza for Linux or pass -DCITS_HOST_VANETZA_SRC=... -DCITS_HOST_VANETZA_LIB=... to enable them.")
     endif()
 
     # Dedicated zero-allocation tripwire (no ASan so linker --wrap=malloc/calloc/realloc works cleanly).

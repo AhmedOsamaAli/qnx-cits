@@ -209,6 +209,7 @@ private:
     bool          parser_locked_out_{false};
     std::uint64_t parser_epoch_start_ns_{0ULL};
     std::uint64_t last_parser_activity_ns_{0ULL};
+    std::uint64_t fault_started_ns_{0ULL};
 
     bool             ego_valid_{false};
     std::uint64_t    last_ego_ns_{0ULL};

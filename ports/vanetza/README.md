@@ -25,7 +25,7 @@ make -C ports/vanetza/nto-x86_64-o \
 
 ## What the 3-Hunk Patch Fixes
 1. `vanetza/asn1/support/GeneralizedTime.c`: Enables `HAVE_TM_GMTOFF` for `__QNX__` (QNX 8.0 `<time.h>` provides `tm_gmtoff` + `timegm()`).
-2. `vanetza/net/CMakeLists.txt`: Uses `check_include_file_cxx("netpacket/packet.h")` so portable POSIX `io_vector.cpp` stays **enabled** on QNX 8.0 while only Linux-only `sockaddr.cpp` (`AF_PACKET`) is gated.
+2. `vanetza/net/CMakeLists.txt`: Gates Linux-only `sockaddr.cpp` (`AF_PACKET`) behind `if(CMAKE_SYSTEM_NAME STREQUAL "Linux")` so portable POSIX `io_vector.cpp` stays **enabled** on QNX 8.0.
 3. `cmake/GoogleTestTargets.cmake`: Finds and links QNX's `libregex` for GoogleTest POSIX regex symbols.
 
 ## Verified Results

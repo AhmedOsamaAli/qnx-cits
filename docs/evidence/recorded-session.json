@@ -13,30 +13,30 @@
         "active_epoch": 3,
         "advisor_gen": 1,
         "policy_id": 3502266376,
-        "parser_pid": 1302546,
-        "tick_count": 1151,
-        "data_age_ms": 33,
+        "parser_pid": 1372162,
+        "tick_count": 1188,
+        "data_age_ms": 7,
         "trigger_station_id": 42007,
         "trigger_cause": 99,
         "trigger_sub_cause": 1,
-        "trigger_distance_m": 51.5,
-        "trigger_ttc_s": 6.09,
-        "trigger_closing_mps": 8.5,
-        "ego_stopping_m": 53.0,
+        "trigger_distance_m": 54.5,
+        "trigger_ttc_s": 6.77,
+        "trigger_closing_mps": 8.1,
+        "ego_stopping_m": 60.1,
         "ego_valid": true,
         "ego_lat_1e7": 481371540,
         "ego_lon_1e7": 115761240,
-        "ego_speed_cmps": 1777,
+        "ego_speed_cmps": 1932,
         "ego_heading_cdeg": 0,
         "left_lane_clear": true,
         "right_lane_clear": true,
         "nearest_station_id": 42007,
-        "nearest_distance_m": 51.5,
-        "nearest_ttc_s": 6.09,
-        "nearest_closing_mps": 8.5,
+        "nearest_distance_m": 54.5,
+        "nearest_ttc_s": 6.77,
+        "nearest_closing_mps": 8.1,
         "stations_count": 3,
         "hazards_count": 1,
-        "now_mono_ms": 26334
+        "now_mono_ms": 28292
       },
       "tracked": {
         "stations": [
@@ -44,55 +44,55 @@
             "id": 41001,
             "type": 5,
             "role": 0,
-            "lat_1e7": 481378180,
+            "lat_1e7": 481381622,
             "lon_1e7": 115761738,
             "speed_cmps": 2050,
             "heading_cdeg": 0,
             "accel_cmps2": 0,
-            "dist_m": 73.9,
-            "age_ms": 33
+            "dist_m": 112.2,
+            "age_ms": 9
           },
           {
             "id": 41002,
             "type": 5,
             "role": 0,
-            "lat_1e7": 481381218,
+            "lat_1e7": 481382379,
             "lon_1e7": 115760742,
             "speed_cmps": 2950,
             "heading_cdeg": 0,
             "accel_cmps2": 0,
-            "dist_m": 107.7,
-            "age_ms": 33
+            "dist_m": 120.6,
+            "age_ms": 8
           },
           {
             "id": 42007,
             "type": 5,
             "role": 0,
-            "lat_1e7": 481376173,
+            "lat_1e7": 481376441,
             "lon_1e7": 115761240,
-            "speed_cmps": 931,
+            "speed_cmps": 1127,
             "heading_cdeg": 0,
             "accel_cmps2": -650,
-            "dist_m": 51.5,
-            "age_ms": 33
+            "dist_m": 54.5,
+            "age_ms": 7
           }
         ],
         "hazards": [
           {
             "origin_id": 42007,
-            "seq": 10,
+            "seq": 44,
             "cause": 99,
             "sub_cause": 1,
-            "lat_1e7": 481376173,
+            "lat_1e7": 481376441,
             "lon_1e7": 115761240,
-            "dist_m": 51.5
+            "dist_m": 54.5
           }
         ]
       },
       "metrics": {
-        "tick_count": 1151,
-        "ingest_accepted": 987,
-        "ingest_rate_limited": 34,
+        "tick_count": 1188,
+        "ingest_accepted": 1328,
+        "ingest_rate_limited": 27,
         "rejected_length": 0,
         "rejected_crc": 0,
         "rejected_epoch": 0,
@@ -100,14 +100,14 @@
         "rejected_bounds": 0,
         "rejected_sig": 0,
         "rejected_other": 0,
-        "stations_evicted": 0,
-        "hazards_cancelled": 2,
+        "stations_evicted": 20,
+        "hazards_cancelled": 4,
         "hazards_expired": 0,
         "parser_crashes": 1,
         "last_parser_signal": 11,
-        "last_recovery_us": 33,
-        "max_tick_jitter_us": 2453,
-        "missed_deadlines": 0
+        "last_recovery_us": 25723,
+        "max_tick_jitter_us": 18824,
+        "missed_deadlines": 47
       }
     }
   },
@@ -121,29 +121,29 @@
   "pcap_count": 256,
   "sim_frame": {
     "ego_east": 0.0,
-    "ego_speed": 17.5,
+    "ego_speed": 19.05,
     "ego_yaw": 0.0,
     "cars": [
       {
         "id": 41001,
         "role": 0,
-        "z": 73.93,
+        "z": 112.15,
         "x": 3.7,
         "spd": 20.5
       },
       {
         "id": 41002,
         "role": 0,
-        "z": 108.02,
+        "z": 120.87,
         "x": -3.7,
         "spd": 29.5
       },
       {
         "id": 42007,
         "role": 3,
-        "z": 51.24,
+        "z": 54.22,
         "x": 0.0,
-        "spd": 9.09
+        "spd": 11.05
       }
     ]
   },
@@ -158,7 +158,7 @@
   },
   "traces": [
     {
-      "ts": "12:15:59",
+      "ts": "14:48:54",
       "proto": "FAULT INJ",
       "ethertype": "0x8947",
       "btp_port": 8947,
@@ -171,7 +171,7 @@
       }
     },
     {
-      "ts": "12:15:59",
+      "ts": "14:48:54",
       "proto": "ETSI DENM",
       "ethertype": "0x8947",
       "btp_port": 2002,
@@ -185,7 +185,7 @@
       }
     },
     {
-      "ts": "12:15:51",
+      "ts": "14:48:51",
       "proto": "ETSI DENM",
       "ethertype": "0x8947",
       "btp_port": 2002,
@@ -199,21 +199,33 @@
       }
     },
     {
-      "ts": "12:15:50",
-      "proto": "ETSI CAM",
+      "ts": "14:48:51",
+      "proto": "ETSI DENM",
+      "ethertype": "0x8947",
+      "btp_port": 2002,
+      "station_id": 42007,
+      "summary": "EEBL hard-braking lead vehicle spawned 58m ahead in Ego lane",
+      "severity": "danger",
+      "fields": {
+        "ActiveCombo": "EEBL",
+        "Cause": "dangerousSituation(99)/EEBL(1)",
+        "ClosedLoop": "QNX BRAKE_ADVISORY -> Ego brakes 90 -> 7 km/h"
+      }
+    },
+    {
+      "ts": "14:48:50",
+      "proto": "FLOOD",
       "ethertype": "0x8947",
       "btp_port": 2001,
-      "station_id": 91101,
-      "summary": "Emergency Ambulance rushing left express lane (131 km/h)",
-      "severity": "info",
+      "station_id": 30000,
+      "summary": "2x Malformed ASN.1 + 50x Distant Sybil CAMs (5 km away)",
+      "severity": "warn",
       "fields": {
-        "ActiveCombo": "AMB",
-        "Ambulances": 1,
-        "ClosedLoop": "Emergency corridor left; Ego yields right / holds safe gap"
+        "Defense": "16/tick cap + FixedStationTable<32> + 350m bounded emergency quota"
       }
     },
     {
-      "ts": "12:15:48",
+      "ts": "14:48:45",
       "proto": "ETSI DENM",
       "ethertype": "0x8947",
       "btp_port": 2002,
@@ -227,7 +239,7 @@
       }
     },
     {
-      "ts": "12:15:47",
+      "ts": "14:48:44",
       "proto": "ETSI DENM",
       "ethertype": "0x8947",
       "btp_port": 2002,
@@ -241,7 +253,7 @@
       }
     },
     {
-      "ts": "12:15:44",
+      "ts": "14:48:43",
       "proto": "ETSI DENM",
       "ethertype": "0x8947",
       "btp_port": 2002,
@@ -255,19 +267,35 @@
       }
     },
     {
-      "ts": "12:15:43",
-      "proto": "FLOOD",
+      "ts": "14:48:42",
+      "proto": "ETSI CAM",
       "ethertype": "0x8947",
       "btp_port": 2001,
-      "station_id": 30000,
-      "summary": "2x Malformed ASN.1 + 50x Distant Sybil CAMs (5 km away)",
-      "severity": "warn",
+      "station_id": 91101,
+      "summary": "Emergency Ambulance rushing left express lane (131 km/h)",
+      "severity": "info",
       "fields": {
-        "Defense": "16/tick cap + FixedStationTable<32> + 350m bounded emergency quota"
+        "ActiveCombo": "AMB",
+        "Ambulances": 1,
+        "ClosedLoop": "Emergency corridor left; Ego yields right / holds safe gap"
       }
     },
     {
-      "ts": "12:15:43",
+      "ts": "14:48:42",
+      "proto": "ETSI DENM",
+      "ethertype": "0x8947",
+      "btp_port": 2002,
+      "station_id": 42007,
+      "summary": "Cleared all hazards \u2014 returning to multi-car Autobahn cruise",
+      "severity": "ok",
+      "fields": {
+        "Scenario": "nominal",
+        "Termination": "isCancellation(0)",
+        "ReplayDefense": "60s tombstone"
+      }
+    },
+    {
+      "ts": "14:48:41",
       "proto": "ETSI DENM",
       "ethertype": "0x8947",
       "btp_port": 2002,
@@ -281,7 +309,7 @@
       }
     },
     {
-      "ts": "12:15:42",
+      "ts": "14:48:40",
       "proto": "ETSI DENM",
       "ethertype": "0x8947",
       "btp_port": 2002,
@@ -295,32 +323,187 @@
       }
     },
     {
-      "ts": "12:15:41",
+      "ts": "14:47:27",
+      "proto": "FAULT INJ",
+      "ethertype": "0x8947",
+      "btp_port": 8947,
+      "station_id": 0,
+      "summary": "Controlled SIGSEGV -> Monolith DEAD, QNX parser respawned ~11ms",
+      "severity": "danger",
+      "fields": {
+        "Trigger": "CITS_INJECT_SIGSEGV",
+        "Outcome": "QNX keeps 50Hz tracking; Monolith exit 139"
+      }
+    },
+    {
+      "ts": "14:47:27",
+      "proto": "ETSI DENM",
+      "ethertype": "0x8947",
+      "btp_port": 2002,
+      "station_id": 42007,
+      "summary": "EEBL hard-braking lead vehicle spawned 58m ahead in Ego lane",
+      "severity": "danger",
+      "fields": {
+        "ActiveCombo": "EEBL",
+        "Cause": "dangerousSituation(99)/EEBL(1)",
+        "ClosedLoop": "QNX BRAKE_ADVISORY -> Ego brakes 90 -> 7 km/h"
+      }
+    },
+    {
+      "ts": "14:47:21",
+      "proto": "ETSI DENM",
+      "ethertype": "0x8947",
+      "btp_port": 2002,
+      "station_id": 42007,
+      "summary": "Cleared all hazards \u2014 returning to multi-car Autobahn cruise",
+      "severity": "ok",
+      "fields": {
+        "Scenario": "nominal",
+        "Termination": "isCancellation(0)",
+        "ReplayDefense": "60s tombstone"
+      }
+    },
+    {
+      "ts": "14:47:19",
+      "proto": "ETSI DENM",
+      "ethertype": "0x8947",
+      "btp_port": 2002,
+      "station_id": 42007,
+      "summary": "EEBL hard-braking lead vehicle spawned 58m ahead in Ego lane",
+      "severity": "danger",
+      "fields": {
+        "ActiveCombo": "EEBL",
+        "Cause": "dangerousSituation(99)/EEBL(1)",
+        "ClosedLoop": "QNX BRAKE_ADVISORY -> Ego brakes 90 -> 7 km/h"
+      }
+    },
+    {
+      "ts": "14:47:19",
+      "proto": "FLOOD",
+      "ethertype": "0x8947",
+      "btp_port": 2001,
+      "station_id": 30000,
+      "summary": "2x Malformed ASN.1 + 50x Distant Sybil CAMs (5 km away)",
+      "severity": "warn",
+      "fields": {
+        "Defense": "16/tick cap + FixedStationTable<32> + 350m bounded emergency quota"
+      }
+    },
+    {
+      "ts": "14:47:19",
+      "proto": "ETSI DENM",
+      "ethertype": "0x8947",
+      "btp_port": 2002,
+      "station_id": 42007,
+      "summary": "Cleared all hazards \u2014 returning to multi-car Autobahn cruise",
+      "severity": "ok",
+      "fields": {
+        "Scenario": "nominal",
+        "Termination": "isCancellation(0)",
+        "ReplayDefense": "60s tombstone"
+      }
+    },
+    {
+      "ts": "14:47:18",
+      "proto": "ETSI DENM",
+      "ethertype": "0x8947",
+      "btp_port": 2002,
+      "station_id": 43005,
+      "summary": "Autobahn Roadworks #43005 placed in Center lane (175m ahead)",
+      "severity": "warn",
+      "fields": {
+        "ActiveCombo": "RW",
+        "RoadworksZones": 1,
+        "ClosedLoop": "Unified 3-lane arbitration (yields to Ambulance first if present)"
+      }
+    },
+    {
+      "ts": "14:47:17",
+      "proto": "ETSI DENM",
+      "ethertype": "0x8947",
+      "btp_port": 2002,
+      "station_id": 42007,
+      "summary": "Cleared all hazards \u2014 returning to multi-car Autobahn cruise",
+      "severity": "ok",
+      "fields": {
+        "Scenario": "nominal",
+        "Termination": "isCancellation(0)",
+        "ReplayDefense": "60s tombstone"
+      }
+    },
+    {
+      "ts": "14:47:16",
       "proto": "ETSI CAM",
       "ethertype": "0x8947",
       "btp_port": 2001,
-      "station_id": 41001,
-      "summary": "C++20 60 Hz Workbench online \u00b7 Direct Vanetza + QNX OS 8.0 closed-loop",
+      "station_id": 91101,
+      "summary": "Emergency Ambulance rushing left express lane (131 km/h)",
+      "severity": "info",
+      "fields": {
+        "ActiveCombo": "AMB",
+        "Ambulances": 1,
+        "ClosedLoop": "Emergency corridor left; Ego yields right / holds safe gap"
+      }
+    },
+    {
+      "ts": "14:47:16",
+      "proto": "ETSI DENM",
+      "ethertype": "0x8947",
+      "btp_port": 2002,
+      "station_id": 42007,
+      "summary": "Cleared all hazards \u2014 returning to multi-car Autobahn cruise",
       "severity": "ok",
       "fields": {
-        "Engine": "C++20 -O3",
-        "Physics": "60 Hz IDM + Quintic Minimum-Jerk",
-        "SSE": "60 Hz TCP_NODELAY"
+        "Scenario": "nominal",
+        "Termination": "isCancellation(0)",
+        "ReplayDefense": "60s tombstone"
+      }
+    },
+    {
+      "ts": "14:47:16",
+      "proto": "ETSI DENM",
+      "ethertype": "0x8947",
+      "btp_port": 2002,
+      "station_id": 42007,
+      "summary": "EEBL hard-braking lead vehicle spawned 58m ahead in Ego lane",
+      "severity": "danger",
+      "fields": {
+        "ActiveCombo": "EEBL",
+        "Cause": "dangerousSituation(99)/EEBL(1)",
+        "ClosedLoop": "QNX BRAKE_ADVISORY -> Ego brakes 90 -> 7 km/h"
+      }
+    },
+    {
+      "ts": "14:47:15",
+      "proto": "ETSI DENM",
+      "ethertype": "0x8947",
+      "btp_port": 2002,
+      "station_id": 42007,
+      "summary": "Cleared all hazards \u2014 returning to multi-car Autobahn cruise",
+      "severity": "ok",
+      "fields": {
+        "Scenario": "nominal",
+        "Termination": "isCancellation(0)",
+        "ReplayDefense": "60s tombstone"
       }
     }
   ],
   "slog2": [
-    "Dec 08 10:15:34.444             cits_parser.372759                 main*    10  cits-parser online epoch=1 port=8947 uid=2002 fault_inject=1",
-    "Dec 08 10:15:34.443          cits_telemetry.372758                 main*    40  cits-telemetry listening port=9100 uid=2004",
-    "Dec 08 10:15:34.437         cits_supervisor.360467                 main     24  spawned cits-parser pid=372759 epoch=1 crashes=0 recovery_us=0",
-    "Dec 08 10:15:34.435         cits_supervisor.360467                 main*    22  cits-advisor ready pid=372757 gen=1",
-    "Dec 08 10:15:34.418            cits_advisor.372757                 main      4  cits-advisor entering 50Hz dispatch reactor uid=2003",
-    "Dec 08 10:15:34.418            cits_advisor.372757                 main      2  attached /dev/cits/ego id=5 perms_set=1",
-    "Dec 08 10:15:34.418            cits_advisor.372757                 main      2  attached /dev/cits/ctl id=4 perms_set=1",
-    "Dec 08 10:15:34.418            cits_advisor.372757                 main      2  attached /dev/cits/ingest id=3 perms_set=1",
-    "Dec 08 10:15:34.418            cits_advisor.372757                 main      2  attached /dev/cits/metrics id=2 perms_set=1",
-    "Dec 08 10:15:34.418            cits_advisor.372757                 main      2  attached /dev/cits/stations id=1 perms_set=1",
-    "Dec 08 10:15:34.418            cits_advisor.372757                 main      2  attached /dev/cits/state id=0 perms_set=1",
-    "Dec 08 10:15:34.418            cits_advisor.372757                 main*     1  cits-advisor starting gen=1 secpol=1 policy_id=0xd0c05808 uid=2003"
+    "Dec 08 12:48:27.854            cits_advisor.372757                 main*     1  cits-advisor starting gen=1 secpol=1 policy_id=0xd0c05808 uid=2003",
+    "Dec 08 12:48:27.855            cits_advisor.372757                 main      2  attached /dev/cits/state id=0 perms_set=1",
+    "Dec 08 12:48:27.855            cits_advisor.372757                 main      2  attached /dev/cits/stations id=1 perms_set=1",
+    "Dec 08 12:48:27.855            cits_advisor.372757                 main      2  attached /dev/cits/metrics id=2 perms_set=1",
+    "Dec 08 12:48:27.855            cits_advisor.372757                 main      2  attached /dev/cits/ingest id=3 perms_set=1",
+    "Dec 08 12:48:27.855            cits_advisor.372757                 main      2  attached /dev/cits/ctl id=4 perms_set=1",
+    "Dec 08 12:48:27.855            cits_advisor.372757                 main      2  attached /dev/cits/ego id=5 perms_set=1",
+    "Dec 08 12:48:27.856            cits_advisor.372757                 main      4  cits-advisor entering 50Hz dispatch reactor uid=2003",
+    "Dec 08 12:48:27.867         cits_supervisor.360467                 main*    22  cits-advisor ready pid=372757 gen=1",
+    "Dec 08 12:48:27.874         cits_supervisor.360467                 main     24  spawned cits-parser pid=372759 epoch=1 crashes=0 spawn_dispatch_us=0",
+    "Dec 08 12:48:27.885          cits_telemetry.372758                 main*    40  cits-telemetry listening port=9100 uid=2004",
+    "Dec 08 12:48:27.890             cits_parser.372759                 main*    10  cits-parser online epoch=1 port=8947 uid=2002 fault_inject=1",
+    "Dec 08 12:48:51.255             cits_parser.372759                 main     11  CRASH_INJECTION: triggering controlled SIGSEGV in epoch=1",
+    "Dec 08 12:48:51.258         cits_supervisor.360467                 main     26  parser exited sig=11 total_crashes=1 fence_epoch=2 backoff_ms=0",
+    "Dec 08 12:48:51.270         cits_supervisor.360467                 main     24  spawned cits-parser pid=1372162 epoch=3 crashes=1 spawn_dispatch_us=11696",
+    "Dec 08 12:48:51.284            cits_parser.1372162                 main*    10  cits-parser online epoch=3 port=8947 uid=2002 fault_inject=1"
   ]
 }
