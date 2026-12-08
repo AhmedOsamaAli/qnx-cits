@@ -56,14 +56,15 @@ EOF
 When porting Vanetza to QNX OS 8.0, you hit exactly **three small, clean portability fixes** (captured in [`patches/vanetza/0001-qnx8-support.patch`](../patches/vanetza/0001-qnx8-support.patch)):
 
 1. **`vanetza/asn1/support/GeneralizedTime.c`:** Add `|| defined(__QNX__)` to the `HAVE_TM_GMTOFF` guard (QNX 8.0's `<time.h>` provides both `tm_gmtoff` and `timegm()`).
-2. **`vanetza/net/CMakeLists.txt`:** Default `VANETZA_NET_WITH_POSIX` to `OFF` when `CMAKE_SYSTEM_NAME STREQUAL "QNX"` because QNX `io-sock` is FreeBSD-derived and has no Linux `<netpacket/packet.h>` (`AF_PACKET`).
-3. **`cmake/GoogleTestTargets.cmake`:** Link QNX's `libregex` (`target_link_libraries(${GTest_LIBRARY} PUBLIC regex)`) when `CMAKE_SYSTEM_NAME STREQUAL "QNX"` so all 116 upstream GTest executables link cleanly.
+2. **`vanetza/net/CMakeLists.txt`:** Use `check_include_file_cxx("netpacket/packet.h" VANETZA_HAS_NETPACKET_PACKET_H)` so portable POSIX `io_vector.cpp` stays **enabled** on QNX 8.0 while only Linux-only `sockaddr.cpp` (`AF_PACKET`) is gated.
+3. **`cmake/GoogleTestTargets.cmake`:** Find and link QNX's `libregex` (`find_library(QNX_REGEX_LIBRARY regex)`) when `CMAKE_SYSTEM_NAME STREQUAL "QNX"` so all 116 upstream GTest executables link cleanly.
 
-Apply and build all 2,334 targets:
+Apply to the pinned Vanetza commit `12eb84d` (v26.09) and build:
 
 ```bash
-git clone --depth 1 https://github.com/riebl/vanetza.git ~/src/vanetza
+git clone https://github.com/riebl/vanetza.git ~/src/vanetza
 cd ~/src/vanetza
+git checkout 12eb84d
 git apply /path/to/qnx-cits/patches/vanetza/0001-qnx8-support.patch
 
 cmake -S ~/src/vanetza -B ~/build/vanetza-qnx -G Ninja \

@@ -5,10 +5,10 @@
 > **Built for the QNX Global Hackathon 2026**
 > - **Primary Category:** Automotive & Mobility
 > - **Bonus Targets:** Best Use of QNX-Specific Technologies · Best Codelab / Tutorial
-> - **Architectures Verified:** `x86_64` (live QNX OS 8.0 KVM QEMU) + **`aarch64le`** (6/6 Raspberry Pi 4/5 ELFs cross-compiled with Boost 1.83 + Vanetza)
-> - **Upstream Open-Source Port:** [`riebl/vanetza`](https://github.com/riebl/vanetza) v26.09 ported cleanly to QNX OS 8.0 ([`patches/vanetza/0001-qnx8-support.patch`](patches/vanetza/0001-qnx8-support.patch))
-> - **Interactive Web Assets (GitHub Pages Ready):** [`docs/index.html`](docs/index.html) (Live Three.js 3D Recorded QNX 8.0 Replay) · [`docs/codelab/index.html`](docs/codelab/index.html) (7-Step Interactive QNX 8.0 Codelab) · [`docs/evidence/qnx-cits-etsi-capture.pcap`](docs/evidence/qnx-cits-etsi-capture.pcap) (78 real ETSI `0x8947` frames for Wireshark)
-> - **License:** MIT (original QNX-CITS code; Vanetza is referenced/patched by URL and pinned at build time, never forked)
+> - **Architectures Verified:** `x86_64` (live QNX OS 8.0 KVM QEMU, immutable `secpol` `0xd0c05808`) + **`aarch64le`** (6/6 Raspberry Pi 4/5 ELFs cross-compiled with Boost 1.83 + Vanetza)
+> - **Upstream Open-Source Port:** [`riebl/vanetza`](https://github.com/riebl/vanetza) v26.09 (pinned `12eb84d`) ported cleanly to QNX OS 8.0 ([`patches/vanetza/0001-qnx8-support.patch`](patches/vanetza/0001-qnx8-support.patch), **114/117** native QNX GTests passing incl. `IoVector`) + `qnx-ports/build-files`-compatible recipe ([`ports/vanetza/`](ports/vanetza/))
+> - **Interactive Web Assets:** [`docs/index.html`](docs/index.html) (Recorded QNX 8.0 3D Replay) · [`docs/codelab/index.html`](docs/codelab/index.html) (7-Step Interactive QNX 8.0 Codelab) · [`docs/evidence/qnx-cits-etsi-capture.pcap`](docs/evidence/qnx-cits-etsi-capture.pcap) (256 real single-Ethernet `0x8947` frames for Wireshark)
+> - **License:** MIT (original QNX-CITS code; Vanetza is referenced/patched by URL and pinned at commit `12eb84d`, never forked)
 
 <p align="center">
   <img src="docs/screenshots/hero-eebl-crash.png" alt="QNX-CITS Three.js WebGL 3D Workbench showing EEBL hard-brake advisory surviving a live SIGSEGV while the single-process Monolith flatlines" width="100%" />
@@ -38,16 +38,16 @@ Yet **no open-source ETSI C-ITS stack ran on QNX 8.0** — and decoding untruste
 
 ## For QNX Judges: 60-Second Verification Map
 
-| What to Verify | Exact Evidence in Repo |
+| What to Verify | Exact Evidence in Repo (Unified Build · Policy `0xd0c05808`) |
 |---|---|
-| **QNX OS 8.0 execution (`uname -a`, immutable `secpol`)** | [`docs/evidence/live-qnx-verification.txt`](docs/evidence/live-qnx-verification.txt) (`QNX noname 8.0.0 ... x86_64`, `immutable secpol`) |
-| **Compiled `secpol` + `secpol_resmgr_attach()` + 6/6 `EPERM` probes (incl. root anti-impostor)** | [`secpol/cits_rules.secpol`](secpol/cits_rules.secpol) · [`docs/evidence/stress-soak-qnx8.txt`](docs/evidence/stress-soak-qnx8.txt) (even `uid=0` `user_root_t` blocked from hijacking `/dev/cits/ingest` with `EPERM`) |
-| **30s 4-vCPU CPU-Hog Stress Soak + QNX `tracelogger` `.kev` Kernel Trace** | [`docs/evidence/stress-soak-qnx8.txt`](docs/evidence/stress-soak-qnx8.txt) (**1,563/1,563 50 Hz ticks = 1.0000 ratio**, max jitter **1.185 ms** across 45.6M CPU-hog iters) · [`docs/evidence/kev-trace-summary.txt`](docs/evidence/kev-trace-summary.txt) (3,543 decoded kernel events from `qnx-cits-fault-recovery.kev`) |
-| **Native QNX IPC, unified dispatch reactor, zero-heap safety core** | [`include/cits/ipc_contract.hpp`](include/cits/ipc_contract.hpp) (96B CRC-32C struct) · [`src/domain/advisor_fsm.cpp`](src/domain/advisor_fsm.cpp) · [`tests/unit/test_zero_alloc.cpp`](tests/unit/test_zero_alloc.cpp) (`0` allocs across 10,000 ingests) |
-| **Single-reactor QNX supervisor (`PROCMGR_EVENT_PROCESS_DEATH` + race-free epoch sync)** | [`src/supervisor/main.cpp`](src/supervisor/main.cpp) · 11 ms `SIGSEGV` recovery & 250 ms hang detection in `slog2info` |
-| **Clean `riebl/vanetza` v26.09 QNX 8.0 port (113/116 GTests + `x86_64` & `aarch64le`)** | [`patches/vanetza/0001-qnx8-support.patch`](patches/vanetza/0001-qnx8-support.patch) · [`docs/evidence/aarch64le-crossbuild.txt`](docs/evidence/aarch64le-crossbuild.txt) (all 6 ARM64 Pi 4/5 ELFs) |
-| **Real Wireshark ETSI `0x8947` `.pcap` capture** | [`docs/evidence/qnx-cits-etsi-capture.pcap`](docs/evidence/qnx-cits-etsi-capture.pcap) (78 real GeoNetworking / BTP / UPER frames, exportable directly from Workbench UI) |
-| **Zero-setup 3D Interactive Replay & Web Codelab (GitHub Pages)** | [`docs/index.html`](docs/index.html) (6 recorded QNX 8.0 chapters + Three.js 3D Chase/Orbit/Top views) · [`docs/codelab/index.html`](docs/codelab/index.html) · [`docs/CODELAB.md`](docs/CODELAB.md) |
+| **QNX OS 8.0 execution (`uname -a`, boot-time immutable `secpol`)** | [`docs/evidence/live-qnx-verification.txt`](docs/evidence/live-qnx-verification.txt) (`QNX noname 8.0.0 ... x86_64`, `policy id:d0c05808 (immutable)`, launched at boot via `post_start.custom`) |
+| **Hardened `secpol` (`__run` W^X derived types, root denied `cits_advisor_t`, `EROFS` metadata lock)** | [`secpol/cits_rules.secpol`](secpol/cits_rules.secpol) · [`docs/evidence/live-qnx-verification.txt`](docs/evidence/live-qnx-verification.txt) (even SSH `root` gets `Operation not permitted` on `on -T cits_advisor_t`, `on -T cits_supervisor_t`, and `/dev/cits/ingest` attach; `chmod` returns `EROFS`) |
+| **30s 4-vCPU CPU-Hog Stress Soak + QNX `tracelogger` `.kev` Kernel Trace** | [`docs/evidence/stress-soak-qnx8.txt`](docs/evidence/stress-soak-qnx8.txt) (**1,621/1,621 50 Hz ticks = 1.0000 ratio**, stayed `NOMINAL` across 31.27M CPU-hog iters, transparent per-tick QEMU jitter/deadline metrics) · [`docs/evidence/kev-trace-summary.txt`](docs/evidence/kev-trace-summary.txt) (3,125 decoded kernel events from `qnx-cits-fault-recovery.kev`) |
+| **Native QNX IPC, zero-alloc stack credentials, C++20 blind-spot clearance** | [`include/cits/ipc_contract.hpp`](include/cits/ipc_contract.hpp) (96B CRC-32C struct) · [`src/domain/advisor_fsm.cpp`](src/domain/advisor_fsm.cpp) · [`tests/unit/test_zero_alloc.cpp`](tests/unit/test_zero_alloc.cpp) (`0` allocs / 10,000 ingests) · 50,000-tick IDM zero-collision test |
+| **Single-reactor QNX supervisor (`TimerTimeout` bounded RPC + race-free epoch sync)** | [`src/supervisor/main.cpp`](src/supervisor/main.cpp) · ~11 ms `SIGSEGV` recovery & 250 ms hang `SIGKILL` in `slog2info` |
+| **Clean `riebl/vanetza` v26.09 QNX 8.0 port (114/117 QNX GTests + `qnx-ports` recipe + ARM64)** | [`patches/vanetza/0001-qnx8-support.patch`](patches/vanetza/0001-qnx8-support.patch) · [`ports/vanetza/`](ports/vanetza/) · [`docs/evidence/vanetza-qnx8-gtests.txt`](docs/evidence/vanetza-qnx8-gtests.txt) · [`docs/evidence/aarch64le-crossbuild.txt`](docs/evidence/aarch64le-crossbuild.txt) |
+| **Authentic Wireshark ETSI `0x8947` `.pcap` capture (single Ethernet II header)** | [`docs/evidence/qnx-cits-etsi-capture.pcap`](docs/evidence/qnx-cits-etsi-capture.pcap) (**256 frames / 29,524 bytes**, exportable live from Workbench `ETSI ASN.1 Trace` tab) |
+| **Zero-setup 3D Interactive Replay & Web Codelab** | [`docs/index.html`](docs/index.html) (6 recorded `0xd0c05808` chapters, `miss=0`, `max_jitter=2.45 ms`) · [`docs/codelab/index.html`](docs/codelab/index.html) · [`docs/CODELAB.md`](docs/CODELAB.md) |
 
 ---
 
@@ -57,7 +57,7 @@ Yet **no open-source ETSI C-ITS stack ran on QNX 8.0** — and decoding untruste
 WSL2 LINUX HOST (Zero Safety Authority)
   [Unmodified Linux Vanetza Peer] ──(UDP :8947 / :8948)──┐   ┌──(Read-only JSON :9100)── [Cockpit HUD :8080]
                                                          ▼   │
-QNX OS 8.0 GUEST (QEMU x86_64 · Immutable Compiled secpol: 0xdd3c6e18)
+QNX OS 8.0 GUEST (QEMU x86_64 · Immutable Compiled secpol: 0xd0c05808 · boot-time launch)
   [1] cits-parser   (uid 2002 · secpol: cits_parser_t · -N 2048K)
       • POSIX recvmsg() + MSG_TRUNC check + riebl/vanetza CAM & DENM decode
       • DENIED: disk (/data -> EPERM), /dev/cits/ctl (EACCES), /dev/cits/ego (EACCES), spawn (EPERM)
@@ -127,12 +127,12 @@ source ~/qnx800/qnxsdp-env.sh
 cmake -S . -B build-qnx -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/qnx800-x86_64.cmake -DCMAKE_BUILD_TYPE=Release -DCITS_BUILD_TESTS=OFF
 cmake --build build-qnx -j
 
-# Build the --secpol=secure QNX 8.0 QEMU image, boot it, and run all live L3/L4/L5 checks:
+# Build the --secpol=secure QNX 8.0 QEMU image, boot it (auto-starts QNX-CITS at boot via post_start.custom), and run all fail-closed L3/L4/L5 checks:
 ./host/scripts/qnx_vm.sh build-image
 ./host/scripts/qnx_vm.sh up
 ./host/scripts/qnx_vm.sh verify
 
-# Launch the interactive Automotive Cockpit HUD:
-python3 host/scripts/scenario_bridge.py --host 0.0.0.0 --port 8080
+# Launch the native C++20 60 Hz Automotive Workbench (bound strictly to 127.0.0.1 with CSRF + CSP protection):
+./build-host-rel/cits_workbench --port 8080 --repo .
 # Open http://127.0.0.1:8080
 ```

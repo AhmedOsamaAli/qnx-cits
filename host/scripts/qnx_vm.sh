@@ -7,7 +7,11 @@ set -euo pipefail
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 VM_DIR="${CITS_VM_DIR:-$HOME/qnx-vm-cits}"
 QNX_SDP="${QNX_SDP:-$HOME/qnx800}"
-PEER_BIN="$REPO_DIR/build-host-rel/cits_peer"
+if [ -x "$REPO_DIR/build-host-noasan/cits_peer" ]; then
+  PEER_BIN="$REPO_DIR/build-host-noasan/cits_peer"
+else
+  PEER_BIN="$REPO_DIR/build-host-rel/cits_peer"
+fi
 
 SSH_OPTS="-n -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR -p 2222"
 
@@ -131,39 +135,67 @@ do_restart_monolith() {
 do_verify() {
   mkdir -p "$REPO_DIR/docs/evidence"
   OUT="$REPO_DIR/docs/evidence/live-qnx-verification.txt"
+  if [ ! -x "$PEER_BIN" ]; then
+    echo "ERROR: $PEER_BIN missing — build host targets first (cmake --build build-host-noasan --target cits_peer)" >&2
+    exit 1
+  fi
   {
     echo "=== QNX-CITS LIVE VERIFICATION RUN ($(date -u +%Y-%m-%dT%H:%M:%SZ)) ==="
     ssh $SSH_OPTS root@127.0.0.1 '
+      set -e
       echo "[GUEST] uname -a:"
       uname -a
       echo "[GUEST] secpol -Q:"
       secpol -Q
-      echo "[GUEST] /dev/cits mounts:"
+      echo "[GUEST] /dev/cits mounts (all owned 2003:2003 with POSIX ACLs):"
       ls -la /dev/cits/
-      echo "[L4.1] Advisor network-isolation probe:"
-      on -T cits_advisor_t /proc/boot/cits-advisor --self-probe-secpol
-      echo "[L4.2] Parser sandbox breakout probes:"
-      on -T cits_parser_t /proc/boot/cits-parser --probe-breakout
+      echo "[L4.1] Alert-2 Root Escalation Denial — SSH user_root_t MUST be blocked from cits_advisor_t & cits_supervisor_t:"
+      if on -T cits_advisor_t /proc/boot/cits-advisor --probe-impostor 2>&1; then
+        echo "FAIL: user_root_t unexpectedly transitioned into cits_advisor_t"
+        exit 1
+      fi
+      if on -T cits_supervisor_t /proc/boot/cits-supervisor 2>&1; then
+        echo "FAIL: user_root_t unexpectedly transitioned into cits_supervisor_t"
+        exit 1
+      fi
+      echo "[L4.2] Anti-Impostor Attach Probe — root (uid=0) MUST get EPERM on resmgr_attach(/dev/cits/ingest):"
+      /proc/boot/cits-advisor --probe-impostor
+      echo "[L4.3] Metadata Immutability Probe — chmod /dev/cits/ingest MUST fail with EROFS:"
+      if chmod 000 /dev/cits/ingest 2>&1; then
+        echo "FAIL: chmod /dev/cits/ingest succeeded"
+        exit 1
+      fi
+      echo "[L4.4] cits_ego_sim_t Breakout Probes (no net, no ingest, no ctl, no disk):"
+      on -T cits_ego_sim_t /proc/boot/cits-egosim --probe-breakout
     '
 
-    echo "[L3.1] Normal cruise CAM -> CLEAR_NOMINAL"
+    echo "[L3.1] Normal cruise CAM -> CLEAR_NOMINAL (with live nearest_station kinematics)"
     "$PEER_BIN" --port 8947 --port 8948 --cmd cam-normal --station 41001 --repeat 2
     sleep 0.3
-    echo "  QNX : $(curl -s http://127.0.0.1:9100/api/snapshot)"
-    echo "  MONO: $(curl -s http://127.0.0.1:9101/api/snapshot)"
+    Q1=$(curl -fsS http://127.0.0.1:9100/api/snapshot)
+    M1=$(curl -fsS http://127.0.0.1:9101/api/snapshot)
+    echo "  QNX : $Q1"
+    echo "  MONO: $M1"
+    echo "$Q1" | grep -q '"advisory":"CLEAR_NOMINAL"'
 
     echo "[L3.2] Official ETSI DENM EEBL (Cause 99, SubCause 1, 60m) -> BRAKE_ADVISORY"
     "$PEER_BIN" --port 8947 --port 8948 --cmd denm-eebl --station 42007 --denm-seq 7 --repeat 2
     sleep 0.3
-    echo "  QNX : $(curl -s http://127.0.0.1:9100/api/snapshot)"
-    echo "  MONO: $(curl -s http://127.0.0.1:9101/api/snapshot)"
+    Q2=$(curl -fsS http://127.0.0.1:9100/api/snapshot)
+    M2=$(curl -fsS http://127.0.0.1:9101/api/snapshot)
+    echo "  QNX : $Q2"
+    echo "  MONO: $M2"
+    echo "$Q2" | grep -q '"advisory":"BRAKE_ADVISORY"'
 
     echo "[L5.1] Simultaneous A/B SIGSEGV Crash Injection (same packet to :8947 & :8948)"
     "$PEER_BIN" --port 8947 --port 8948 --cmd inject-sigsegv --repeat 1
     sleep 0.4
-    echo "  QNX (SURVIVED + RECOVERED): $(curl -s http://127.0.0.1:9100/api/snapshot)"
-    if curl -s --max-time 2 http://127.0.0.1:9101/api/snapshot; then
-      echo "  MONO: UNEXPECTEDLY_ALIVE"
+    Q3=$(curl -fsS http://127.0.0.1:9100/api/snapshot)
+    echo "  QNX (SURVIVED + RECOVERED): $Q3"
+    echo "$Q3" | grep -q '"health":"NOMINAL"'
+    if curl -fsS --max-time 2 http://127.0.0.1:9101/api/snapshot >/dev/null 2>&1; then
+      echo "  FAIL: MONO UNEXPECTEDLY_ALIVE"
+      exit 1
     else
       echo "  MONO: DEAD_SIGSEGV_CONFIRMED"
     fi
@@ -172,25 +204,32 @@ do_verify() {
     "$PEER_BIN" --port 8947 --cmd denm-cancel --station 42007 --denm-seq 7 --repeat 1
     "$PEER_BIN" --port 8947 --cmd cam-ambulance --station 91101 --repeat 2
     sleep 0.3
-    echo "  QNX : $(curl -s http://127.0.0.1:9100/api/snapshot)"
+    Q4=$(curl -fsS http://127.0.0.1:9100/api/snapshot)
+    echo "  QNX : $Q4"
+    echo "$Q4" | grep -q '"advisory":"EMERGENCY_VEHICLE"'
 
     echo "[L5.3] Parser Hang Injection -> 250ms Watchdog -> Supervisor SIGKILL + Respawn"
     "$PEER_BIN" --port 8947 --cmd inject-hang --repeat 1
     sleep 0.7
-    echo "  QNX : $(curl -s http://127.0.0.1:9100/api/snapshot)"
+    Q5=$(curl -fsS http://127.0.0.1:9100/api/snapshot)
+    echo "  QNX : $Q5"
+    echo "$Q5" | grep -q '"health":"NOMINAL"'
 
     echo "[L5.4] Fresh CAM Hard Braking + Malformed Garbage + 40 Distant Sybil Flood"
     "$PEER_BIN" --port 8947 --cmd cam-brake --station 42009 --repeat 2
     "$PEER_BIN" --port 8947 --cmd malformed --repeat 10 --interval-ms 5
     "$PEER_BIN" --port 8947 --cmd flood-sybil --repeat 40 --interval-ms 10
     sleep 0.3
-    echo "  QNX : $(curl -s http://127.0.0.1:9100/api/snapshot)"
+    Q6=$(curl -fsS http://127.0.0.1:9100/api/snapshot)
+    echo "  QNX : $Q6"
+    echo "$Q6" | grep -q '"advisory":"BRAKE_ADVISORY"'
 
     echo "[GUEST] Final /dev/cits/metrics & slog2info:"
     ssh $SSH_OPTS root@127.0.0.1 '
       cat /dev/cits/metrics
       slog2info | grep -i cits | tail -n 30 || true
     '
+    echo "ALL_LIVE_QNX_VERIFY_ASSERTIONS_PASSED"
   } | tee "$OUT"
   echo "EVIDENCE_SAVED=$OUT"
 }

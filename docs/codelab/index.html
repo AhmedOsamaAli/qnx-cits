@@ -161,7 +161,7 @@
       <section class="step-panel" data-step="1">
         <div class="kicker">Step 2 · Upstream Open-Source Port</div>
         <h1>Porting <code>riebl/vanetza</code> v26.09 to QNX OS 8.0 in 3 Minimal Hunks</h1>
-        <p>Before this project, <code>riebl/vanetza</code> (the reference European ETSI C-ITS stack) did not build on QNX OS 8.0. We kept our port surgical—just 3 upstreamable hunks in <code>patches/vanetza/0001-qnx8-support.patch</code>—achieving <strong>113/116 native upstream GTest suites passing on QNX 8.0</strong>.</p>
+        <p>Before this project, <code>riebl/vanetza</code> (the reference European ETSI C-ITS stack) did not build on QNX OS 8.0. We kept our port surgical—just 3 upstreamable hunks in <code>patches/vanetza/0001-qnx8-support.patch</code> (plus an official <code>qnx-ports/build-files</code> recipe in <code>ports/vanetza/</code>)—achieving <strong>114/117 native upstream GTest suites passing on QNX 8.0</strong> (raw log in <code>docs/evidence/vanetza-qnx8-gtests.txt</code>).</p>
         <h2>Key QNX SDP 8.0 Porting Gotchas Solved</h2>
         <p>1. Use <code>__QNX__</code> (not deprecated <code>__QNXNTO__</code>) and always define <code>-D_QNX_SOURCE</code> with <code>-std=c++20</code>.<br/>
            2. Match ABI strictly: cross-compile Boost 1.83 and Vanetza with <code>gcc_ntox86_64_gpp</code> (<code>libstdc++</code>) — never mix <code>libc++</code>.<br/>
@@ -169,11 +169,13 @@
         <div class="code-wrap">
           <button class="copy-btn">Copy</button>
           <pre>source ~/qnx800/qnxsdp-env.sh
+git clone https://github.com/riebl/vanetza.git ~/src/vanetza
+git -C ~/src/vanetza checkout 12eb84d
 git -C ~/src/vanetza apply ~/qnx-cits/patches/vanetza/0001-qnx8-support.patch
-cmake -S ~/src/vanetza -B build-vanetza-qnx -G Ninja \
+cmake -S ~/src/vanetza -B ~/build/vanetza-qnx -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE=cmake/qnx800-x86_64.cmake \
   -DCMAKE_BUILD_TYPE=Release
-cmake --build build-vanetza-qnx -j "$(nproc)"</pre>
+cmake --build ~/build/vanetza-qnx -j "$(nproc)"</pre>
         </div>
       </section>
 
@@ -242,13 +244,15 @@ const int chid = ::ChannelCreate(ch_flags);</pre>
         <p>Boot the immutable QNX 8.0 image in one command and verify all 6 <code>secpol</code> probes, live Linux↔QNX Vanetza decoding, simultaneous A/B <code>SIGSEGV</code> survival, 30-second 4-vCPU saturation (1,563/1,563 advisor ticks = <strong>1.0000 ratio</strong>, max jitter <strong>1.185 ms</strong>), and native QNX <code>tracelogger</code> <code>.kev</code> kernel traces.</p>
         <div class="code-wrap">
           <button class="copy-btn">Copy</button>
-          <pre>./host/scripts/qnx_vm.sh build-image
+          <pre>cmake -S . -B build-host-noasan -G Ninja -DCITS_ENABLE_SANITIZERS=OFF -DCMAKE_BUILD_TYPE=Release
+cmake --build build-host-noasan -j "$(nproc)"   # Builds unit/fuzz tests + cits_peer + cits_workbench
+./host/scripts/qnx_vm.sh build-image
 ./host/scripts/qnx_vm.sh up
 ./host/scripts/qnx_vm.sh verify
-python3 host/scripts/scenario_bridge.py --port 8080   # Open http://127.0.0.1:8080</pre>
+./build-host-noasan/cits_workbench --port 8080 --repo .   # Open http://127.0.0.1:8080</pre>
         </div>
         <div class="callout ok">
-          <strong>Verified on QNX 8.0 KVM QEMU:</strong> 6/6 <code>secpol</code> breakout &amp; root anti-impostor probes blocked (<code>EPERM</code>/<code>EACCES</code>); 3,543 kernel events captured via <code>tracelogger</code> (<code>docs/evidence/qnx-cits-fault-recovery.kev</code>); 1,563/1,563 50 Hz ticks met during 45.6M CPU-hog iterations.
+          <strong>Verified on QNX 8.0 KVM QEMU (Policy <code>0xd0c05808</code>):</strong> SSH <code>root</code> blocked from <code>cits_advisor_t</code>, <code>cits_supervisor_t</code>, and <code>/dev/cits/ingest</code> attach (<code>EPERM</code>); <code>chmod</code> blocked (<code>EROFS</code>); 3,125 kernel events captured via <code>tracelogger</code> (<code>docs/evidence/qnx-cits-fault-recovery.kev</code>); 1,621/1,621 50 Hz ticks across 31.27M CPU-hog iterations.
         </div>
       </section>
 
@@ -265,7 +269,7 @@ cmake -S . -B build-qnx-aarch64le -G Ninja \
 cmake --build build-qnx-aarch64le -j "$(nproc)"
 file build-qnx-aarch64le/cits-*</pre>
         </div>
-        <p>Download the live tapped ETSI GeoNetworking capture (<a href="../evidence/qnx-cits-etsi-capture.pcap" download><code>qnx-cits-etsi-capture.pcap</code></a> — 78 frames, EtherType <code>0x8947</code>) directly from the Workbench's <strong>ETSI ASN.1 Trace</strong> tab and open it in desktop Wireshark to inspect native GeoNetworking → BTP → ITS CAM/DENM dissection.</p>
+        <p>Download the live tapped single-Ethernet ETSI GeoNetworking capture (<a href="../evidence/qnx-cits-etsi-capture.pcap" download><code>qnx-cits-etsi-capture.pcap</code></a> — 256 frames / 29,524 bytes, EtherType <code>0x8947</code>) directly from the Workbench's <strong>ETSI ASN.1 Trace</strong> tab and open it in desktop Wireshark to inspect native GeoNetworking → BTP → ITS CAM/DENM dissection.</p>
       </section>
 
       <div class="pager">

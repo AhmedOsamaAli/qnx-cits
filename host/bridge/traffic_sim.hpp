@@ -304,8 +304,8 @@ public:
                 eebl.active = false;
             }
             denm_seq_counter = static_cast<std::uint16_t>((denm_seq_counter % 60000U) + 1U);
-            const double lane_x = snap_lane(lane_plan.active ? lane_plan.target_x : ego_east_x);
-            double spawn_z = 70.0;
+            const double lane_x = snap_lane(ego_east_x);
+            double spawn_z = 58.0;
             // Guarantee >= 24m clearance from every vehicle in lane_x (never spawn overlapping!)
             for (int tries = 0; tries < 8; ++tries) {
                 bool clash = false;

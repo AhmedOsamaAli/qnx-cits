@@ -308,6 +308,7 @@ int main(int argc, char** argv) {
 
     std::uint32_t policy_id = 0U;
     g_rt.secpol_active = is_secpol_enforced(&policy_id);
+    g_rt.engine.set_policy_id(policy_id);
     g_rt.log.info(1, "cits-advisor starting gen=%u secpol=%d policy_id=0x%x uid=%u",
                   advisor_gen, g_rt.secpol_active ? 1 : 0, policy_id,
                   static_cast<unsigned>(::geteuid()));

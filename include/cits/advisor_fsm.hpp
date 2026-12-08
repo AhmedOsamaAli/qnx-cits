@@ -112,6 +112,7 @@ struct AdvisorMetrics {
     std::int32_t  last_parser_signal{0};
     std::uint64_t last_recovery_us{0};
     std::uint64_t max_tick_jitter_us{0};
+    std::uint64_t missed_deadlines{0};
 };
 
 struct AdvisorySnapshot {
@@ -122,6 +123,7 @@ struct AdvisorySnapshot {
     std::uint32_t active_epoch{0};
     std::uint32_t advisor_generation{1};
     std::uint32_t parser_pid{0};
+    std::uint32_t policy_id{0};
     std::uint32_t trigger_station_id{0};
     std::uint8_t  trigger_cause_code{0};
     std::uint8_t  trigger_sub_cause{0};
@@ -156,6 +158,8 @@ public:
     static constexpr std::int32_t  kHardBrakingAccelCmps2    = -400; // -4.0 m/s^2
 
     explicit AdvisorEngine(std::uint32_t advisor_generation = 1U) noexcept;
+
+    void set_policy_id(std::uint32_t id) noexcept { snap_.policy_id = id; }
 
     [[nodiscard]] Result<bool> on_ingest(std::span<const std::byte> raw_bytes,
                                          std::uint64_t now_mono_ns) noexcept;

@@ -1,0 +1,40 @@
+72M	/tmp/vt-stripped
+QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+FAIL: GTest_CamFunctions
+
+[  FAILED  ] CamFunctionsReferencePosition/0.distance_reference_positions, where TypeParam = ReferencePosition (0 ms)
+/home/qnxdev/src/vanetza/vanetza/facilities/tests/cam_functions.cpp:178: Failure
+Value of: NearDistance(distance(pos5, pos6), 105010.0 * si::meter , 300.0 * si::meter)
+  Actual: false (actual difference 355.95617277132988 m exceeds delta of 300 m)
+Expected: true
+
+[  FAILED  ] CamFunctionsReferencePosition/1.distance_reference_positions, where TypeParam = Vanetza_ITS2_ReferencePosition (0 ms)
+[==========] 21 tests from 9 test suites ran. (0 ms total)
+[  PASSED  ] 19 tests.
+FAIL: GTest_Persistence
+unknown file: Failure
+C++ exception with description "Cannot open key file: /home/qnxdev/src/vanetza/vanetza/security/tests/assets/test_key.pem" thrown in the test body.
+
+[  FAILED  ] Persistence.openssl_load_pem (0 ms)
+unknown file: Failure
+C++ exception with description "Cannot open key file: /home/qnxdev/src/vanetza/vanetza/security/tests/assets/test_key.der" thrown in the test body.
+
+[  FAILED  ] Persistence.openssl_load_der (0 ms)
+[==========] 7 tests from 1 test suite ran. (1 ms total)
+[  PASSED  ] 2 tests.
+FAIL: GTest_PersistenceV2
+/home/qnxdev/src/vanetza/vanetza/security/v2/tests/persistence.cpp:87: Failure
+Expected equality of these values:
+  oss.str()
+    Which is: "0\x81\x87\x2\x1\00\x13\x6\a*\x86H\xCE=\x2\x1\x6\b*\x86H\xCE=\x3\x1\a\x4m0k\x2\x1\x1\x4 S\xB7~\xB8H.<\x1A\xD3" "6p\xC0\xC6\xC4k\xC0" "6\x90\xD4\0Y\xD3\xCB\xB5\x81\xB3" "6\xAF\x8A\x98\x93\xF4\xA1" "D\x3" "B\0\x4\x1C\x85\r\xC7" "Ec)<\xB0\xF3\xE5^\xDA{\x10\xEC\xB4\xE9to\x83o\x84v\x96\xC3\x1E\xE8hN7v(\xF1g\xFB" "d\xCE{y\xA6\x2\x6*\xAC\x11\x7FYk\xACw\xC7\x1C\xD6\xF4\xCA\xA7\bz\xCC\xCD\xAB\x91\xAB"
+  reference
+    Which is: ""
+
+[  FAILED  ] Persistence.save_der_matches_reference_file (0 ms)
+[==========] 3 tests from 1 test suite ran. (1 ms total)
+[  PASSED  ] 0 tests.
+=========================================
+QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+QNX 8.0 VANETZA GTEST RESULTS: PASSED=114 FAILED=3 TOTAL=117
+Failed: GTest_CamFunctions GTest_Persistence GTest_PersistenceV2
+=========================================

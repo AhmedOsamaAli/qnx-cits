@@ -1,84 +1,84 @@
 === QNX OS 8.0 TRACELOGGER .KEV KERNEL TRACE SUMMARY ===
 Source file: docs/evidence/qnx-cits-fault-recovery.kev
-Total decoded kernel trace events: 3543
+Total decoded kernel trace events: 3125
 Top kernel event classes:
-  THREAD                  : 1517
-  KER_CALL                : 313
-  KER_EXIT                : 300
-  SYSTEM                  : 259
-  COMM                    : 188
-  PROCESS                 : 141
-  INTERRUPT               : 87
-  CONTROL                 : 22
+  THREAD                  : 1334
+  KER_CALL                : 262
+  KER_EXIT                : 251
+  SYSTEM                  : 213
+  COMM                    : 153
+  PROCESS                 : 139
+  INTERRUPT               : 76
+  CONTROL                 : 15
 
-Key process / signal / scheduling / IPC kernel events (excerpt):
+Key cits-* / signal / process lifecycle kernel events (excerpt):
        TRACE_FILE_NAME:: /tmp/cits-fault.kev
 TRACE_TRACELOGGER_ARGS:: /proc/boot/tracelogger -n 1 -s 2 -f /tmp/cits-fault.kev
-t:0x7e757c936 CPU:01 THREAD          :THRUNNING          pid:737305 tid:1 
-t:0x7e758593b CPU:01 THREAD          :THREPLY            pid:737305 tid:1 
-t:0x7e758c341 CPU:01 COMM            :REPLY_MESSAGE      tid:1 pid:737305
-t:0x7e758c47d CPU:01 THREAD          :THREADY            pid:737305 tid:1 
-t:0x7e758ce48 CPU:00 THREAD          :THRUNNING          pid:737305 tid:1 
-t:0x7e759498e CPU:00 THREAD          :THSIGWAITINFO      pid:737305 tid:1 
-t:0x7e7598b12 CPU:03 PROCESS         :PROCCREATE_NAME   
-t:0x7e759f200 CPU:03 PROCESS         :PROCCREATE_NAME   
-t:0x7e759f5fc CPU:03 PROCESS         :PROCCREATE_NAME   
-t:0x7e75a0659 CPU:03 PROCESS         :PROCCREATE_NAME   
-t:0x7e75a19e3 CPU:03 PROCESS         :PROCCREATE_NAME   
-t:0x7e75a2b88 CPU:03 PROCESS         :PROCCREATE_NAME   
-t:0x7e75a33e8 CPU:03 PROCESS         :PROCCREATE_NAME   
-t:0x7e75a6de4 CPU:03 PROCESS         :PROCCREATE_NAME   
-t:0x7e75a8205 CPU:03 PROCESS         :PROCCREATE_NAME   
-t:0x7e75a9580 CPU:03 PROCESS         :PROCCREATE_NAME   
-t:0x7e75a9ca4 CPU:03 PROCESS         :PROCCREATE_NAME   
-t:0x7e75aa613 CPU:03 PROCESS         :PROCCREATE_NAME   
-t:0x7e75d9136 CPU:03 PROCESS         :PROCCREATE_NAME   
-t:0x7e75d9a2a CPU:03 PROCESS         :PROCCREATE_NAME   
-t:0x7e75d9e57 CPU:03 PROCESS         :PROCCREATE_NAME   
-t:0x7e75da515 CPU:03 PROCESS         :PROCCREATE_NAME   
-t:0x7e75daa7e CPU:03 PROCESS         :PROCCREATE_NAME   
-t:0x7e75dd2e3 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x71fcfd68c CPU:00 KER_CALL        :SIGNAL_PROCMASK/30 pid:0 tid:0
+t:0x71fcfda90 CPU:00 KER_EXIT        :SIGNAL_PROCMASK/30 ret_val:0 old_sig_blocked->bits[0]:0x00000000
+t:0x71fd5375a CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x71fd5af32 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x71fd5b722 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x71fd5d0a0 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x71fd5e70f CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x71fd5feee CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x71fd60549 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x71fd68bf7 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x71fd70747 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x71fd768cb CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x71fd77147 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x71fd780df CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x71fd8248e CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x71fd82d2b CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x71fd835b6 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x71fd83db7 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x71fd8452d CPU:03 PROCESS         :PROCCREATE_NAME   
                       name:proc/boot/cits-supervisor
-t:0x7e75dd8f4 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x71fd85141 CPU:03 PROCESS         :PROCCREATE_NAME   
                       name:proc/boot/cits-egosim
-t:0x7e75ddf02 CPU:03 PROCESS         :PROCCREATE_NAME   
-                       pid:737303
+t:0x71fd859f2 CPU:03 PROCESS         :PROCCREATE_NAME   
                       name:proc/boot/cits-advisor
-t:0x7e75de0de CPU:03 THREAD          :THCREATE           pid:737303 tid:1
-t:0x7e75de24c CPU:03 THREAD          :THRECEIVE          pid:737303 tid:1 
-t:0x7e75de4c5 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x71fd86014 CPU:03 PROCESS         :PROCCREATE_NAME   
                       name:proc/boot/cits-telemetry
-t:0x7e75dea9a CPU:03 PROCESS         :PROCCREATE_NAME   
-                       pid:737305
+t:0x71fd8663d CPU:03 PROCESS         :PROCCREATE_NAME   
                       name:proc/boot/cits-parser
-t:0x7e75deb7e CPU:03 THREAD          :THCREATE           pid:737305 tid:1
-t:0x7e75dec1a CPU:03 THREAD          :THSIGWAITINFO      pid:737305 tid:1 
-t:0x7e75decfe CPU:03 PROCESS         :PROCCREATE_NAME   
-t:0x7e75df6b4 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x71fd86d88 CPU:03 PROCESS         :PROCCREATE_NAME   
                       name:proc/boot/cits-baseline-monolith
-t:0x7e77b21a0 CPU:01 COMM            :SND_MESSAGE        rcvid:0x00000002 pid:737303
-t:0x7e77b2591 CPU:01 THREAD          :THRUNNING          pid:737303 tid:1 
-t:0x7e77b30ec CPU:01 COMM            :REC_MESSAGE        rcvid:0x00000002 pid:737303
-t:0x7e77c3252 CPU:01 THREAD          :THRECEIVE          pid:737303 tid:1 
-t:0x7e88f3da4 CPU:00 SYSTEM          :TIMER              pid:737303 tid:0 timer_id:0 flags:0x00000011 ACTIVE TARGET_PROCESS
-t:0x7e88f48ae CPU:00 COMM            :SND_PULSE_EXE      scoid:0x00010001 pid:737303
-t:0x7e88f4a7e CPU:00 THREAD          :THREADY            pid:737303 tid:1 
-t:0x7e891436e CPU:00 THREAD          :THRUNNING          pid:737303 tid:1 
-t:0x7e8914d13 CPU:00 COMM            :REC_PULSE          scoid:0x00010001 pid:737303
-t:0x7e891e8b8 CPU:00 THREAD          :THRECEIVE          pid:737303 tid:1 
-t:0x7eb5d5ec2 CPU:00 SYSTEM          :TIMER              pid:737303 tid:0 timer_id:0 flags:0x00000011 ACTIVE TARGET_PROCESS
-t:0x7eb5d79d8 CPU:00 COMM            :SND_PULSE_EXE      scoid:0x00010001 pid:737303
-t:0x7eb5d7d5e CPU:00 THREAD          :THREADY            pid:737303 tid:1 
-t:0x7eb60f9bb CPU:00 THREAD          :THRUNNING          pid:737303 tid:1 
-t:0x7eb6112de CPU:00 COMM            :REC_PULSE          scoid:0x00010001 pid:737303
-t:0x7eb62a189 CPU:00 THREAD          :THRECEIVE          pid:737303 tid:1 
-t:0x7ee1028f5 CPU:00 SYSTEM          :TIMER              pid:737303 tid:0 timer_id:0 flags:0x00000011 ACTIVE TARGET_PROCESS
-t:0x7ee105581 CPU:00 COMM            :SND_PULSE_EXE      scoid:0x00010001 pid:737303
-t:0x7ee105bcb CPU:00 THREAD          :THREADY            pid:737303 tid:1 
-t:0x7ee155edc CPU:00 THREAD          :THRUNNING          pid:737303 tid:1 
-t:0x7ee157ca1 CPU:00 COMM            :REC_PULSE          scoid:0x00010001 pid:737303
-t:0x7ee175fd1 CPU:00 THREAD          :THRECEIVE          pid:737303 tid:1 
-t:0x7ee4c8e6c CPU:00 SYSTEM          :TIMER              pid:737305 tid:1 timer_id:-1 flags:0x00000003 ACTIVE ABSOLUTE
-t:0x7ee4c92f4 CPU:00 THREAD          :THREADY            pid:737305 tid:1 
-t:0x7ee50daf9 CPU:00 THREAD          :THRUNNING          pid:737305 tid:1 
-t:0x7ee521596 CPU:00 COMM            :SND_MESSAGE        rcvid:0x00000004 pid:737303
+t:0x71fd88ab3 CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x71fd99a7c CPU:03 PROCESS         :PROCCREATE_NAME   
+t:0x721909c7e CPU:01 KER_EXIT        :SIGNAL_WAITINFO/32 ret_val:-1, errno:260
+t:0x72191f705 CPU:01 KER_CALL        :SIGNAL_ACTION/29   signo:57
+t:0x7219204aa CPU:01 KER_EXIT        :SIGNAL_ACTION/29   ret_val:0x00000000
+t:0x7219476e2 CPU:01 KER_CALL        :SIGNAL_WAITINFO/32 sig_wait->bits[0]:0x00000000 sig_wait->bits[1]:0x01000000
+t:0x72233a060 CPU:01 KER_CALL        :SIGNAL_ACTION/29   signo:57
+t:0x72233a6a5 CPU:01 KER_EXIT        :SIGNAL_ACTION/29   ret_val:0x00000000
+t:0x72234d64a CPU:01 KER_CALL        :SIGNAL_WAITINFO/32 sig_wait->bits[0]:0x00000000 sig_wait->bits[1]:0x01000000
+t:0x722cc6eab CPU:02 KER_CALL        :SYNC_CONDVAR_SIGNAL/83 sync_p:0x000000450a3035cc
+t:0x7247bd8ca CPU:01 KER_EXIT        :SIGNAL_WAITINFO/32 ret_val:-1, errno:260
+t:0x7247d3420 CPU:01 KER_CALL        :SIGNAL_ACTION/29   signo:57
+t:0x7247d4210 CPU:01 KER_EXIT        :SIGNAL_ACTION/29   ret_val:0x00000000
+t:0x7247eb19b CPU:01 KER_CALL        :SIGNAL_WAITINFO/32 sig_wait->bits[0]:0x00000000 sig_wait->bits[1]:0x01000000
+t:0x72763ec69 CPU:01 KER_EXIT        :SIGNAL_WAITINFO/32 ret_val:-1, errno:260
+t:0x72765345c CPU:01 KER_CALL        :SIGNAL_ACTION/29   signo:57
+t:0x7276540c2 CPU:01 KER_EXIT        :SIGNAL_ACTION/29   ret_val:0x00000000
+t:0x72766c75c CPU:01 KER_CALL        :SIGNAL_WAITINFO/32 sig_wait->bits[0]:0x00000000 sig_wait->bits[1]:0x01000000
+t:0x729474c63 CPU:01 KER_EXIT        :SIGNAL_WAITINFO/32 ret_val:-1, errno:260
+t:0x729497947 CPU:01 KER_CALL        :SIGNAL_ACTION/29   signo:57
+t:0x72949815d CPU:01 KER_EXIT        :SIGNAL_ACTION/29   ret_val:0x00000000
+t:0x7294adfc5 CPU:01 KER_CALL        :SIGNAL_WAITINFO/32 sig_wait->bits[0]:0x00000000 sig_wait->bits[1]:0x01000000
+t:0x72a471db5 CPU:01 KER_EXIT        :SIGNAL_WAITINFO/32 ret_val:-1, errno:260
+t:0x72a484c2b CPU:01 KER_CALL        :SIGNAL_ACTION/29   signo:57
+t:0x72a48560c CPU:01 KER_EXIT        :SIGNAL_ACTION/29   ret_val:0x00000000
+t:0x72a498e1f CPU:01 KER_CALL        :SIGNAL_WAITINFO/32 sig_wait->bits[0]:0x00000000 sig_wait->bits[1]:0x01000000
+t:0x72d3fc5f2 CPU:01 KER_EXIT        :SIGNAL_WAITINFO/32 ret_val:-1, errno:260
+t:0x72d411613 CPU:01 KER_CALL        :SIGNAL_ACTION/29   signo:57
+t:0x72d41210f CPU:01 KER_EXIT        :SIGNAL_ACTION/29   ret_val:0x00000000
+t:0x72d427844 CPU:01 KER_CALL        :SIGNAL_WAITINFO/32 sig_wait->bits[0]:0x00000000 sig_wait->bits[1]:0x01000000
+t:0x730590369 CPU:01 KER_EXIT        :SIGNAL_WAITINFO/32 ret_val:-1, errno:260
+t:0x7305c4725 CPU:01 KER_CALL        :SIGNAL_ACTION/29   signo:57
+t:0x7305c568a CPU:01 KER_EXIT        :SIGNAL_ACTION/29   ret_val:0x00000000
+t:0x73060232f CPU:00 KER_EXIT        :SIGNAL_WAITINFO/32 ret_val:-1, errno:260
+t:0x730642d4a CPU:01 KER_CALL        :SIGNAL_WAITINFO/32 sig_wait->bits[0]:0x00000000 sig_wait->bits[1]:0x01000000
+t:0x730664cae CPU:00 KER_CALL        :SIGNAL_ACTION/29   signo:57
+t:0x730665395 CPU:00 KER_EXIT        :SIGNAL_ACTION/29   ret_val:0x00000000
+t:0x7306e7802 CPU:00 KER_CALL        :SIGNAL_WAITINFO/32 sig_wait->bits[0]:0x00000000 sig_wait->bits[1]:0x01000000

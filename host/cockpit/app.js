@@ -275,9 +275,13 @@ function applyLiveData(data) {
   }
 
   const { state: st, tracked, metrics } = data.qnx.data;
+  if (st.policy_id) {
+    $('policy-label').textContent = `secpol 0x${Number(st.policy_id).toString(16).padStart(8, '0')} (immutable)`;
+  }
   const lTag = st.left_lane_clear === false ? 'L:OCC' : 'L:CLR';
   const rTag = st.right_lane_clear === false ? 'R:OCC' : 'R:CLR';
-  $('jitter-label').textContent = `50 Hz · ${lTag} ${rTag} · jitter ${metrics.max_tick_jitter_us} µs`;
+  const missed = metrics.missed_deadlines ?? 0;
+  $('jitter-label').textContent = `50 Hz · ${lTag} ${rTag} · miss ${missed} · jitter ${metrics.max_tick_jitter_us} µs`;
   $('hud-speed-val').textContent = Math.round((st.ego_speed_cmps || 0) * 0.036);
   $('hud-stop-val').textContent = `STOP ${(st.ego_stopping_m || 0).toFixed(1)} m`;
 

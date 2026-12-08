@@ -65,24 +65,15 @@ if(CITS_BUILD_TESTS AND NOT CMAKE_SYSTEM_NAME STREQUAL "QNX")
     target_compile_options(cits_fuzz_harness PRIVATE ${CITS_STRICT_WARNINGS})
     add_test(NAME cits_fuzz_100k COMMAND cits_fuzz_harness 100000)
 
-    # Host adversarial & 5,000-case fuzz suite for our Vanetza ETSI decoder wrapper (under ASan+UBSan).
-    set(CITS_HOST_VANETZA_SRC "$ENV{HOME}/src/vanetza")
-    set(CITS_HOST_VANETZA_LIB "$ENV{HOME}/build/vanetza-linux/lib/static")
+    # Host adversarial & 5,000-case fuzz suite + clean-checkout host binaries (cits_peer & cits_workbench).
+    if(NOT DEFINED CITS_HOST_VANETZA_SRC)
+        set(CITS_HOST_VANETZA_SRC "$ENV{HOME}/src/vanetza")
+    endif()
+    if(NOT DEFINED CITS_HOST_VANETZA_LIB)
+        set(CITS_HOST_VANETZA_LIB "$ENV{HOME}/build/vanetza-linux/lib/static")
+    endif()
     if(EXISTS "${CITS_HOST_VANETZA_LIB}/libvanetza_geonet.a")
-        add_executable(cits_decoder_tests
-            tests/unit/test_vanetza_decoder.cpp
-            src/parser/vanetza_decoder.cpp
-        )
-        target_include_directories(cits_decoder_tests PRIVATE
-            ${CMAKE_CURRENT_SOURCE_DIR}/include
-        )
-        target_include_directories(cits_decoder_tests SYSTEM PRIVATE
-            ${CITS_HOST_VANETZA_SRC}
-            ${CITS_HOST_VANETZA_SRC}/vanetza/asn1/support
-        )
-        target_link_libraries(cits_decoder_tests PRIVATE
-            cits_domain
-            Catch2::Catch2WithMain
+        set(CITS_HOST_VANETZA_LIBS
             ${CITS_HOST_VANETZA_LIB}/libvanetza_geonet.a
             ${CITS_HOST_VANETZA_LIB}/libvanetza_btp.a
             ${CITS_HOST_VANETZA_LIB}/libvanetza_asn1.a
@@ -93,8 +84,37 @@ if(CITS_BUILD_TESTS AND NOT CMAKE_SYSTEM_NAME STREQUAL "QNX")
             ${CITS_HOST_VANETZA_LIB}/libvanetza_access.a
             boost_date_time
         )
+
+        add_executable(cits_decoder_tests
+            tests/unit/test_vanetza_decoder.cpp
+            src/parser/vanetza_decoder.cpp
+        )
+        target_include_directories(cits_decoder_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+        target_include_directories(cits_decoder_tests SYSTEM PRIVATE
+            ${CITS_HOST_VANETZA_SRC}
+            ${CITS_HOST_VANETZA_SRC}/vanetza/asn1/support
+        )
+        target_link_libraries(cits_decoder_tests PRIVATE cits_domain Catch2::Catch2WithMain ${CITS_HOST_VANETZA_LIBS})
         target_compile_options(cits_decoder_tests PRIVATE -Wall -Wextra -Werror)
         add_test(NAME cits_decoder_tests COMMAND cits_decoder_tests)
+
+        # Clean-checkout host ETSI transmitter CLI (used by qnx_vm.sh verify)
+        add_executable(cits_peer host/vanetza-peer/cits_peer.cpp)
+        target_include_directories(cits_peer SYSTEM PRIVATE
+            ${CITS_HOST_VANETZA_SRC}
+            ${CITS_HOST_VANETZA_SRC}/vanetza/asn1/support
+        )
+        target_link_libraries(cits_peer PRIVATE ${CITS_HOST_VANETZA_LIBS} pthread)
+
+        # Clean-checkout pure C++20 60 Hz Workbench Server + IDM Multi-Vehicle Physics
+        add_executable(cits_workbench host/bridge/cits_workbench.cpp)
+        target_include_directories(cits_workbench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/host/bridge)
+        target_include_directories(cits_workbench SYSTEM PRIVATE
+            ${CITS_HOST_VANETZA_SRC}
+            ${CITS_HOST_VANETZA_SRC}/vanetza/asn1/support
+        )
+        target_link_libraries(cits_workbench PRIVATE ${CITS_HOST_VANETZA_LIBS} pthread)
+        target_compile_options(cits_workbench PRIVATE -Wall -Wextra -Werror)
     endif()
 
     # Dedicated zero-allocation tripwire (no ASan so linker --wrap=malloc/calloc/realloc works cleanly).

@@ -123,7 +123,8 @@ function applyChapter(key) {
     $('svg-mono-stat').textContent = 'DEAD · SIGSEGV (139)';
     $('scope-mono-readout').textContent = 'DEAD · 0 Hz (SIGSEGV)';
   }
-  $('scope-qnx-readout').textContent = `${st.health} · tick ${st.tick_count}`;
+  // Animate oscilloscope playback strictly for recorded inspection (never alters recorded tick_count!)
+  $('scope-qnx-readout').textContent = `RECORDED · ${st.health} · tick ${st.tick_count}`;
 
   // 3D viewport + Oscilloscope
   road.update(st, qnx.tracked);

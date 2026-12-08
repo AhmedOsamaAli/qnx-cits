@@ -226,6 +226,11 @@ void AdvisorEngine::on_tick_50hz(std::uint64_t now_mono_ns,
     if (tick_jitter_us > metrics_.max_tick_jitter_us) {
         metrics_.max_tick_jitter_us = tick_jitter_us;
     }
+    // Count individual 50 Hz ticks exceeding the 5 ms (25% of 20 ms period) deadline budget.
+    constexpr std::uint64_t kDeadlineBudgetJitterUs = 5000ULL;
+    if (tick_jitter_us > kDeadlineBudgetJitterUs) {
+        ++metrics_.missed_deadlines;
+    }
 
     if (active_epoch_ > 0U && !parser_faulted_ && !parser_locked_out_) {
         const std::uint64_t timeout = parser_seen_in_epoch_
@@ -763,6 +768,7 @@ std::size_t AdvisorEngine::format_state_json(std::span<char> out,
     w.key("parser_hung_request"); w.boolean(snap_.parser_hung_request); w.ch(',');
     w.key("active_epoch"); w.u64(snap_.active_epoch); w.ch(',');
     w.key("advisor_gen"); w.u64(snap_.advisor_generation); w.ch(',');
+    w.key("policy_id"); w.u64(snap_.policy_id); w.ch(',');
     w.key("parser_pid"); w.u64(snap_.parser_pid); w.ch(',');
     w.key("tick_count"); w.u64(metrics_.tick_count); w.ch(',');
     w.key("data_age_ms"); w.u64(snap_.data_age_ms); w.ch(',');
@@ -870,7 +876,8 @@ std::size_t AdvisorEngine::format_metrics_json(std::span<char> out) const noexce
     w.key("parser_crashes"); w.u64(metrics_.parser_crashes); w.ch(',');
     w.key("last_parser_signal"); w.i64(metrics_.last_parser_signal); w.ch(',');
     w.key("last_recovery_us"); w.u64(metrics_.last_recovery_us); w.ch(',');
-    w.key("max_tick_jitter_us"); w.u64(metrics_.max_tick_jitter_us);
+    w.key("max_tick_jitter_us"); w.u64(metrics_.max_tick_jitter_us); w.ch(',');
+    w.key("missed_deadlines"); w.u64(metrics_.missed_deadlines);
     w.ch('}');
     w.ch('\n');
     w.finish_null_terminated();
