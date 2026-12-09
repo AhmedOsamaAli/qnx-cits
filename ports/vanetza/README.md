@@ -1,33 +1,45 @@
-# `vanetza` Port for QNX OS 8.0 (`qnx-ports/build-files` PR [#365](https://github.com/qnx-ports/build-files/pull/365))
+# vanetza
 
-This directory mirrors the official [`qnx-ports/build-files`](https://github.com/qnx-ports/build-files) layout (`Makefile`, `common.mk`, `nto-x86_64-o/`, `nto-aarch64-le/`, `qnx.nto.toolchain.cmake`) and has been submitted upstream in [`qnx-ports/build-files#365`](https://github.com/qnx-ports/build-files/pull/365), building [`riebl/vanetza`](https://github.com/riebl/vanetza) (with QNX 8.0 support proposed in [`riebl/vanetza#342`](https://github.com/riebl/vanetza/pull/342)) on **QNX SDP 8.0** (`x86_64` and `aarch64le`).
+QNX SDP 8.0 build files for [riebl/vanetza](https://github.com/riebl/vanetza), an open-source C++ implementation of the European ETSI C-ITS (Car2X / V2X) protocol suite (GeoNetworking, BTP, ASN.1 CAM/DENM, security).
+
+Supported targets on QNX SDP 8.0:
+- `nto-x86_64-o` (`x86_64`)
+- `nto-aarch64-le` (`aarch64le`)
 
 ## Prerequisites
+
 - QNX SDP 8.0 (`source ~/qnx800/qnxsdp-env.sh`)
-- Static Boost 1.83 (`date_time`, `system`) built with `gcc_nto<arch>_gpp` (`libstdc++`) installed in `INSTALL_ROOT`
-- `riebl/vanetza` checked out at commit `12eb84d` with [`patches/vanetza/0001-qnx8-support.patch`](../../patches/vanetza/0001-qnx8-support.patch) applied
+- CMake >= 3.20 and GNU Make
+- Boost >= 1.70 (`date_time`; optionally `program_options`) built with `gcc_nto<arch>_gpp` (`libstdc++`) and installed with CMake config files (`BoostConfig.cmake`) under `INSTALL_ROOT`
+- Vanetza source including QNX 8.0 build support from [riebl/vanetza#342](https://github.com/riebl/vanetza/pull/342)
 
 ## Build & Install
+
 ```bash
 source ~/qnx800/qnxsdp-env.sh
 
-# Clone and pin upstream Vanetza + apply minimal 3-hunk QNX 8.0 patch
-git clone https://github.com/riebl/vanetza.git ~/src/vanetza
-git -C ~/src/vanetza checkout 12eb84d
-git -C ~/src/vanetza apply /path/to/qnx-cits/patches/vanetza/0001-qnx8-support.patch
+# Clone upstream Vanetza and fetch PR #342 (QNX 8.0 support) until merged
+git clone https://github.com/riebl/vanetza.git vanetza
+git -C vanetza fetch origin pull/342/head:qnx8-support
+git -C vanetza checkout qnx8-support
 
-# Build and install for x86_64 (and/or aarch64le)
-make -C ports/vanetza/nto-x86_64-o \
-  QNX_PROJECT_ROOT=~/src/vanetza \
-  INSTALL_ROOT=~/qnx-sysroot-port \
-  BUILD_TESTS=ON install
+# Build and install for both x86_64 and aarch64le (or a single target subdir)
+QNX_PROJECT_ROOT="$(pwd)/vanetza" \
+INSTALL_ROOT="$HOME/qnx-sysroot" \
+JLEVEL="$(nproc)" \
+make -C ports/vanetza install
 ```
 
-## What the 3-Hunk Patch Fixes
-1. `vanetza/asn1/support/GeneralizedTime.c`: Enables `HAVE_TM_GMTOFF` for `__QNX__` (QNX 8.0 `<time.h>` provides `tm_gmtoff` + `timegm()`).
-2. `vanetza/net/CMakeLists.txt`: Gates Linux-only `sockaddr.cpp` (`AF_PACKET`) behind `if(CMAKE_SYSTEM_NAME STREQUAL "Linux")` so portable POSIX `io_vector.cpp` stays **enabled** on QNX 8.0.
-3. `cmake/GoogleTestTargets.cmake`: Finds and links QNX's `libregex` for GoogleTest POSIX regex symbols.
+### Build Options
 
-## Verified Results
-- **QNX 8.0 `x86_64`:** All 16 static libraries (including `IoVector` symbols in `libvanetza_net.a`) + 116 GTest executables built cleanly; raw on-target QEMU test transcript saved in [`docs/evidence/vanetza-qnx8-gtests.txt`](../../docs/evidence/vanetza-qnx8-gtests.txt).
-- **QNX 8.0 `aarch64le` (Raspberry Pi 4/5):** All 16 static libraries + 6/6 `QNX-CITS` ARM64 ELFs verified in [`docs/evidence/aarch64le-crossbuild.txt`](../../docs/evidence/aarch64le-crossbuild.txt).
+- `PREFIX` (default: `usr/local`) — target prefix without leading slash: headers install to `$(INSTALL_ROOT)/$(PREFIX)/include`, libraries to `$(INSTALL_ROOT)/$(CPUVARDIR)/$(PREFIX)/lib`
+- `BUILD_SHARED_LIBS` (default: `OFF`)
+- `BUILD_TESTS` (default: `OFF`) — set `BUILD_TESTS=ON` to build native QNX `GTest_*` executables under `build/tests/`
+- `VANETZA_WITH_OPENSSL` (default: `ON`)
+- `VANETZA_WITH_GEOGRAPHICLIB` (default: `OFF`)
+
+## Test Results
+
+Tested on QNX OS 8.0.0 (`x86_64` QEMU KVM, `-DVANETZA_WITH_OPENSSL=ON -DVANETZA_WITH_GEOGRAPHICLIB=OFF`):
+- All 16 static libraries (including `IoVector` in `libvanetza_net.a`), arch-independent headers (`$(PREFIX)/include/vanetza`), and `VanetzaConfig.cmake` built and installed cleanly for both `x86_64` and `aarch64le`.
+- Native on-target GoogleTest suite: **116 / 117** suites passed; the sole failure (`GTest_CamFunctions`, `355.96 m` vs `300 m` tolerance over 105 km) reproduces identically on Ubuntu 24.04 Linux when `VANETZA_WITH_GEOGRAPHICLIB=OFF`.
