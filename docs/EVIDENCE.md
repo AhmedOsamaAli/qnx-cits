@@ -23,7 +23,7 @@ All metrics, transcripts, and checksums below were captured directly from real t
 ## 2. Native QNX OS 8.0 Vanetza Port Verification
 
 - **Guest OS:** `QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64`
-- **Upstream base:** `riebl/vanetza` commit `12eb84d` (v26.09) + [`patches/vanetza/0001-qnx8-support.patch`](../patches/vanetza/0001-qnx8-support.patch) + [`ports/vanetza/`](../ports/vanetza/) (`qnx-ports/build-files`-compatible recipe)
+- **Upstream base:** `riebl/vanetza` commit `12eb84d` (v26.09) + [`riebl/vanetza#342`](https://github.com/riebl/vanetza/pull/342) (`patches/vanetza/0001-qnx8-support.patch`) + [`qnx-ports/build-files#365`](https://github.com/qnx-ports/build-files/pull/365) (`ports/vanetza/`, real `make install` verified for both `x86_64` and `aarch64le`)
 - **QNX 8.0 Native GTest Suite (raw transcript in [`docs/evidence/vanetza-qnx8-gtests.txt`](evidence/vanetza-qnx8-gtests.txt)):** **116 / 117 passed** directly inside QNX 8.0 QEMU (including portable POSIX `IoVector` in `libvanetza_net.a`, OpenSSL PEM/DER key loading in `GTest_Persistence`, and PKCS#8 DER round-trip in `GTest_PersistenceV2` — **100% parity with Linux under `-DVANETZA_WITH_GEOGRAPHICLIB=OFF`**; the sole remaining failure is `GTest_CamFunctions` geodetic tolerance without GeographicLib, identical to Linux).
 - **Linux Zero-Regression Check:** **116 / 116** `ctest` tests passing (`-E CamFunctions`) on Ubuntu 24.04.
 
@@ -87,7 +87,7 @@ Raw log: [`docs/evidence/stress-soak-qnx8.txt`](evidence/stress-soak-qnx8.txt) (
 - Decoded summary via QNX SDP `traceprinter`: [`docs/evidence/kev-trace-summary.txt`](evidence/kev-trace-summary.txt) (**3,125 decoded kernel trace events**, `111` `cits-*` / signal / process lifecycle events).
 
 ### 5.3 Wireshark-Openable ETSI GeoNetworking (`0x8947`) `.pcap` Capture (Single Ethernet II Header)
-- File: [`docs/evidence/qnx-cits-etsi-capture.pcap`](evidence/qnx-cits-etsi-capture.pcap) (**`29,605 bytes`, 256 real Vanetza GeoNetworking / BTP-B / ASN.1 UPER CAM & DENM frames**, `LINKTYPE_ETHERNET = 1`, single Ethernet II header with EtherType `0x8947` at offset 12..14 and GeoNetworking BasicHeader at byte 14). Exportable live from the Workbench `ETSI ASN.1 Trace` tab (`GET /api/export/pcap`).
+- File: [`docs/evidence/qnx-cits-etsi-capture.pcap`](evidence/qnx-cits-etsi-capture.pcap) (**`29,501 bytes`, 256 real Vanetza GeoNetworking / BTP-B / ASN.1 UPER CAM & DENM frames**, `LINKTYPE_ETHERNET = 1`, single Ethernet II header with EtherType `0x8947` at offset 12..14 and GeoNetworking BasicHeader at byte 14). Exportable live from the Workbench `ETSI ASN.1 Trace` tab (`GET /api/export/pcap`).
 
 ### 5.4 Portable ARM64 (`aarch64le` — Raspberry Pi 4/5) Full-Stack Cross-Build
 Raw proof: [`docs/evidence/aarch64le-crossbuild.txt`](evidence/aarch64le-crossbuild.txt):

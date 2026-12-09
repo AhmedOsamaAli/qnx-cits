@@ -10,34 +10,42 @@ QNX_PROJECT_ROOT ?= $(abspath $(PROJECT_ROOT)/../../../vanetza)
 INSTALL_ROOT ?= $(INSTALL_ROOT_$(OS))
 PREFIX ?= /usr
 CMAKE_BUILD_TYPE ?= Release
+BUILD_SHARED_LIBS ?= OFF
 BUILD_TESTS ?= OFF
 VANETZA_WITH_OPENSSL ?= ON
 VANETZA_WITH_GEOGRAPHICLIB ?= OFF
+VANETZA_WITH_CRYPTOPP ?= OFF
+VANETZA_WITH_RPC ?= OFF
 
 ALL_DEPENDENCIES = $(NAME)_all
 .PHONY: $(NAME)_all install check clean
 
-CFLAGS += $(FLAGS) -D_QNX_SOURCE -fPIC -O2
+CFLAGS += -D_QNX_SOURCE -fPIC -O2
 LDFLAGS += -Wl,--build-id=md5
 
 include $(MKFILES_ROOT)/qtargets.mk
 
-CMAKE_FIND_ROOT_PATH := $(QNX_TARGET);$(QNX_TARGET)/$(CPUVARDIR);$(INSTALL_ROOT)/$(CPUVARDIR)
+CMAKE_FIND_ROOT_PATH := $(QNX_TARGET);$(QNX_TARGET)/$(CPUVARDIR);$(INSTALL_ROOT);$(INSTALL_ROOT)/$(CPUVARDIR);$(INSTALL_ROOT)/$(CPUVARDIR)$(PREFIX)
+CMAKE_PREFIX_PATH := $(INSTALL_ROOT)/$(CPUVARDIR)$(PREFIX);$(INSTALL_ROOT)$(PREFIX)
+
 CMAKE_ARGS = -DCMAKE_TOOLCHAIN_FILE=$(PROJECT_ROOT)/qnx.nto.toolchain.cmake \
              -DCMAKE_SYSTEM_PROCESSOR=$(CPUVARDIR) \
              -DCMAKE_C_FLAGS="$(CFLAGS)" \
              -DCMAKE_CXX_FLAGS="$(CFLAGS)" \
              -DCMAKE_EXE_LINKER_FLAGS="$(LDFLAGS)" \
-             -DCMAKE_INSTALL_PREFIX="$(INSTALL_ROOT)/$(CPUVARDIR)/$(PREFIX)" \
+             -DCMAKE_INSTALL_PREFIX="$(INSTALL_ROOT)/$(CPUVARDIR)$(PREFIX)" \
              -DCMAKE_FIND_ROOT_PATH="$(CMAKE_FIND_ROOT_PATH)" \
+             -DCMAKE_PREFIX_PATH="$(CMAKE_PREFIX_PATH)" \
              -DCMAKE_BUILD_TYPE=$(CMAKE_BUILD_TYPE) \
+             -DBUILD_SHARED_LIBS=$(BUILD_SHARED_LIBS) \
              -DBUILD_TESTS=$(BUILD_TESTS) \
              -DBUILD_SOCKTAP=OFF \
              -DBUILD_CERTIFY=OFF \
              -DBUILD_BENCHMARK=OFF \
              -DVANETZA_WITH_OPENSSL=$(VANETZA_WITH_OPENSSL) \
              -DVANETZA_WITH_GEOGRAPHICLIB=$(VANETZA_WITH_GEOGRAPHICLIB) \
-             -DBOOST_ROOT="$(INSTALL_ROOT)/$(CPUVARDIR)/$(PREFIX)" \
+             -DVANETZA_WITH_CRYPTOPP=$(VANETZA_WITH_CRYPTOPP) \
+             -DVANETZA_WITH_RPC=$(VANETZA_WITH_RPC) \
              -DBoost_NO_SYSTEM_PATHS=ON
 
 MAKE_ARGS ?= -j $(firstword $(JLEVEL) 4)
@@ -46,7 +54,7 @@ ifndef NO_TARGET_OVERRIDE
 $(NAME)_all:
 	@if [ ! -f "$(QNX_PROJECT_ROOT)/CMakeLists.txt" ]; then \
 	  echo "ERROR: Vanetza source not found at QNX_PROJECT_ROOT=$(QNX_PROJECT_ROOT)"; \
-	  echo "Set QNX_PROJECT_ROOT=/path/to/vanetza (patched with patches/vanetza/0001-qnx8-support.patch)"; \
+	  echo "Set QNX_PROJECT_ROOT=/path/to/vanetza (with QNX 8.0 patch applied)"; \
 	  exit 1; \
 	fi
 	@mkdir -p build

@@ -9,18 +9,27 @@
 > - **Bonus Targets:** Best Use of QNX-Specific Technologies · Best Codelab / Tutorial
 > - **Live Interactive 3D Replay (Zero Setup):** **[Launch QNX-CITS Pro Workbench](https://ahmedosamaali.github.io/qnx-cits/)** · **[7-Step Interactive QNX 8.0 Codelab](https://ahmedosamaali.github.io/qnx-cits/codelab/)**
 > - **Architectures Verified:** `x86_64` (live QNX OS 8.0 KVM QEMU, immutable `secpol` `0xd0c05808`) + **`aarch64le`** (6/6 Raspberry Pi 4/5 ELFs cross-compiled with Boost 1.83 + Vanetza)
-> - **Upstream Open-Source Port:** [`riebl/vanetza`](https://github.com/riebl/vanetza) v26.09 (pinned `12eb84d`) ported cleanly to QNX OS 8.0 ([`patches/vanetza/0001-qnx8-support.patch`](patches/vanetza/0001-qnx8-support.patch), **116/117** native QNX GTests passing — 100% parity with Linux without GeographicLib) + `qnx-ports/build-files`-compatible recipe ([`ports/vanetza/`](ports/vanetza/))
-> - **Wireshark Capture:** [`docs/evidence/qnx-cits-etsi-capture.pcap`](docs/evidence/qnx-cits-etsi-capture.pcap) (single-Ethernet `0x8947` frames)
+> - **Upstream Open-Source PRs (Opened & Verified):** [`riebl/vanetza#342`](https://github.com/riebl/vanetza/pull/342) (3 surgical hunks, **116/117** native QNX GTests passing — 100% parity with Linux without GeographicLib) · [`qnx-ports/build-files#365`](https://github.com/qnx-ports/build-files/pull/365) (`ports/vanetza/` verified via `make install` on both `x86_64` and `aarch64le`)
+> - **Wireshark Capture:** [`docs/evidence/qnx-cits-etsi-capture.pcap`](docs/evidence/qnx-cits-etsi-capture.pcap) (256 real single-Ethernet `0x8947` frames, `29,501 bytes`)
 > - **License:** MIT (original QNX-CITS code; Vanetza is referenced/patched by URL and pinned at commit `12eb84d`, never forked)
 
 <p align="center">
-  <img src="docs/screenshots/hero-eebl-crash.png" alt="QNX-CITS Three.js WebGL 3D Workbench showing EEBL hard-brake advisory surviving a live SIGSEGV while the single-process Monolith flatlines" width="100%" />
+  <img src="docs/screenshots/hero-eebl-crash.png" alt="QNX-CITS Three.js WebGL 3D Workbench showing EEBL hard-brake advisory surviving a live SIGSEGV with 0 missed deadlines while the single-process Monolith flatlines" width="100%" />
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/hero-ambulance.png" alt="QNX-CITS 3D European Rescue Ambulance rushing behind stationary Ego vehicle with live CANoe-style ETSI SpecialVehicleContainer dissection" width="49%" />
+  <img src="docs/screenshots/hero-ambulance.png" alt="QNX-CITS 3D European Rescue Ambulance approaching yielding Ego vehicle with 0 missed deadlines and live CANoe-style ETSI dissection" width="49%" />
   <img src="docs/screenshots/hero-codelab.png" alt="QNX-CITS 7-Step Interactive QNX OS 8.0 Web Codelab" width="49%" />
 </p>
+
+## Official Judging Criteria Map
+
+| Judging Criterion | Direct Evidence in `QNX-CITS` |
+|---|---|
+| **Technological Implementation** | 4-process QNX OS 8.0 microkernel stack behind boot-launched immutable `secpol` (`0xd0c05808`), derived W^X `__run` runtime types, `secpol_resmgr_attach()` `/dev/cits/*` with POSIX ACLs + `EROFS` metadata lock, zero-alloc `SCHED_FIFO 30` advisor (`0` missed deadlines, `1.47–2.87 ms` QEMU max jitter), single-reactor `MsgReceivePulse` supervisor (`10.94–14.48 ms` fault-to-online `SIGSEGV` recovery), green GitHub Actions CI (**22/22 ASan/UBSan cases / 202,042 assertions**, 100k fuzz, 5k Vanetza decoder fuzz, zero-alloc tripwire, zero-warning `clang-tidy`), and `x86_64` + `aarch64le` Pi 4/5 cross-builds. |
+| **Design** | Coherent dual-mode **C++20 `-O3` 60 Hz 3D Automotive Workbench** (`0.49 ms` p50 GET, `0.68 ms` p50 POST) with 3 interactive 3D cameras (`Chase`, `Orbit 360°`, `Top Map`), dual-channel QNX vs Monolith heartbeat oscilloscope, CANoe-style live ETSI ASN.1 dissector, Wireshark-openable `0x8947` `.pcap` export, plus a zero-setup **[GitHub Pages 3D Replay](https://ahmedosamaali.github.io/qnx-cits/)** and **[7-Step Interactive Web Codelab](https://ahmedosamaali.github.io/qnx-cits/codelab/)**. |
+| **Potential Impact** | Solves a real automotive safety gap across **275M+ QNX vehicles** and **2M+ European Car2X cars**: ports the reference ETSI C-ITS stack (`riebl/vanetza`) to QNX OS 8.0 for the first time with live upstream PRs ([`riebl/vanetza#342`](https://github.com/riebl/vanetza/pull/342), [`qnx-ports/build-files#365`](https://github.com/qnx-ports/build-files/pull/365)) and proves why QNX microkernel isolation keeps safety warnings alive when untrusted wireless ASN.1 parsing crashes. |
+| **Innovation & AI Creativity** | Treats untrusted 5.9 GHz Car2X ASN.1 decoding as a disposable, capability-jailed microkernel airlock (96B CRC-32C IPC + epoch fencing + non-starvable heartbeat admission slot + fail-conservative `UNVERIFIED_HOLD`) while keeping 100% of safety decisions deterministic, exception-free C++20; AI coding agents accelerated adversarial fuzzing, multi-round security audits, and cross-arch verification without putting any non-deterministic model on the safety path. |
 
 ---
 
@@ -48,9 +57,9 @@ Yet **no open-source ETSI C-ITS stack ran on QNX 8.0** — and decoding untruste
 | **30s 4-vCPU CPU-Hog Stress Soak + QNX `tracelogger` `.kev` Kernel Trace** | [`docs/evidence/stress-soak-qnx8.txt`](docs/evidence/stress-soak-qnx8.txt) (**1,621/1,621 50 Hz ticks = 1.0000 ratio**, stayed `NOMINAL` across 31.27M CPU-hog iters, transparent per-tick QEMU jitter/deadline metrics) · [`docs/evidence/kev-trace-summary.txt`](docs/evidence/kev-trace-summary.txt) (3,125 decoded kernel events from `qnx-cits-fault-recovery.kev`) |
 | **Native QNX IPC, zero-alloc host tripwire, 22-case ASan/UBSan + CI** | [`include/cits/ipc_contract.hpp`](include/cits/ipc_contract.hpp) (96B CRC-32C struct) · [`.github/workflows/ci.yml`](.github/workflows/ci.yml) · **22/22 cases (202,042 assertions)** incl. 50,000-tick simulated IDM zero-collision proof, 100k envelope fuzz, 5k Vanetza decoder fuzz, host `AdvisorEngine` zero-alloc tripwire (`0` allocs / 10,000 ingests) |
 | **Single-reactor QNX supervisor (`TimerTimeout` bounded RPC + race-free epoch sync)** | [`src/supervisor/main.cpp`](src/supervisor/main.cpp) · **`10.94 ms`** fault-to-first-frame `SIGSEGV` recovery (`2.98 ms` spawn dispatch, `0` missed deadlines) & 250 ms hang `SIGKILL` in `slog2info` |
-| **Clean `riebl/vanetza` v26.09 QNX 8.0 port (116/117 QNX GTests + `qnx-ports` recipe + ARM64)** | [`patches/vanetza/0001-qnx8-support.patch`](patches/vanetza/0001-qnx8-support.patch) · [`ports/vanetza/`](ports/vanetza/) · [`docs/evidence/vanetza-qnx8-gtests.txt`](docs/evidence/vanetza-qnx8-gtests.txt) (**116/117** native QNX GTests passing — 100% Linux parity without GeographicLib) · [`docs/evidence/aarch64le-crossbuild.txt`](docs/evidence/aarch64le-crossbuild.txt) |
-| **Authentic Wireshark ETSI `0x8947` `.pcap` capture (single Ethernet II header)** | [`docs/evidence/qnx-cits-etsi-capture.pcap`](docs/evidence/qnx-cits-etsi-capture.pcap) (single Ethernet II header `0x8947`, exportable live from Workbench `ETSI ASN.1 Trace` tab) |
-| **Zero-setup 3D Interactive Replay & Web Codelab** | **[Live GitHub Pages 3D Replay](https://ahmedosamaali.github.io/qnx-cits/)** (6 recorded `0xd0c05808` chapters) · **[7-Step Web Codelab](https://ahmedosamaali.github.io/qnx-cits/codelab/)** · [`docs/CODELAB.md`](docs/CODELAB.md) |
+| **Clean `riebl/vanetza` v26.09 QNX 8.0 port (116/117 QNX GTests + live upstream PRs + ARM64)** | [`riebl/vanetza#342`](https://github.com/riebl/vanetza/pull/342) · [`qnx-ports/build-files#365`](https://github.com/qnx-ports/build-files/pull/365) · [`patches/vanetza/0001-qnx8-support.patch`](patches/vanetza/0001-qnx8-support.patch) · [`ports/vanetza/`](ports/vanetza/) · [`docs/evidence/vanetza-qnx8-gtests.txt`](docs/evidence/vanetza-qnx8-gtests.txt) (**116/117** native QNX GTests) · [`docs/evidence/aarch64le-crossbuild.txt`](docs/evidence/aarch64le-crossbuild.txt) |
+| **Authentic Wireshark ETSI `0x8947` `.pcap` capture (single Ethernet II header)** | [`docs/evidence/qnx-cits-etsi-capture.pcap`](docs/evidence/qnx-cits-etsi-capture.pcap) (256 frames / `29,501 bytes`, single Ethernet II header `0x8947`, exportable live from Workbench `ETSI ASN.1 Trace` tab) |
+| **Zero-setup 3D Interactive Replay & Web Codelab** | **[Live GitHub Pages 3D Replay](https://ahmedosamaali.github.io/qnx-cits/)** (6 recorded `0xd0c05808` chapters, `miss=0`, `max_jitter=2.87 ms`) · **[7-Step Web Codelab](https://ahmedosamaali.github.io/qnx-cits/codelab/)** · [`docs/CODELAB.md`](docs/CODELAB.md) |
 
 ---
 

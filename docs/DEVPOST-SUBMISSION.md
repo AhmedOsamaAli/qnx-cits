@@ -7,6 +7,7 @@
 - **Live Interactive 3D Replay (Try It Now):** https://ahmedosamaali.github.io/qnx-cits/
 - **7-Step Interactive QNX 8.0 Codelab:** https://ahmedosamaali.github.io/qnx-cits/codelab/
 - **GitHub Repository:** https://github.com/AhmedOsamaAli/qnx-cits
+- **Upstream Open-Source PRs:** https://github.com/riebl/vanetza/pull/342 · https://github.com/qnx-ports/build-files/pull/365
 - **Built With:** `qnx-os-8.0`, `c++20`, `secpol`, `resource-managers`, `vanetza`, `etsi-c-its`, `cmake`, `three.js`, `qemu`, `aarch64`
 
 ---
@@ -49,5 +50,5 @@ We built a native **C++20 `-O3` 60 Hz Workbench** (`0.49 ms` p50 GET, `0.68 ms` 
 True safety isolation on QNX OS 8.0 isn't just splitting processes — it requires closing every subtle microkernel boundary: `O_CLOEXEC` on control descriptors, `ConnectClientInfo()` stack-only credential checks, `TimerTimeout`-bounded supervisor RPCs, derived post-init `secpol` W^X types, and fail-conservative `UNVERIFIED_HOLD` semantics so a silent parser never falsely reports "road clear."
 
 ## What's Next
-- Upstream our minimal 3-hunk QNX 8.0 patch to `riebl/vanetza` and submit `ports/vanetza/` to `qnx-ports/build-files`.
+- Follow up on maintainer feedback for our open upstream PRs ([`riebl/vanetza#342`](https://github.com/riebl/vanetza/pull/342) and [`qnx-ports/build-files#365`](https://github.com/qnx-ports/build-files/pull/365)).
 - Add ETSI TS 103 097 ECDSA/PKI certificate verification profiles and live IEEE 802.11p / C-V2X hardware radio testing on Raspberry Pi 5 running QNX OS 8.0 (`aarch64le`).

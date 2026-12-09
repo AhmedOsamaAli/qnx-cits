@@ -813,8 +813,8 @@ int main(int argc, char** argv) {
                 ctx.latest_qnx_fb = fb;
             }
             const auto elapsed = std::chrono::steady_clock::now() - t0;
-            if (elapsed < std::chrono::milliseconds(20)) {
-                std::this_thread::sleep_for(std::chrono::milliseconds(20) - elapsed);
+            if (elapsed < std::chrono::milliseconds(50)) {
+                std::this_thread::sleep_for(std::chrono::milliseconds(50) - elapsed);
             }
         }
     });
@@ -909,25 +909,31 @@ int main(int argc, char** argv) {
         }
     });
 
-    // Thread 3: Background QNX slog2info reader (every 2s, zero impact on 60 Hz hot path)
+    // Thread 3: Single persistent SSH slog2info reader (zero repeated sshd key-exchange CPU spikes on QNX!)
     std::thread slog_thr([&]() {
         while (!g_stop.load()) {
             FILE* fp = ::popen(
                 "ssh -n -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null "
-                "-o LogLevel=ERROR -p 2222 root@127.0.0.1 'slog2info | grep -i cits | tail -n 14' 2>/dev/null", "r");
+                "-o LogLevel=ERROR -p 2222 root@127.0.0.1 "
+                "'while true; do slog2info | grep -i cits | tail -n 14; echo __CITS_SLOG_END__; sleep 2; done' 2>/dev/null",
+                "r");
             if (fp != nullptr) {
-                std::vector<std::string> lines;
+                std::vector<std::string> batch;
                 char lbuf[512];
-                while (std::fgets(lbuf, sizeof(lbuf), fp) != nullptr) {
+                while (!g_stop.load() && std::fgets(lbuf, sizeof(lbuf), fp) != nullptr) {
                     std::string s(lbuf);
                     while (!s.empty() && (s.back() == '\n' || s.back() == '\r')) s.pop_back();
-                    if (!s.empty()) lines.push_back(std::move(s));
+                    if (s == "__CITS_SLOG_END__") {
+                        if (!batch.empty()) {
+                            std::lock_guard<std::mutex> lk(ctx.mu);
+                            ctx.slog2_lines = std::move(batch);
+                            batch.clear();
+                        }
+                    } else if (!s.empty()) {
+                        batch.push_back(std::move(s));
+                    }
                 }
                 ::pclose(fp);
-                if (!lines.empty()) {
-                    std::lock_guard<std::mutex> lk(ctx.mu);
-                    ctx.slog2_lines = std::move(lines);
-                }
             }
             for (int i = 0; i < 20 && !g_stop.load(); ++i) {
                 std::this_thread::sleep_for(std::chrono::milliseconds(100));
@@ -936,7 +942,7 @@ int main(int argc, char** argv) {
     });
 
     // Main HTTP/1.1 Keep-Alive + 60 Hz SSE server bound strictly to 127.0.0.1
-    int srv = ::socket(AF_INET, SOCK_STREAM, 0);
+    int srv = ::socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC, 0);
     int one = 1;
     ::setsockopt(srv, SOL_SOCKET, SO_REUSEADDR, &one, sizeof(one));
     sockaddr_in sa{};

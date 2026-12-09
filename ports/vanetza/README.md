@@ -1,6 +1,6 @@
-# `vanetza` Port for QNX OS 8.0 (`qnx-ports/build-files` Compatible Recipe)
+# `vanetza` Port for QNX OS 8.0 (`qnx-ports/build-files` PR [#365](https://github.com/qnx-ports/build-files/pull/365))
 
-This directory mirrors the official [`qnx-ports/build-files`](https://github.com/qnx-ports/build-files) layout (`Makefile`, `common.mk`, `nto-x86_64-o/`, `nto-aarch64-le/`, `qnx.nto.toolchain.cmake`) for building [`riebl/vanetza`](https://github.com/riebl/vanetza) (pinned commit `12eb84d`, v26.09) on **QNX SDP 8.0** (`x86_64` and `aarch64le`).
+This directory mirrors the official [`qnx-ports/build-files`](https://github.com/qnx-ports/build-files) layout (`Makefile`, `common.mk`, `nto-x86_64-o/`, `nto-aarch64-le/`, `qnx.nto.toolchain.cmake`) and has been submitted upstream in [`qnx-ports/build-files#365`](https://github.com/qnx-ports/build-files/pull/365), building [`riebl/vanetza`](https://github.com/riebl/vanetza) (with QNX 8.0 support proposed in [`riebl/vanetza#342`](https://github.com/riebl/vanetza/pull/342)) on **QNX SDP 8.0** (`x86_64` and `aarch64le`).
 
 ## Prerequisites
 - QNX SDP 8.0 (`source ~/qnx800/qnxsdp-env.sh`)
