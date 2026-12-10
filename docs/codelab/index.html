@@ -60,10 +60,10 @@
     }
     pre code { background: transparent; padding: 0; color: inherit; font-size: inherit; }
 
-    /* Two-zone full-bleed technical manual layout: Asphalt Rail (world owns the frame) + Open Document Plane */
+    /* Three-zone full-bleed technical field manual: Left Asphalt Rail + Centered Document + Right Reference Rail */
     .manual-shell {
       display: grid;
-      grid-template-columns: 288px minmax(0, 1fr);
+      grid-template-columns: 272px minmax(0, 1fr) 288px;
       min-height: 100vh;
     }
 
@@ -127,13 +127,13 @@
     }
     .rail-foot a.primary-cta:hover { background: #e2e8f0; text-decoration: none; }
 
-    /* Open Document Plane — NO outer card wrapper, NO nested boxes! */
-    .doc-plane { min-width: 0; background: var(--paper); }
+    /* Open Document Plane — Centered Reading Column between the two full-height rails */
+    .doc-plane { min-width: 0; background: var(--paper); display: flex; flex-direction: column; }
 
-    /* Signature Autobahn Gantry Masthead Strip (Step 1 only + subtle running header on all steps) */
+    /* Signature Autobahn Gantry Masthead Strip */
     .gantry-bar {
       background: var(--signal-blue); color: #ffffff;
-      padding: 14px clamp(24px, 5vw, 72px);
+      padding: 14px clamp(24px, 3.6vw, 48px);
       display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
     }
     .gantry-id {
@@ -149,14 +149,99 @@
     .gantry-links a:hover { text-decoration: underline; }
 
     .doc-column {
-      max-width: 820px;
-      padding: 44px clamp(24px, 5vw, 72px) 96px;
+      width: 100%;
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 40px clamp(24px, 3.8vw, 56px) 92px;
     }
 
-    /* Strict reading measure (62-68ch) on running prose so zero line ever exceeds 80 chars */
+    /* Strict reading measure (60-63ch) on running prose so IBM Plex Sans never exceeds 80 rendered chars */
     .doc-column p, .doc-column li, .doc-column .note-block {
-      max-width: 66ch;
+      max-width: 63ch;
     }
+
+    /* Full-height Sticky Right Technical Reference Rail (flush hairline rules, zero nested boxes) */
+    .ref-rail {
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      background: #f6f7f5;
+      border-left: 1px solid var(--rule);
+      padding: 28px 20px 36px;
+      display: flex;
+      flex-direction: column;
+      gap: 22px;
+    }
+    .ref-group {
+      padding-top: 16px;
+      border-top: 1px solid var(--rule);
+    }
+    .ref-group:first-child {
+      padding-top: 0;
+      border-top: none;
+    }
+    .ref-heading {
+      margin: 0 0 10px;
+      font-family: var(--body);
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink);
+    }
+    .toc-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .toc-link {
+      font-size: 13.5px;
+      line-height: 1.4;
+      color: var(--ink-muted);
+      text-decoration: none;
+      font-weight: 500;
+      padding: 2px 0;
+    }
+    .toc-link:hover {
+      color: var(--signal-blue);
+      text-decoration: underline;
+    }
+    .spec-list {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .spec-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 10px;
+      font-size: 13.5px;
+      padding-bottom: 6px;
+      border-bottom: 1px solid #e4e8ec;
+    }
+    .spec-row:last-child { border-bottom: none; padding-bottom: 0; }
+    .spec-k { color: var(--ink-muted); }
+    .spec-v {
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink);
+      text-align: right;
+    }
+    .ref-files {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .ref-files a {
+      font-family: var(--mono);
+      font-size: 13px;
+      color: var(--signal-blue);
+      text-decoration: none;
+      word-break: break-word;
+    }
+    .ref-files a:hover { text-decoration: underline; }
 
     .step-panel { display: none; }
     .step-panel.active { display: block; }
@@ -164,15 +249,16 @@
     /* Bold DIN-style Display Heading (NO kicker/eyebrow above it!) */
     h1 {
       margin: 0 0 22px;
-      font-family: var(--display); font-size: clamp(36px, 4.4vw, 48px);
+      font-family: var(--display); font-size: clamp(36px, 4.2vw, 48px);
       font-weight: 700; line-height: 1.06; letter-spacing: -0.01em;
-      color: var(--ink); max-width: 24ch;
+      color: var(--ink); max-width: 28ch; text-wrap: balance;
     }
     h2 {
       margin: 44px 0 14px;
       padding-top: 22px; border-top: 1px solid var(--rule);
       font-family: var(--display); font-size: 28px; font-weight: 700;
       line-height: 1.15; letter-spacing: 0.005em; color: var(--ink);
+      text-wrap: balance;
     }
     p { margin: 0 0 16px; color: var(--ink-body); }
     ul, ol { margin: 0 0 18px; padding-left: 22px; color: var(--ink-body); }
@@ -205,12 +291,13 @@
     /* Clean Code & Output Blocks */
     .code-head {
       margin: 22px 0 8px; font-size: 14px; font-weight: 600; color: var(--ink);
-      display: flex; justify-content: space-between; align-items: baseline;
+      display: flex; justify-content: space-between; align-items: center; gap: 12px;
     }
+    .code-meta { display: inline-flex; align-items: center; gap: 10px; flex-shrink: 0; }
     .code-head .lang { font-family: var(--mono); font-size: 13px; color: var(--ink-muted); font-weight: 400; }
-    .code-wrap { position: relative; margin: 0 0 20px; }
+    .code-wrap { margin: 0 0 20px; }
     pre {
-      margin: 0; padding: 18px 82px 18px 20px; border-radius: 4px;
+      margin: 0; padding: 18px 20px; border-radius: 4px;
       background: var(--term-bg); color: var(--term-ink);
       font-family: var(--mono); font-size: 13.5px; line-height: 1.6;
       overflow-x: auto;
@@ -220,12 +307,11 @@
       border: 1px solid var(--rule);
     }
     .copy-btn {
-      position: absolute; top: 10px; right: 10px;
-      padding: 5px 11px; border-radius: 3px;
-      border: 1px solid #334155; background: #1e293b; color: #f1f5f9;
+      padding: 3px 10px; border-radius: 3px;
+      border: 1px solid var(--rule-strong); background: var(--paper); color: var(--ink);
       font-family: var(--body); font-size: 13px; font-weight: 500; cursor: pointer;
     }
-    .copy-btn:hover { background: #334155; }
+    .copy-btn:hover { border-color: var(--signal-blue); color: var(--signal-blue); }
 
     /* Crisp Engineering Tables (Flush hairline rules, zero rounded borders) */
     table { width: 100%; border-collapse: collapse; margin: 16px 0 26px; font-size: 14.5px; }
@@ -348,7 +434,14 @@
     .pbtn.next:hover { background: var(--signal-blue-dark); }
     .pbtn:disabled { opacity: 0.35; cursor: not-allowed; }
 
-    @media (max-width: 960px) {
+    @media (max-width: 1240px) {
+      .manual-shell { grid-template-columns: 248px minmax(0, 1fr) 256px; }
+    }
+    @media (max-width: 1080px) {
+      .manual-shell { grid-template-columns: 252px minmax(0, 1fr); }
+      .ref-rail { display: none; }
+    }
+    @media (max-width: 860px) {
       .manual-shell { grid-template-columns: 1fr; }
       .rail { position: static; height: auto; }
       .wire-spec, .metric-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -444,50 +537,50 @@
 
               <!-- Blueprint technical boundary -->
               <rect x="2" y="2" width="856" height="334" rx="3" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.2"/>
-              <rect x="2" y="2" width="856" height="38" fill="#11161f"/>
-              <text x="18" y="27" fill="#f1f5f9" font-family="IBM Plex Mono, monospace" font-size="16" font-weight="600">QNX OS 8.0 procnto microkernel · immutable secpol 0xd0c05808</text>
+              <rect x="2" y="2" width="856" height="40" fill="#11161f"/>
+              <text x="18" y="28" fill="#f1f5f9" font-family="IBM Plex Mono, monospace" font-size="18" font-weight="600">QNX OS 8.0 procnto microkernel · immutable secpol 0xd0c05808</text>
 
               <!-- cits-parser -->
-              <rect x="20" y="60" width="232" height="122" rx="3" fill="#ffffff" stroke="#004B8D" stroke-width="2"/>
-              <text x="34" y="88" fill="#0f172a" font-family="IBM Plex Mono, monospace" font-size="16.5" font-weight="600">cits-parser</text>
-              <text x="34" y="114" fill="#004B8D" font-family="IBM Plex Sans, sans-serif" font-size="16" font-weight="600">Untrusted Vanetza decoder</text>
-              <text x="34" y="140" fill="#475569" font-family="IBM Plex Mono, monospace" font-size="16">uid 2002 · W^X</text>
-              <text x="34" y="166" fill="#b91c1c" font-family="IBM Plex Sans, sans-serif" font-size="16">No disk, spawn, or ctl</text>
+              <rect x="20" y="60" width="234" height="126" rx="3" fill="#ffffff" stroke="#004B8D" stroke-width="2"/>
+              <text x="34" y="88" fill="#0f172a" font-family="IBM Plex Mono, monospace" font-size="18" font-weight="600">cits-parser</text>
+              <text x="34" y="116" fill="#004B8D" font-family="IBM Plex Sans, sans-serif" font-size="17.5" font-weight="600">Untrusted Vanetza decoder</text>
+              <text x="34" y="144" fill="#475569" font-family="IBM Plex Mono, monospace" font-size="17.5">uid 2002 · W^X</text>
+              <text x="34" y="172" fill="#b91c1c" font-family="IBM Plex Sans, sans-serif" font-size="17.5">No disk, spawn, or ctl</text>
 
               <!-- Generous IPC channel -->
-              <line x1="252" y1="121" x2="418" y2="121" stroke="#004B8D" stroke-width="2" marker-end="url(#arB)"/>
-              <text x="335" y="102" text-anchor="middle" fill="#004B8D" font-family="IBM Plex Mono, monospace" font-size="16" font-weight="600">96 B CRC-32C</text>
-              <text x="335" y="147" text-anchor="middle" fill="#475569" font-family="IBM Plex Mono, monospace" font-size="16">/dev/cits/ingest</text>
+              <line x1="254" y1="123" x2="416" y2="123" stroke="#004B8D" stroke-width="2" marker-end="url(#arB)"/>
+              <text x="335" y="102" text-anchor="middle" fill="#004B8D" font-family="IBM Plex Mono, monospace" font-size="17.5" font-weight="600">96 B CRC-32C</text>
+              <text x="335" y="150" text-anchor="middle" fill="#475569" font-family="IBM Plex Mono, monospace" font-size="17.5">/dev/cits/ingest</text>
 
               <!-- cits-advisor -->
-              <rect x="422" y="60" width="224" height="122" rx="3" fill="#ffffff" stroke="#046C4E" stroke-width="2"/>
-              <text x="436" y="88" fill="#0f172a" font-family="IBM Plex Mono, monospace" font-size="16.5" font-weight="600">cits-advisor</text>
-              <text x="436" y="114" fill="#046C4E" font-family="IBM Plex Sans, sans-serif" font-size="16" font-weight="600">50 Hz safety core</text>
-              <text x="436" y="140" fill="#475569" font-family="IBM Plex Mono, monospace" font-size="16">uid 2003 · FIFO 30</text>
-              <text x="436" y="166" fill="#046C4E" font-family="IBM Plex Sans, sans-serif" font-size="16">Zero heap · No net</text>
+              <rect x="420" y="60" width="226" height="126" rx="3" fill="#ffffff" stroke="#046C4E" stroke-width="2"/>
+              <text x="434" y="88" fill="#0f172a" font-family="IBM Plex Mono, monospace" font-size="18" font-weight="600">cits-advisor</text>
+              <text x="434" y="116" fill="#046C4E" font-family="IBM Plex Sans, sans-serif" font-size="17.5" font-weight="600">50 Hz safety core</text>
+              <text x="434" y="144" fill="#475569" font-family="IBM Plex Mono, monospace" font-size="17.5">uid 2003 · FIFO 30</text>
+              <text x="434" y="172" fill="#046C4E" font-family="IBM Plex Sans, sans-serif" font-size="17.5">Zero heap · No net</text>
 
               <!-- RO arrow to telemetry -->
-              <line x1="646" y1="121" x2="688" y2="121" stroke="#046C4E" stroke-width="2" marker-end="url(#arG)"/>
-              <text x="667" y="104" text-anchor="middle" fill="#046C4E" font-family="IBM Plex Mono, monospace" font-size="16" font-weight="600">RO</text>
+              <line x1="646" y1="123" x2="688" y2="123" stroke="#046C4E" stroke-width="2" marker-end="url(#arG)"/>
+              <text x="667" y="104" text-anchor="middle" fill="#046C4E" font-family="IBM Plex Mono, monospace" font-size="17.5" font-weight="600">RO</text>
 
               <!-- cits-telemetry -->
-              <rect x="692" y="60" width="148" height="122" rx="3" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
-              <text x="704" y="88" fill="#0f172a" font-family="IBM Plex Mono, monospace" font-size="16" font-weight="600">telemetry</text>
-              <text x="704" y="114" fill="#475569" font-family="IBM Plex Sans, sans-serif" font-size="16">JSON bridge</text>
-              <text x="704" y="140" fill="#475569" font-family="IBM Plex Mono, monospace" font-size="16">uid 2004</text>
-              <text x="704" y="166" fill="#475569" font-family="IBM Plex Mono, monospace" font-size="16">HTTP :9100</text>
+              <rect x="692" y="60" width="148" height="126" rx="3" fill="#ffffff" stroke="#64748b" stroke-width="1.5"/>
+              <text x="704" y="88" fill="#0f172a" font-family="IBM Plex Mono, monospace" font-size="17.5" font-weight="600">telemetry</text>
+              <text x="704" y="116" fill="#475569" font-family="IBM Plex Sans, sans-serif" font-size="17.5">JSON bridge</text>
+              <text x="704" y="144" fill="#475569" font-family="IBM Plex Mono, monospace" font-size="17.5">uid 2004</text>
+              <text x="704" y="172" fill="#475569" font-family="IBM Plex Mono, monospace" font-size="17.5">HTTP :9100</text>
 
               <!-- cits-supervisor spanning generously below -->
-              <rect x="20" y="234" width="626" height="84" rx="3" fill="#ffffff" stroke="#9a3412" stroke-width="1.8"/>
-              <text x="36" y="264" fill="#0f172a" font-family="IBM Plex Mono, monospace" font-size="16.5" font-weight="600">cits-supervisor  (uid 2001 · SCHED_FIFO 25)</text>
-              <text x="36" y="294" fill="#475569" font-family="IBM Plex Sans, sans-serif" font-size="16">MsgReceivePulse reactor · death pulse · 250 ms hang kill · epoch fence</text>
+              <rect x="20" y="236" width="626" height="84" rx="3" fill="#ffffff" stroke="#9a3412" stroke-width="1.8"/>
+              <text x="36" y="266" fill="#0f172a" font-family="IBM Plex Mono, monospace" font-size="18" font-weight="600">cits-supervisor  (uid 2001 · SCHED_FIFO 25)</text>
+              <text x="36" y="297" fill="#475569" font-family="IBM Plex Sans, sans-serif" font-size="17.5">MsgReceivePulse reactor · death pulse · 250 ms hang kill · epoch fence</text>
 
               <!-- Vertical connectors -->
-              <line x1="136" y1="234" x2="136" y2="186" stroke="#334155" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arS)"/>
-              <text x="148" y="216" fill="#334155" font-family="IBM Plex Mono, monospace" font-size="16">secpol posix_spawn</text>
+              <line x1="136" y1="236" x2="136" y2="190" stroke="#334155" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arS)"/>
+              <text x="148" y="218" fill="#334155" font-family="IBM Plex Mono, monospace" font-size="17.5">secpol posix_spawn</text>
 
-              <line x1="534" y1="234" x2="534" y2="186" stroke="#334155" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arS)"/>
-              <text x="546" y="216" fill="#334155" font-family="IBM Plex Mono, monospace" font-size="16">/dev/cits/ctl</text>
+              <line x1="534" y1="236" x2="534" y2="190" stroke="#334155" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arS)"/>
+              <text x="546" y="218" fill="#334155" font-family="IBM Plex Mono, monospace" font-size="17.5">/dev/cits/ctl</text>
             </svg>
           </div>
 
@@ -529,9 +622,9 @@
             </ol>
           </div>
 
-          <div class="code-head"><span>1. Install host tools, clone the repo, and cross-compile Boost 1.83</span><span class="lang">bash</span></div>
+          <h2>Cross-compile Boost 1.83 for QNX OS 8.0</h2>
+          <div class="code-head"><span>1. Install host tools, clone the repo, and cross-compile Boost 1.83</span><span class="code-meta"><span class="lang">bash</span><button class="copy-btn" type="button">Copy</button></span></div>
           <div class="code-wrap">
-            <button class="copy-btn" type="button">Copy</button>
             <pre>sudo apt-get update &amp;&amp; sudo apt-get install -y \
   build-essential cmake ninja-build git curl qemu-system-x86 \
   libboost-dev libboost-date-time-dev libboost-program-options-dev libssl-dev catch2 python3
@@ -560,9 +653,9 @@ EOF
   --prefix="$HOME/qnx-sysroot/usr" install</pre>
           </div>
 
-          <div class="code-head"><span>2. Patch and build Vanetza v26.09 for QNX OS 8.0 and Linux</span><span class="lang">bash</span></div>
+          <h2>Patch and build Vanetza v26.09</h2>
+          <div class="code-head"><span>2. Patch and build Vanetza v26.09 for QNX OS 8.0 and Linux</span><span class="code-meta"><span class="lang">bash</span><button class="copy-btn" type="button">Copy</button></span></div>
           <div class="code-wrap">
-            <button class="copy-btn" type="button">Copy</button>
             <pre>cd ~/qnx-cits
 git clone https://github.com/riebl/vanetza.git ~/src/vanetza
 git -C ~/src/vanetza checkout 12eb84d
@@ -606,6 +699,7 @@ file ~/build/vanetza-qnx/tests/GTest_Router</pre>
 
           <p>Raw wireless packets never touch the safety core. After decoding a CAM or DENM, the sandboxed parser packs validated integers into a fixed 96-byte <code>CitsEventEnvelope</code> struct (defined in <code>include/cits/ipc_contract.hpp</code>) and delivers it synchronously via <code>devctl()</code> to <code>/dev/cits/ingest</code>.</p>
 
+          <h2>96-byte packed wire layout</h2>
           <div class="wire-spec" aria-label="96-byte CitsEventEnvelope binary layout">
             <div class="wire-col"><strong>0–7 B</strong><span>Magic 0x43495453, version, field mask</span></div>
             <div class="wire-col"><strong>8–23 B</strong><span>Monotonic epoch, seq_no, QNX rx_mono_ns</span></div>
@@ -614,12 +708,13 @@ file ~/build/vanetza-qnx/tests/GTest_Router</pre>
             <div class="wire-col crc"><strong>92–95 B</strong><span>CRC-32C integrity checksum</span></div>
           </div>
 
+          <h2>Zero-allocation and bit-flip fuzz verification</h2>
           <p>Inside <code>cits-advisor</code>, the safety state machine compiles with <code>-fno-exceptions -fno-rtti</code> and uses static fixed-capacity tables (32 stations, 16 hazards, 32 cancellation tombstones). You can verify zero heap allocations and 100,000 bit-flip fuzz iterations directly on Linux without installing QNX SDP:</p>
 
-          <div class="code-head"><span>Run the host safety verification suite</span><span class="lang">bash</span></div>
+          <div class="code-head"><span>Run the host safety verification suite</span><span class="code-meta"><span class="lang">bash</span><button class="copy-btn" type="button">Copy</button></span></div>
           <div class="code-wrap">
-            <button class="copy-btn" type="button">Copy</button>
-            <pre>cmake -S . -B build-host-noasan -G Ninja -DCITS_ENABLE_SANITIZERS=OFF -DCMAKE_BUILD_TYPE=Release
+            <pre>cmake -S . -B build-host-noasan -G Ninja \
+  -DCITS_ENABLE_SANITIZERS=OFF -DCMAKE_BUILD_TYPE=Release
 cmake --build build-host-noasan -j"$(nproc)"
 ctest --test-dir build-host-noasan --output-on-failure
 ./build-host-noasan/cits_zero_alloc_test
@@ -642,10 +737,9 @@ FUZZ_PASS iterations=100000 accepted=0 rejected=100000</pre>
 
           <p>On a traditional Unix system, a compromised root shell bypasses discretionary file permissions. On QNX OS 8.0, <code>secpolcompile</code> compiles <code>secpol/cits_rules.secpol</code> into an immutable kernel policy (<code>mkqnximage --secpol=secure</code>) enforced inside <code>procnto</code>.</p>
 
-          <div class="code-head"><span>Mount and POSIX ACL rules in secpol/cits_rules.secpol</span><span class="lang">secpol</span></div>
+          <div class="code-head"><span>Mount and POSIX ACL rules in secpol/cits_rules.secpol</span><span class="code-meta"><span class="lang">secpol</span><button class="copy-btn" type="button">Copy</button></span></div>
           <div class="code-wrap">
-            <button class="copy-btn" type="button">Copy</button>
-            <pre># Only cits_advisor_t may mount /dev/cits/*; all 6 nodes owned 2003:2003 with POSIX ACLs
+            <pre># Only cits_advisor_t may mount /dev/cits/* (6 nodes, 2003:2003 + POSIX ACL)
 allow_attach cits_advisor_t {
     /dev/cits/state  /dev/cits/stations  /dev/cits/metrics
     /dev/cits/ingest /dev/cits/ctl       /dev/cits/ego
@@ -696,10 +790,9 @@ mount_point 2003:2003 { u::rw g::r o::0 u:2005:w u:0:rw }   /dev/cits/ego;</pre>
             <li><strong>Respawn in its sandbox:</strong> Launch the new parser with <code>secpol_posix_spawnattr_settypeid()</code> and <code>posix_spawnattr_setcred()</code> so it starts directly as UID 2002 under <code>cits_parser_t</code>.</li>
           </ol>
 
-          <div class="code-head"><span>Server-side channel flags in src/advisor/main.cpp</span><span class="lang">cpp</span></div>
+          <div class="code-head"><span>Server-side channel flags in src/advisor/main.cpp</span><span class="code-meta"><span class="lang">cpp</span><button class="copy-btn" type="button">Copy</button></span></div>
           <div class="code-wrap">
-            <button class="copy-btn" type="button">Copy</button>
-            <pre>// Use _NTO_CHF_DISCONNECT for server channels (never client-side _NTO_CHF_COID_DISCONNECT)
+            <pre>// Server channel: use _NTO_CHF_DISCONNECT (not _NTO_CHF_COID_DISCONNECT)
 const unsigned ch_flags = _NTO_CHF_FIXED_PRIORITY
                         | _NTO_CHF_DISCONNECT
                         | _NTO_CHF_UNBLOCK;
@@ -731,45 +824,45 @@ dispatch_t* dpp = ::dispatch_create_channel(chid, DISPATCH_FLAG_NOLOCK);</pre>
                 </defs>
 
                 <!-- Parser -->
-                <rect id="v-parser-box" x="4" y="10" width="234" height="98" rx="3" fill="#ffffff" stroke="#004B8D" stroke-width="2"/>
-                <text x="18" y="38" fill="#0f172a" font-family="IBM Plex Mono, monospace" font-size="16" font-weight="600">cits-parser</text>
-                <text id="v-parser-sub" x="18" y="65" fill="#004B8D" font-family="IBM Plex Mono, monospace" font-size="15.5">ONLINE · Ep 1 · 372759</text>
-                <text x="18" y="92" fill="#475569" font-family="IBM Plex Sans, sans-serif" font-size="16">uid 2002 · W^X sandbox</text>
+                <rect id="v-parser-box" x="4" y="10" width="234" height="100" rx="3" fill="#ffffff" stroke="#004B8D" stroke-width="2"/>
+                <text x="16" y="38" fill="#0f172a" font-family="IBM Plex Mono, monospace" font-size="17.5" font-weight="600">cits-parser</text>
+                <text id="v-parser-sub" x="16" y="66" fill="#004B8D" font-family="IBM Plex Mono, monospace" font-size="17.5">ONLINE · Ep 1</text>
+                <text x="16" y="94" fill="#475569" font-family="IBM Plex Sans, sans-serif" font-size="17.5">uid 2002 · W^X sandbox</text>
 
                 <!-- IPC line -->
-                <line x1="238" y1="59" x2="322" y2="59" stroke="#004B8D" stroke-width="2" marker-end="url(#vArrB)"/>
-                <text x="280" y="42" text-anchor="middle" fill="#475569" font-family="IBM Plex Mono, monospace" font-size="16">96 B</text>
+                <line x1="238" y1="60" x2="322" y2="60" stroke="#004B8D" stroke-width="2" marker-end="url(#vArrB)"/>
+                <text x="280" y="42" text-anchor="middle" fill="#475569" font-family="IBM Plex Mono, monospace" font-size="17.5">96 B</text>
 
                 <!-- Advisor -->
-                <rect id="v-adv-box" x="326" y="10" width="256" height="98" rx="3" fill="#ffffff" stroke="#046C4E" stroke-width="2"/>
-                <text x="340" y="38" fill="#0f172a" font-family="IBM Plex Mono, monospace" font-size="16" font-weight="600">cits-advisor (50 Hz)</text>
-                <text id="v-adv-sub" x="340" y="65" fill="#046C4E" font-family="IBM Plex Mono, monospace" font-size="15.5">BRAKE_ADVISORY · 0 miss</text>
-                <text x="340" y="92" fill="#475569" font-family="IBM Plex Sans, sans-serif" font-size="16">gen 1 · 0 heap · no net</text>
+                <rect id="v-adv-box" x="326" y="10" width="256" height="100" rx="3" fill="#ffffff" stroke="#046C4E" stroke-width="2"/>
+                <text x="338" y="38" fill="#0f172a" font-family="IBM Plex Mono, monospace" font-size="17.5" font-weight="600">cits-advisor (50 Hz)</text>
+                <text id="v-adv-sub" x="338" y="66" fill="#046C4E" font-family="IBM Plex Mono, monospace" font-size="17.5">BRAKE · 0 miss</text>
+                <text x="338" y="94" fill="#475569" font-family="IBM Plex Sans, sans-serif" font-size="17.5">gen 1 · 0 heap · no net</text>
 
                 <!-- A/B Monolith -->
-                <rect id="v-mono-box" x="606" y="10" width="230" height="98" rx="3" fill="#f8fafc" stroke="#046C4E" stroke-width="1.8"/>
-                <text x="620" y="38" fill="#0f172a" font-family="IBM Plex Mono, monospace" font-size="16" font-weight="600">A/B Monolith</text>
-                <text id="v-mono-sub" x="620" y="65" fill="#046C4E" font-family="IBM Plex Mono, monospace" font-size="15.5">ALIVE · 50 Hz</text>
-                <text x="620" y="92" fill="#475569" font-family="IBM Plex Sans, sans-serif" font-size="16">Single process baseline</text>
+                <rect id="v-mono-box" x="606" y="10" width="230" height="100" rx="3" fill="#f8fafc" stroke="#046C4E" stroke-width="1.8"/>
+                <text x="618" y="38" fill="#0f172a" font-family="IBM Plex Mono, monospace" font-size="17.5" font-weight="600">A/B Monolith</text>
+                <text x="618" y="66" fill="#046C4E" font-family="IBM Plex Mono, monospace" font-size="17.5">ALIVE · 50 Hz</text>
+                <text x="618" y="94" fill="#475569" font-family="IBM Plex Sans, sans-serif" font-size="17.5">Single-process baseline</text>
 
                 <!-- Supervisor -->
                 <rect id="v-sup-box" x="4" y="168" width="578" height="86" rx="3" fill="#ffffff" stroke="#9a3412" stroke-width="1.8"/>
-                <text x="18" y="198" fill="#0f172a" font-family="IBM Plex Mono, monospace" font-size="16" font-weight="600">cits-supervisor (MsgReceivePulse)</text>
-                <text id="v-sup-sub" x="18" y="229" fill="#475569" font-family="IBM Plex Sans, sans-serif" font-size="16">Watching PROCMGR_EVENT_PROCESS_DEATH + 100 ms watchdog</text>
+                <text x="18" y="198" fill="#0f172a" font-family="IBM Plex Mono, monospace" font-size="17.5" font-weight="600">cits-supervisor (MsgReceivePulse)</text>
+                <text id="v-sup-sub" x="18" y="230" fill="#475569" font-family="IBM Plex Sans, sans-serif" font-size="17.5">Watching PROCMGR_EVENT_PROCESS_DEATH + 100 ms watchdog</text>
 
                 <!-- Connectors -->
-                <line x1="120" y1="108" x2="120" y2="168" stroke="#334155" stroke-width="1.5" stroke-dasharray="4 3"/>
-                <line x1="454" y1="168" x2="454" y2="112" stroke="#334155" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#vArrS)"/>
-                <text x="466" y="145" fill="#475569" font-family="IBM Plex Mono, monospace" font-size="16">/dev/cits/ctl</text>
+                <line x1="120" y1="110" x2="120" y2="168" stroke="#334155" stroke-width="1.5" stroke-dasharray="4 3"/>
+                <line x1="454" y1="168" x2="454" y2="114" stroke="#334155" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#vArrS)"/>
+                <text x="466" y="146" fill="#475569" font-family="IBM Plex Mono, monospace" font-size="17.5">/dev/cits/ctl</text>
 
                 <!-- Active event marker -->
-                <circle id="v-bead" cx="280" cy="59" r="6.5" fill="#004B8D"/>
-                <text id="v-bead-lbl" x="280" y="145" text-anchor="middle" fill="#004B8D" font-family="IBM Plex Mono, monospace" font-size="16" font-weight="600">Nominal IPC</text>
+                <circle id="v-bead" cx="280" cy="60" r="6.5" fill="#004B8D"/>
+                <text id="v-bead-lbl" x="280" y="146" text-anchor="middle" fill="#004B8D" font-family="IBM Plex Mono, monospace" font-size="17.5" font-weight="600">Nominal IPC</text>
 
                 <!-- Dual-channel status block -->
                 <rect x="606" y="168" width="230" height="86" rx="3" fill="#11161f"/>
-                <text x="622" y="198" fill="#6ee7b7" font-family="IBM Plex Mono, monospace" font-size="16" font-weight="600" id="v-hb-qnx">QNX: 50 Hz OK</text>
-                <text x="622" y="230" fill="#93c5fd" font-family="IBM Plex Mono, monospace" font-size="16" font-weight="600" id="v-hb-mono">MONO: 50 Hz OK</text>
+                <text x="620" y="198" fill="#6ee7b7" font-family="IBM Plex Mono, monospace" font-size="17.5" font-weight="600" id="v-hb-qnx">QNX: 50 Hz OK</text>
+                <text x="620" y="230" fill="#93c5fd" font-family="IBM Plex Mono, monospace" font-size="17.5" font-weight="600" id="v-hb-mono">MONO: 50 Hz OK</text>
               </svg>
             </div>
 
@@ -793,11 +886,12 @@ dispatch_t* dpp = ::dispatch_create_channel(chid, DISPATCH_FLAG_NOLOCK);</pre>
 
           <p>Cross-compile the QNX 8.0 binaries, build the immutable-<code>secpol</code> QEMU image, boot, and run both the L3/L4/L5 verification script and our reproducible 30-fault statistical campaign:</p>
 
-          <div class="code-head"><span>Build, boot, verify, and launch the live 60 Hz Workbench</span><span class="lang">bash</span></div>
+          <div class="code-head"><span>Build, boot, verify, and launch the live 60 Hz Workbench</span><span class="code-meta"><span class="lang">bash</span><button class="copy-btn" type="button">Copy</button></span></div>
           <div class="code-wrap">
-            <button class="copy-btn" type="button">Copy</button>
             <pre>source ~/qnx800/qnxsdp-env.sh
-cmake -S . -B build-qnx -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/qnx800-x86_64.cmake -DCMAKE_BUILD_TYPE=Release -DCITS_BUILD_TESTS=OFF
+cmake -S . -B build-qnx -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE=cmake/qnx800-x86_64.cmake \
+  -DCMAKE_BUILD_TYPE=Release -DCITS_BUILD_TESTS=OFF
 cmake --build build-qnx -j"$(nproc)"
 
 ./host/scripts/qnx_vm.sh build-image
@@ -862,9 +956,8 @@ CAMPAIGN_PASS</pre>
 
           <p>All six native QNX-CITS binaries (including Boost 1.83 and Vanetza) cross-compile cleanly for both x86_64 and ARM64 (<code>aarch64le</code>, Raspberry Pi 4 and 5) using QNX SDP 8.0:</p>
 
-          <div class="code-head"><span>Cross-compile for QNX OS 8.0 ARM64 (aarch64le)</span><span class="lang">bash</span></div>
+          <div class="code-head"><span>Cross-compile for QNX OS 8.0 ARM64 (aarch64le)</span><span class="code-meta"><span class="lang">bash</span><button class="copy-btn" type="button">Copy</button></span></div>
           <div class="code-wrap">
-            <button class="copy-btn" type="button">Copy</button>
             <pre>source ~/qnx800/qnxsdp-env.sh
 cmake -S . -B build-qnx-aarch64le -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE=cmake/qnx800-aarch64le.cmake \
@@ -897,6 +990,34 @@ file build-qnx-aarch64le/cits-*</pre>
         </nav>
       </main>
     </div>
+
+    <!-- RIGHT FULL-HEIGHT ENGINEERING REFERENCE RAIL -->
+    <aside class="ref-rail" aria-label="Step reference">
+      <div class="ref-group">
+        <p class="ref-heading">On this step</p>
+        <nav class="toc-list" id="ref-toc" aria-label="Step sections"></nav>
+      </div>
+
+      <div class="ref-group">
+        <p class="ref-heading">Step specification</p>
+        <div class="spec-list" id="ref-specs"></div>
+      </div>
+
+      <div class="ref-group">
+        <p class="ref-heading">Source files</p>
+        <div class="ref-files" id="ref-files"></div>
+      </div>
+
+      <div class="ref-group">
+        <p class="ref-heading">Lab progress</p>
+        <div class="spec-list">
+          <div class="spec-row"><span class="spec-k">Steps read</span><span class="spec-v" id="rail-steps">1 / 7</span></div>
+          <div class="spec-row"><span class="spec-k">Knowledge checks</span><span class="spec-v" id="rail-quizzes">0 / 3</span></div>
+          <div class="spec-row"><span class="spec-k">secpol probes</span><span class="spec-v" id="rail-probes">1 / 6</span></div>
+          <div class="spec-row"><span class="spec-k">Fault timelines</span><span class="spec-v" id="rail-faults">0 / 3</span></div>
+        </div>
+      </div>
+    </aside>
   </div>
 
   <script>
@@ -908,12 +1029,156 @@ file build-qnx-aarch64le/cits-*</pre>
     const faultsSimulated = new Set();
     let cur = 0;
 
+    const REPO_BLOB = 'https://github.com/AhmedOsamaAli/qnx-cits/blob/main/';
+    const STEP_META = [
+      {
+        specs: [
+          ['Target OS', 'QNX OS 8.0'],
+          ['Policy ID', '0xd0c05808'],
+          ['Safety loop', '50 Hz / 20 ms'],
+          ['Processes', '4 isolated'],
+        ],
+        files: [
+          'README.md',
+          'docs/LIMITATIONS.md',
+          'docs/EVIDENCE.md',
+        ],
+      },
+      {
+        specs: [
+          ['Toolchain', 'gcc_ntox86_64_gpp'],
+          ['Parser stack', '-N 2048K'],
+          ['Vanetza PR', '#342 (10/10 CI)'],
+          ['QNX Ports PR', '#365 (x86+ARM64)'],
+        ],
+        files: [
+          'cmake/qnx800-x86_64.cmake',
+          'patches/vanetza/0001-qnx8-support.patch',
+          'CMakeLists.txt',
+        ],
+      },
+      {
+        specs: [
+          ['Wire frame', '96 B packed'],
+          ['Integrity', 'CRC-32C'],
+          ['Heap allocs', '0 / 10,000'],
+          ['Bit-flip fuzz', '100k rejected'],
+        ],
+        files: [
+          'include/cits/ipc_contract.hpp',
+          'src/domain/advisor_fsm.cpp',
+          'tests/unit/test_advisor_fsm.cpp',
+        ],
+      },
+      {
+        specs: [
+          ['Policy hash', '0xd0c05808'],
+          ['Enforcement', 'Immutable boot'],
+          ['Root probes', '3/3 blocked'],
+          ['Sandbox probes', '3/3 EPERM'],
+        ],
+        files: [
+          'secpol/cits_rules.secpol',
+          'docs/evidence/live-qnx-verification.txt',
+        ],
+      },
+      {
+        specs: [
+          ['Reactor', 'MsgReceivePulse'],
+          ['Watchdog', '250 ms'],
+          ['Backoff', '0-500 ms'],
+          ['Storm lockout', '8.0 s auto-heal'],
+        ],
+        files: [
+          'src/supervisor/main.cpp',
+          'src/advisor/main.cpp',
+          'src/parser/main.cpp',
+        ],
+      },
+      {
+        specs: [
+          ['Total faults', '30 / 30 survived'],
+          ['SIGSEGV med', '16.44 ms (20/20)'],
+          ['Hang SIGKILL', '93.49 ms (5/5)'],
+          ['Missed ticks', '0 / 13,671'],
+        ],
+        files: [
+          'host/scripts/qnx_vm.sh',
+          'host/scripts/fault_campaign.py',
+          'docs/evidence/fault-campaign-qnx8.txt',
+        ],
+      },
+      {
+        specs: [
+          ['ARM64 target', 'aarch64le PIE'],
+          ['Capture file', '256 frames'],
+          ['EtherType', '0x8947'],
+          ['Codelab src', 'claat .md'],
+        ],
+        files: [
+          'cmake/qnx800-aarch64le.cmake',
+          'docs/codelab/qnx-cits-secpol-isolation.md',
+          'docs/evidence/sha256sums.txt',
+        ],
+      },
+    ];
+
+    function refreshRightRail() {
+      const panel = panels[cur];
+      const tocEl = document.getElementById('ref-toc');
+      if (tocEl && panel) {
+        tocEl.innerHTML = '';
+        const h1 = panel.querySelector('h1');
+        if (h1) {
+          h1.id = `s${cur + 1}-top`;
+          const a = document.createElement('a');
+          a.className = 'toc-link';
+          a.href = `#${h1.id}`;
+          a.textContent = 'Overview';
+          a.addEventListener('click', (e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+          tocEl.appendChild(a);
+        }
+        panel.querySelectorAll('h2').forEach((h2, idx) => {
+          const id = `s${cur + 1}-h${idx + 1}`;
+          h2.id = id;
+          const a = document.createElement('a');
+          a.className = 'toc-link';
+          a.href = `#${id}`;
+          a.textContent = h2.textContent;
+          a.addEventListener('click', (e) => {
+            e.preventDefault();
+            h2.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          });
+          tocEl.appendChild(a);
+        });
+      }
+
+      const meta = STEP_META[cur];
+      const specsEl = document.getElementById('ref-specs');
+      if (specsEl && meta) {
+        specsEl.innerHTML = meta.specs.map(([k, v]) =>
+          `<div class="spec-row"><span class="spec-k">${k}</span><span class="spec-v">${v}</span></div>`
+        ).join('');
+      }
+
+      const filesEl = document.getElementById('ref-files');
+      if (filesEl && meta) {
+        filesEl.innerHTML = meta.files.map((f) =>
+          `<a href="${REPO_BLOB}${f}" target="_blank" rel="noopener">${f}</a>`
+        ).join('');
+      }
+    }
+
     function refreshScorecard() {
       const set = (id, val) => { const n = document.getElementById(id); if (n) n.textContent = val; };
       set('sc-steps', `${visited.size} / ${panels.length}`);
       set('sc-quizzes', `${quizzesPassed.size} / 3`);
       set('sc-probes', `${probesTested.size} / 6`);
       set('sc-faults', `${faultsSimulated.size} / 3`);
+      set('rail-steps', `${visited.size} / ${panels.length}`);
+      set('rail-quizzes', `${quizzesPassed.size} / 3`);
+      set('rail-probes', `${probesTested.size} / 6`);
+      set('rail-faults', `${faultsSimulated.size} / 3`);
     }
 
     function updateRemainingTime() {
@@ -935,6 +1200,7 @@ file build-qnx-aarch64le/cits-*</pre>
       document.getElementById('prog-text').textContent = `${visited.size} / ${panels.length}`;
       document.getElementById('prog-fill').style.width = `${(visited.size / panels.length) * 100}%`;
       updateRemainingTime();
+      refreshRightRail();
       refreshScorecard();
       if (updateHash) history.replaceState(null, '', `#step-${cur + 1}`);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -943,7 +1209,10 @@ file build-qnx-aarch64le/cits-*</pre>
     function syncFromHash() {
       const m = /^#step-(\d+)$/.exec(window.location.hash);
       if (m) go(Number(m[1]) - 1, false);
-      else updateRemainingTime();
+      else {
+        updateRemainingTime();
+        refreshRightRail();
+      }
     }
     syncFromHash();
     window.addEventListener('hashchange', syncFromHash);
@@ -962,7 +1231,10 @@ file build-qnx-aarch64le/cits-*</pre>
 
     document.querySelectorAll('.copy-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        await navigator.clipboard.writeText(btn.nextElementSibling.textContent);
+        const head = btn.closest('.code-head');
+        const pre = head && head.nextElementSibling ? head.nextElementSibling.querySelector('pre') : null;
+        if (!pre) return;
+        await navigator.clipboard.writeText(pre.textContent);
         btn.textContent = 'Copied';
         setTimeout(() => (btn.textContent = 'Copy'), 1500);
       });
@@ -1205,7 +1477,7 @@ file build-qnx-aarch64le/cits-*</pre>
       for (const gv of [0, 10, 20, 30]) {
         const gy = yOf(gv);
         svg.appendChild(el('line', { x1: 62, y1: gy, x2: 752, y2: gy, stroke: gv === 0 ? '#0f172a' : '#e2e8f0', 'stroke-width': gv === 0 ? 1.5 : 1 }));
-        svg.appendChild(el('text', { x: 52, y: gy + 5, 'text-anchor': 'end', fill: '#475569', 'font-family': 'IBM Plex Mono, monospace', 'font-size': 14 }, `${gv}ms`));
+        svg.appendChild(el('text', { x: 52, y: gy + 5, 'text-anchor': 'end', fill: '#475569', 'font-family': 'IBM Plex Mono, monospace', 'font-size': 15 }, `${gv}ms`));
       }
 
       const tip = document.getElementById('chart-tip');
@@ -1223,13 +1495,13 @@ file build-qnx-aarch64le/cits-*</pre>
         rect.addEventListener('click', show);
         svg.appendChild(rect);
         if (tr.n === 1 || tr.n % 5 === 0) {
-          svg.appendChild(el('text', { x: bx + bw / 2, y: baseY + 21, 'text-anchor': 'middle', fill: '#475569', 'font-family': 'IBM Plex Mono, monospace', 'font-size': 14 }, `#${tr.n}`));
+          svg.appendChild(el('text', { x: bx + bw / 2, y: baseY + 21, 'text-anchor': 'middle', fill: '#475569', 'font-family': 'IBM Plex Mono, monospace', 'font-size': 15 }, `#${tr.n}`));
         }
       });
 
       const medY = yOf(16.44);
       svg.appendChild(el('line', { x1: 62, y1: medY, x2: 752, y2: medY, stroke: '#046C4E', 'stroke-width': 2, 'stroke-dasharray': '6 4' }));
-      svg.appendChild(el('text', { x: 752, y: 18, 'text-anchor': 'end', fill: '#046C4E', 'font-family': 'IBM Plex Mono, monospace', 'font-size': 14, 'font-weight': 600 }, 'Median 16.44 ms · 0 missed deadlines / 13,671 ticks'));
+      svg.appendChild(el('text', { x: 752, y: 18, 'text-anchor': 'end', fill: '#046C4E', 'font-family': 'IBM Plex Mono, monospace', 'font-size': 15, 'font-weight': 600 }, 'Median 16.44 ms · 0 missed deadlines / 13,671 ticks'));
     })();
 
     // Knowledge Checks
