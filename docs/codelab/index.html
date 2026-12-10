@@ -6,39 +6,40 @@
   <title>QNX-CITS // Interactive QNX OS 8.0 Codelab</title>
   <style>
     :root {
-      --bg: #08090b; --pane: #0e1014; --pane2: #14171d; --line: #20242d; --line2: #2e3442;
+      --bg: #08090c; --pane: #0e1117; --pane2: #141923; --line: #212734; --line2: #30384a;
       --text: #f4f4f5; --text2: #a1a1aa; --muted: #71717a;
       --ok: #22c55e; --warn: #f59e0b; --danger: #ef4444; --info: #38bdf8;
       --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       --mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
     * { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14px; line-height: 1.6; }
+    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14.5px; line-height: 1.65; }
     .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
     a { color: var(--info); text-decoration: none; }
     a:hover { text-decoration: underline; }
+    code { font-family: var(--mono); font-size: 12.5px; background: #141923; padding: 1px 5px; border-radius: 4px; color: #bae6fd; }
 
     header {
-      position: sticky; top: 0; z-index: 20; height: 48px; padding: 0 20px;
-      display: flex; align-items: center; justify-content: space-between;
-      background: rgba(14, 16, 20, 0.92); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line);
+      position: sticky; top: 0; z-index: 20; height: 52px; padding: 0 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      background: rgba(14, 17, 23, 0.94); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line);
     }
-    .brand { font-family: var(--mono); font-weight: 800; letter-spacing: 0.08em; font-size: 13px; }
+    .brand { font-family: var(--mono); font-weight: 800; letter-spacing: 0.08em; font-size: 13px; white-space: nowrap; }
     .brand span { color: var(--info); }
-    .hdr-links { display: flex; gap: 10px; align-items: center; }
+    .hdr-links { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
     .pill-link {
       padding: 5px 11px; border-radius: 5px; border: 1px solid var(--line2);
-      background: var(--pane2); color: var(--text); font-size: 12px; font-weight: 600;
+      background: var(--pane2); color: var(--text); font-size: 12px; font-weight: 600; white-space: nowrap;
     }
     .pill-link.primary { border-color: rgba(56,189,248,0.6); background: rgba(56,189,248,0.14); color: #bae6fd; }
-    .pill-link:hover { text-decoration: none; background: #1e232d; }
+    .pill-link:hover { text-decoration: none; background: #1e2533; }
 
-    .layout { max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: 270px 1fr; gap: 28px; padding: 26px 20px 80px; }
-    aside { position: sticky; top: 72px; align-self: start; }
+    .layout { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: 290px 1fr; gap: 30px; padding: 26px 20px 80px; }
+    aside { position: sticky; top: 74px; align-self: start; }
     .rail-title { font-family: var(--mono); font-size: 10.5px; color: var(--muted); letter-spacing: 0.08em; margin-bottom: 10px; }
     .step-nav { display: flex; flex-direction: column; gap: 4px; }
     .snav {
-      display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 6px;
+      display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 6px;
       border: 1px solid transparent; background: transparent; color: var(--text2);
       font-size: 12.5px; font-weight: 500; text-align: left; cursor: pointer;
     }
@@ -49,61 +50,110 @@
       font-family: var(--mono); font-size: 11px; background: var(--pane2); border: 1px solid var(--line2); flex-shrink: 0;
     }
     .snav.done .num { background: rgba(34,197,94,0.16); border-color: var(--ok); color: var(--ok); }
+    .snav .dur { margin-left: auto; font-family: var(--mono); font-size: 10px; color: var(--muted); }
     .progress-box { margin-top: 16px; padding: 12px; background: var(--pane); border: 1px solid var(--line); border-radius: 6px; }
     .pbar { height: 5px; background: #1a1f28; border-radius: 3px; overflow: hidden; margin-top: 8px; }
     .pfill { height: 100%; background: var(--ok); width: 14%; transition: width 220ms ease; }
+    .meta-note { margin-top: 12px; font-size: 11.5px; color: var(--muted); line-height: 1.5; }
 
     main { min-width: 0; }
     .step-panel { display: none; }
     .step-panel.active { display: block; }
     .kicker { font-family: var(--mono); font-size: 11px; color: var(--info); letter-spacing: 0.08em; text-transform: uppercase; }
-    h1 { margin: 6px 0 10px; font-size: 26px; letter-spacing: -0.02em; line-height: 1.2; }
-    h2 { margin: 22px 0 8px; font-size: 16px; color: var(--text); }
+    h1 { margin: 6px 0 12px; font-size: 27px; letter-spacing: -0.02em; line-height: 1.22; }
+    h2 { margin: 24px 0 10px; font-size: 16.5px; color: var(--text); }
     p { color: #d4d4d8; margin: 0 0 12px; }
+    ul { color: #d4d4d8; padding-left: 20px; margin: 0 0 14px; }
+    li { margin-bottom: 5px; }
 
     .callout {
-      padding: 12px 14px; border-radius: 6px; border: 1px solid var(--line2);
-      border-left: 3px solid var(--info); background: var(--pane); margin: 14px 0; font-size: 13px;
+      padding: 13px 15px; border-radius: 6px; border: 1px solid var(--line2);
+      border-left: 3px solid var(--info); background: var(--pane); margin: 14px 0; font-size: 13.5px;
     }
     .callout.ok { border-left-color: var(--ok); }
     .callout.warn { border-left-color: var(--warn); }
+    .callout.danger { border-left-color: var(--danger); }
 
-    .code-wrap { position: relative; margin: 12px 0 16px; }
+    .code-wrap { position: relative; margin: 10px 0 16px; }
     pre {
-      margin: 0; padding: 13px 14px; background: #0b0d12; border: 1px solid var(--line2);
-      border-radius: 6px; overflow-x: auto; font-family: var(--mono); font-size: 12px; line-height: 1.5; color: #e2e8f0;
+      margin: 0; padding: 14px 15px; background: #0a0d13; border: 1px solid var(--line2);
+      border-radius: 6px; overflow-x: auto; font-family: var(--mono); font-size: 12px; line-height: 1.52; color: #e2e8f0;
     }
+    pre.expected { border-left: 3px solid var(--ok); color: #bbf7d0; background: #070d0a; }
+    .code-label { font-family: var(--mono); font-size: 10.5px; color: var(--muted); margin: 10px 0 4px; text-transform: uppercase; letter-spacing: 0.06em; }
     .copy-btn {
-      position: absolute; top: 8px; right: 8px; padding: 3px 8px; border-radius: 4px;
+      position: absolute; top: 8px; right: 8px; padding: 3px 9px; border-radius: 4px;
       border: 1px solid var(--line2); background: var(--pane2); color: var(--text2);
       font-family: var(--mono); font-size: 10.5px; cursor: pointer;
     }
     .copy-btn:hover { color: var(--text); border-color: var(--info); }
 
-    table { width: 100%; border-collapse: collapse; margin: 12px 0 16px; font-size: 12.5px; }
-    th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0 18px; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 11px; border-bottom: 1px solid var(--line); vertical-align: top; }
     th { font-family: var(--mono); font-size: 10.5px; color: var(--muted); text-transform: uppercase; background: var(--pane); }
 
-    .quiz { padding: 14px; border-radius: 6px; background: var(--pane); border: 1px solid var(--line2); margin: 16px 0; }
+    .arch-card {
+      background: #0a0d13; border: 1px solid var(--line2); border-radius: 8px;
+      padding: 16px; margin: 16px 0; overflow-x: auto;
+    }
+    .arch-card svg { width: 100%; height: auto; display: block; }
+
+    /* Interactive QNX 8.0 secpol Kernel Probe Playground */
+    .playground {
+      background: var(--pane); border: 1px solid rgba(56,189,248,0.4); border-radius: 8px;
+      padding: 16px; margin: 18px 0;
+    }
+    .pg-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+    .pg-badge { font-family: var(--mono); font-size: 10.5px; padding: 2px 8px; border-radius: 12px; background: rgba(34,197,94,0.14); color: #86efac; border: 1px solid rgba(34,197,94,0.4); }
+    .pg-btns { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin-bottom: 12px; }
+    .pg-btn {
+      padding: 9px 11px; border-radius: 6px; border: 1px solid var(--line2); background: var(--pane2);
+      color: var(--text); font-family: var(--mono); font-size: 11.5px; text-align: left; cursor: pointer;
+    }
+    .pg-btn:hover { border-color: var(--info); }
+    .pg-btn.active { border-color: var(--danger); background: rgba(239,68,68,0.14); color: #fecaca; }
+    .pg-term {
+      background: #06080d; border: 1px solid var(--line2); border-radius: 6px;
+      padding: 13px 15px; font-family: var(--mono); font-size: 12px; line-height: 1.55;
+    }
+    .pg-cmd { color: #38bdf8; }
+    .pg-err { color: #fca5a5; font-weight: 700; margin-top: 4px; }
+    .pg-why { color: #86efac; margin-top: 8px; font-family: var(--sans); font-size: 13px; border-top: 1px solid var(--line); padding-top: 8px; }
+
+    /* Byte layout strip for 96-byte envelope */
+    .byte-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; margin: 12px 0 16px; }
+    .byte-cell { background: var(--pane); border: 1px solid var(--line2); border-radius: 5px; padding: 8px 10px; }
+    .byte-cell strong { display: block; font-family: var(--mono); font-size: 11.5px; color: var(--info); }
+    .byte-cell span { font-size: 11.5px; color: var(--text2); }
+
+    /* Quizzes */
+    .quiz { padding: 15px; border-radius: 7px; background: var(--pane); border: 1px solid var(--line2); margin: 18px 0; }
     .q-opts { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
     .q-opt {
-      padding: 8px 10px; border-radius: 5px; border: 1px solid var(--line2); background: var(--pane2);
-      color: var(--text); text-align: left; cursor: pointer; font-size: 12.5px;
+      padding: 9px 11px; border-radius: 5px; border: 1px solid var(--line2); background: var(--pane2);
+      color: var(--text); text-align: left; cursor: pointer; font-size: 13px;
     }
     .q-opt:hover { border-color: var(--info); }
     .q-opt.correct { border-color: var(--ok); background: rgba(34,197,94,0.14); }
     .q-opt.wrong { border-color: var(--danger); background: rgba(239,68,68,0.14); }
-    .q-feedback { margin-top: 8px; font-size: 12px; color: var(--text2); }
+    .q-feedback { margin-top: 9px; font-size: 12.5px; color: var(--text2); }
+
+    details {
+      background: var(--pane); border: 1px solid var(--line2); border-radius: 6px;
+      padding: 10px 14px; margin: 8px 0;
+    }
+    summary { cursor: pointer; font-weight: 700; color: var(--text); font-size: 13.5px; }
+    details p { margin: 8px 0 2px; font-size: 13px; }
 
     .pager { display: flex; justify-content: space-between; margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line); }
     .pbtn {
-      padding: 8px 16px; border-radius: 6px; border: 1px solid var(--line2);
+      padding: 9px 17px; border-radius: 6px; border: 1px solid var(--line2);
       background: var(--pane2); color: var(--text); font-weight: 600; cursor: pointer;
     }
     .pbtn.next { border-color: rgba(56,189,248,0.6); background: rgba(56,189,248,0.16); color: #e0f2fe; }
     .pbtn:disabled { opacity: 0.35; cursor: not-allowed; }
 
-    @media (max-width: 860px) {
+    @media (max-width: 900px) {
       .layout { grid-template-columns: 1fr; }
       aside { position: static; }
     }
@@ -115,21 +165,22 @@
     <div class="hdr-links">
       <a class="pill-link" href="https://youtu.be/gYIdFPXP95w" target="_blank" rel="noopener">▶ Demo Video</a>
       <a class="pill-link primary" href="../">↗ Live 3D Replay Workbench</a>
+      <a class="pill-link" href="./qnx-cits-secpol-isolation.md" download>↓ qnx/codelabs .md</a>
       <a class="pill-link" href="../evidence/qnx-cits-etsi-capture.pcap" download>↓ ETSI .pcap</a>
     </div>
   </header>
 
   <div class="layout">
     <aside>
-      <div class="rail-title">7-STEP HANDS-ON LAB (~25 MIN)</div>
+      <div class="rail-title">7-STEP HANDS-ON LAB (~45 MIN)</div>
       <nav class="step-nav" id="step-nav">
-        <button class="snav active" data-step="0"><span class="num">1</span>Why Isolate V2X on QNX 8.0?</button>
-        <button class="snav" data-step="1"><span class="num">2</span>Porting riebl/vanetza to QNX 8.0</button>
-        <button class="snav" data-step="2"><span class="num">3</span>The 96-Byte Zero-Alloc IPC Airlock</button>
-        <button class="snav" data-step="3"><span class="num">4</span>Compiled Immutable secpol &amp; ACLs</button>
-        <button class="snav" data-step="4"><span class="num">5</span>Single-Reactor Pulse Supervisor</button>
-        <button class="snav" data-step="5"><span class="num">6</span>Live A/B SIGSEGV &amp; CPU-Hog Soak</button>
-        <button class="snav" data-step="6"><span class="num">7</span>ARM64 (Pi 4/5) &amp; Wireshark .pcap</button>
+        <button class="snav active" data-step="0"><span class="num">1</span>Overview &amp; QNX Mental Model<span class="dur">5m</span></button>
+        <button class="snav" data-step="1"><span class="num">2</span>Boost 1.83 &amp; Vanetza QNX Port<span class="dur">10m</span></button>
+        <button class="snav" data-step="2"><span class="num">3</span>96-Byte Zero-Alloc IPC Airlock<span class="dur">6m</span></button>
+        <button class="snav" data-step="3"><span class="num">4</span>Immutable secpol &amp; Live Probes<span class="dur">8m</span></button>
+        <button class="snav" data-step="4"><span class="num">5</span>Single-Reactor Pulse Supervisor<span class="dur">6m</span></button>
+        <button class="snav" data-step="5"><span class="num">6</span>30-Fault Live Proof &amp; Pitfalls<span class="dur">7m</span></button>
+        <button class="snav" data-step="6"><span class="num">7</span>ARM64 Pi 4/5 &amp; Wireshark .pcap<span class="dur">4m</span></button>
       </nav>
       <div class="progress-box">
         <div class="mono" style="font-size:11px;display:flex;justify-content:space-between;">
@@ -138,84 +189,235 @@
         </div>
         <div class="pbar"><div class="pfill" id="prog-fill"></div></div>
       </div>
+      <div class="meta-note">
+        <strong>Format:</strong> Interactive Web Edition + official <code>qnx/codelabs</code> (<code>claat</code>) Markdown source.<br/>
+        <strong>Keyboard:</strong> Use <code>←</code> / <code>→</code> to move between steps.
+      </div>
     </aside>
 
     <main>
+      <!-- STEP 1 -->
       <section class="step-panel active" data-step="0">
-        <div class="kicker">Step 1 · Threat Model &amp; Microkernel Architecture</div>
-        <h1>Why Wireless Car2X Parsing Must Never Share Memory With Driving Safety</h1>
-        <p>Over 2 million vehicles on European roads already exchange discrete wireless safety frames (ETSI EN 302 637-2 CAM beacons at 1–10 Hz and event-triggered DENM hazard alerts) over 5.9 GHz radio. Decoding ASN.1 UPER/OER requires tens of thousands of lines of C/C++ parser code. Real-world vulnerabilities (<code>CVE-2026-43988</code> &amp; <code>CVE-2026-44905</code> in Vanetza &le;26.02; <code>CVE-2026-45615</code> in <code>asn1c</code>) show that a single malformed packet can crash or corrupt a decoder. In a traditional single-process ECU, one crash inside the packet reader kills the entire safety loop.</p>
+        <div class="kicker">Step 1 · Overview, Prerequisites &amp; QNX 8.0 Mental Model</div>
+        <h1>Isolating Untrusted Car2X Radio Parsing on QNX OS 8.0</h1>
+        <p>Over two million cars on European roads already exchange discrete wireless safety frames (ETSI CAM beacons at 1–10 Hz and event-triggered DENM hazard alerts for sudden braking, ambulances, and roadworks). Decoding those frames requires feeding untrusted external bytes into tens of thousands of lines of ASN.1 C/C++ parser code. Real vulnerabilities disclosed in 2026 (<code>CVE-2026-43988</code> &amp; <code>CVE-2026-44905</code> in Vanetza &le;26.02; <code>CVE-2026-45615</code> in <code>asn1c</code>) proved that a single malformed packet can terminate or corrupt a V2X decoder.</p>
         <div class="callout ok">
-          <strong>What you will build &amp; verify on QNX OS 8.0:</strong> A 4-process, immutable-<code>secpol</code> isolated ETSI C-ITS safety stack (<code>cits-parser</code>, <code>cits-advisor</code>, <code>cits-supervisor</code>, <code>cits-telemetry</code>) verified with a 30-fault live QNX recovery campaign (<code>SIGSEGV</code> + 250 ms hang <code>SIGKILL</code> + 5-crash storm lockout) while an identical single-process Monolith dies permanently (<code>exit 139</code>).
+          <strong>What you will build &amp; prove:</strong> Port <code>riebl/vanetza</code> v26.09 natively to QNX OS 8.0, lock the untrusted decoder inside a compiled immutable <code>secpol</code> sandbox, and verify live that your 50 Hz safety resource manager survives <strong>30 consecutive kernel faults with 0 missed deadlines across 13,671 ticks</strong> while an identical single-process baseline dies permanently.
         </div>
+
+        <h2>4-Process QNX OS 8.0 Microkernel Architecture</h2>
+        <div class="arch-card">
+          <svg viewBox="0 0 840 286" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="4-process QNX OS 8.0 microkernel airlock diagram">
+            <defs>
+              <marker id="arrC" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#38bdf8"/></marker>
+              <marker id="arrG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#22c55e"/></marker>
+              <marker id="arrA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#f59e0b"/></marker>
+            </defs>
+            <rect x="6" y="8" width="828" height="270" rx="10" fill="#0b0f17" stroke="#2c3547" stroke-dasharray="6 4"/>
+            <text x="20" y="29" fill="#38bdf8" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700">QNX OS 8.0 PROCNTO MICROKERNEL · IMMUTABLE SECPOL 0xD0C05808 (ZERO SHARED MEMORY)</text>
+
+            <!-- Linux Peer -->
+            <rect x="20" y="54" width="132" height="92" rx="8" fill="#141822" stroke="#64748b"/>
+            <text x="86" y="79" text-anchor="middle" fill="#e2e8f0" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700">Linux Vanetza</text>
+            <text x="86" y="99" text-anchor="middle" fill="#94a3b8" font-size="11">Untrusted RF</text>
+            <text x="86" y="117" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="10">0x8947 CAM/DENM</text>
+            <text x="86" y="135" text-anchor="middle" fill="#64748b" font-family="ui-monospace, monospace" font-size="10">UDP :8947</text>
+
+            <line x1="152" y1="100" x2="188" y2="100" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrC)"/>
+
+            <!-- cits-parser -->
+            <rect x="192" y="48" width="174" height="104" rx="8" fill="#0f1826" stroke="#38bdf8" stroke-width="1.8"/>
+            <text x="279" y="72" text-anchor="middle" fill="#f8fafc" font-family="ui-monospace, monospace" font-size="12.5" font-weight="700">cits-parser</text>
+            <text x="279" y="92" text-anchor="middle" fill="#7dd3fc" font-size="11">cits_parser_t__run (W^X)</text>
+            <text x="279" y="111" text-anchor="middle" fill="#a1a1aa" font-family="ui-monospace, monospace" font-size="10.5">uid 2002 · SCHED_OTHER 12</text>
+            <text x="279" y="132" text-anchor="middle" fill="#fca5a5" font-family="ui-monospace, monospace" font-size="10">NO disk · NO spawn · NO ctl</text>
+
+            <!-- SECPOL WALL -->
+            <line x1="398" y1="42" x2="398" y2="162" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="5 4"/>
+            <line x1="366" y1="100" x2="430" y2="100" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrC)"/>
+            <text x="398" y="88" text-anchor="middle" fill="#e2e8f0" font-family="ui-monospace, monospace" font-size="10" font-weight="700">96B CRC-32C</text>
+            <text x="398" y="116" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="9.5">/dev/cits/ingest</text>
+
+            <!-- cits-advisor -->
+            <rect x="434" y="48" width="194" height="104" rx="8" fill="#0b1e16" stroke="#22c55e" stroke-width="2"/>
+            <text x="531" y="72" text-anchor="middle" fill="#f8fafc" font-family="ui-monospace, monospace" font-size="12.5" font-weight="700">cits-advisor</text>
+            <text x="531" y="92" text-anchor="middle" fill="#86efac" font-size="11">cits_advisor_t__run (50 Hz)</text>
+            <text x="531" y="111" text-anchor="middle" fill="#a1a1aa" font-family="ui-monospace, monospace" font-size="10.5">uid 2003 · SCHED_FIFO 30</text>
+            <text x="531" y="132" text-anchor="middle" fill="#4ade80" font-family="ui-monospace, monospace" font-size="10">0 heap · NO NET · EROFS ACL</text>
+
+            <line x1="628" y1="100" x2="664" y2="100" stroke="#22c55e" stroke-width="2" marker-end="url(#arrG)"/>
+            <text x="646" y="88" text-anchor="middle" fill="#86efac" font-family="ui-monospace, monospace" font-size="9.5">RO</text>
+
+            <!-- cits-telemetry -->
+            <rect x="668" y="48" width="150" height="104" rx="8" fill="#151424" stroke="#a78bfa" stroke-width="1.6"/>
+            <text x="743" y="72" text-anchor="middle" fill="#f8fafc" font-family="ui-monospace, monospace" font-size="12" font-weight="700">cits-telemetry</text>
+            <text x="743" y="92" text-anchor="middle" fill="#c4b5fd" font-size="11">Read-Only Bridge</text>
+            <text x="743" y="111" text-anchor="middle" fill="#a1a1aa" font-family="ui-monospace, monospace" font-size="10">uid 2004 · HTTP :9100</text>
+            <text x="743" y="132" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="10">Zero write access</text>
+
+            <!-- cits-supervisor -->
+            <rect x="192" y="192" width="436" height="68" rx="8" fill="#181510" stroke="#f59e0b" stroke-width="1.8"/>
+            <text x="410" y="216" text-anchor="middle" fill="#f8fafc" font-family="ui-monospace, monospace" font-size="12.5" font-weight="700">cits-supervisor (uid 2001 · SCHED_FIFO 25 · MsgReceivePulse)</text>
+            <text x="410" y="236" text-anchor="middle" fill="#fcd34d" font-size="11">PROCMGR_EVENT_PROCESS_DEATH · 250 ms Hang SIGKILL · Sync Epoch Fence · Storm Lockout</text>
+
+            <line x1="279" y1="192" x2="279" y2="156" stroke="#f59e0b" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#arrA)"/>
+            <text x="218" y="178" fill="#fcd34d" font-family="ui-monospace, monospace" font-size="9.5">posix_spawn</text>
+            <line x1="531" y1="192" x2="531" y2="156" stroke="#f59e0b" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#arrA)"/>
+            <text x="540" y="178" fill="#fcd34d" font-family="ui-monospace, monospace" font-size="9.5">/dev/cits/ctl (TimerTimeout)</text>
+          </svg>
+        </div>
+
+        <h2>Mental Model Shift: Linux vs. QNX OS 8.0</h2>
         <table>
-          <thead><tr><th>Process</th><th>secpol Type</th><th>UID</th><th>Scheduler</th><th>Allowed Capabilities</th></tr></thead>
+          <thead><tr><th>Concept</th><th>Linux Mental Model</th><th>QNX OS 8.0 Microkernel Mental Model</th></tr></thead>
           <tbody>
-            <tr><td class="mono">cits-supervisor</td><td class="mono">cits_supervisor_t</td><td class="mono">2001</td><td class="mono">SCHED_FIFO 25</td><td>Spawn/reap children, <code>/dev/cits/ctl</code>; <strong>NO network</strong></td></tr>
-            <tr><td class="mono">cits-parser</td><td class="mono">cits_parser_t</td><td class="mono">2002</td><td class="mono">SCHED_OTHER 12</td><td>UDP :8947 + write <code>/dev/cits/ingest</code> ONLY; <strong>NO disk, NO spawn</strong></td></tr>
-            <tr><td class="mono">cits-advisor</td><td class="mono">cits_advisor_t</td><td class="mono">2003</td><td class="mono">SCHED_FIFO 30</td><td>Mounts <code>/dev/cits/*</code> then drops <code>PATHSPACE</code>; <strong>0 heap, NO network</strong></td></tr>
-            <tr><td class="mono">cits-telemetry</td><td class="mono">cits_telemetry_t</td><td class="mono">2004</td><td class="mono">SCHED_OTHER 10</td><td>Read-only <code>/dev/cits/{state,stations,metrics}</code> → HTTP :9100</td></tr>
+            <tr><td><strong>OS Architecture</strong></td><td>Monolithic kernel holding drivers, filesystems, and TCP/IP.</td><td>Tiny microkernel (<code>procnto-smp-instr</code>); networking (<code>io-sock</code>), disks, and <code>/dev/cits/*</code> run in isolated user-space processes.</td></tr>
+            <tr><td><strong>Root Privileges</strong></td><td><code>uid 0</code> (root) bypasses most discretionary checks.</td><td>Immutable compiled <code>secpol</code> enforces Mandatory Access Control inside <code>procnto</code> — even <code>uid 0</code> gets <code>EPERM</code>.</td></tr>
+            <tr><td><strong>Real-Time Loop</strong></td><td>Requires <code>PREEMPT_RT</code> kernel patches.</td><td>Native <code>SCHED_FIFO</code> preemption + <code>CLOCK_MONOTONIC</code> pulse timers delivered to a private channel.</td></tr>
+            <tr><td><strong>Crash Blast Radius</strong></td><td>One bug in a shared process kills the whole safety stack.</td><td>MMU traps <code>cits-parser</code> <code>SIGSEGV</code>; <code>cits-advisor</code> stays online at 50 Hz while <code>cits-supervisor</code> respawns a clean parser.</td></tr>
+          </tbody>
+        </table>
+
+        <h2>Prerequisites</h2>
+        <table>
+          <thead><tr><th>Requirement</th><th>Details</th></tr></thead>
+          <tbody>
+            <tr><td><strong>Host OS</strong></td><td>Ubuntu 24.04 x86_64 (native Linux or Windows 11 WSL2 with <code>/dev/kvm</code>), ~6 GB free disk</td></tr>
+            <tr><td><strong>QNX SDP 8.0</strong></td><td>Free non-commercial <a href="https://qnx.software/en/developers/get-started/qnx-everywhere" target="_blank" rel="noopener">QNX Everywhere</a> license installed at <code>~/qnx800</code></td></tr>
+            <tr><td><strong>Host Tools</strong></td><td><code>cmake</code> &ge;3.20, <code>ninja-build</code>, <code>qemu-system-x86</code>, <code>libboost-dev</code>, <code>libssl-dev</code>, <code>catch2</code>, <code>python3</code></td></tr>
+            <tr><td><strong>Zero-Setup Option</strong></td><td>No SDP installed? Use our interactive <code>secpol</code> probe sandbox in Step 4 and the <a href="../">Live 3D Replay Workbench</a> right in your browser.</td></tr>
           </tbody>
         </table>
       </section>
 
+      <!-- STEP 2 -->
       <section class="step-panel" data-step="1">
-        <div class="kicker">Step 2 · Upstream Open-Source Port</div>
-        <h1>Porting <code>riebl/vanetza</code> v26.09 to QNX OS 8.0 in 3 Minimal Hunks</h1>
-        <p>Before this project, <code>riebl/vanetza</code> (the reference European ETSI C-ITS stack) did not build on QNX OS 8.0. We kept our port surgical—just 3 upstreamable hunks in <code>patches/vanetza/0001-qnx8-support.patch</code> (plus a <code>qnx-ports/build-files</code>-compatible recipe in <code>ports/vanetza/</code>)—achieving <strong>116/117 native upstream GTest suites passing on QNX 8.0</strong> (100% parity with Linux under <code>-DVANETZA_WITH_GEOGRAPHICLIB=OFF</code>; raw log in <code>docs/evidence/vanetza-qnx8-gtests.txt</code>).</p>
-        <h2>Key QNX SDP 8.0 Porting Gotchas Solved</h2>
-        <p>1. Use <code>__QNX__</code> (not deprecated <code>__QNXNTO__</code>) and always define <code>-D_QNX_SOURCE</code> with <code>-std=c++20</code>.<br/>
-           2. Match ABI strictly: cross-compile Boost 1.83 (see <code>docs/CODELAB.md</code> Step 2) and Vanetza with <code>gcc_ntox86_64_gpp</code> (<code>libstdc++</code>) into <code>~/qnx-sysroot/usr</code> — never mix <code>libc++</code>.<br/>
-           3. Link ASN.1 decoder binaries with <code>-N 2048K</code> (QNX's default 512 KiB main thread stack overflows on deep ETSI UPER frames).</p>
+        <div class="kicker">Step 2 · Toolchain ABI &amp; Upstream Open-Source Port</div>
+        <h1>Cross-Compile Boost 1.83 &amp; Port <code>riebl/vanetza</code> to QNX OS 8.0</h1>
+        <p>Before this project, <code>riebl/vanetza</code> (Europe's open-source ETSI C-ITS reference stack) did not build on QNX OS 8.0. We kept our port to just <strong>3 minimal, upstreamable hunks</strong> (<a href="https://github.com/riebl/vanetza/pull/342" target="_blank" rel="noopener"><code>riebl/vanetza#342</code></a>, 10/10 upstream CI green + SonarQube Quality Gate Passed) plus a QNX Ports recipe (<a href="https://github.com/qnx-ports/build-files/pull/365" target="_blank" rel="noopener"><code>qnx-ports/build-files#365</code></a>).</p>
+
+        <div class="callout warn">
+          <strong>Three QNX SDP 8.0 Porting Gotchas Solved:</strong><br/>
+          1. Use <code>__QNX__</code> (not deprecated <code>__QNXNTO__</code>) and always define <code>-D_QNX_SOURCE</code> with <code>-std=c++20</code>.<br/>
+          2. <strong>Lock the C++ ABI:</strong> QNX SDP 8.0 ships both GNU <code>libstdc++</code> (<code>gcc_ntox86_64_gpp</code>) and LLVM <code>libc++</code> (<code>_cxx</code>). Mixing them across Boost and Vanetza fails at link/runtime.<br/>
+          3. Link ASN.1 decoder binaries with <code>-N 2048K</code> — QNX's default 512 KiB main thread stack overflows on deep ETSI UPER frames.
+        </div>
+
+        <div class="code-label">1. Install host packages, clone QNX-CITS &amp; cross-compile Boost 1.83</div>
         <div class="code-wrap">
           <button class="copy-btn">Copy</button>
-          <pre># Run from the qnx-cits repository root (after cross-compiling Boost 1.83 into ~/qnx-sysroot/usr)
+          <pre>sudo apt-get update &amp;&amp; sudo apt-get install -y \
+  build-essential cmake ninja-build git curl qemu-system-x86 \
+  libboost-dev libboost-date-time-dev libboost-program-options-dev libssl-dev catch2 python3
+
+git clone https://github.com/AhmedOsamaAli/qnx-cits.git &amp;&amp; cd qnx-cits
 source ~/qnx800/qnxsdp-env.sh
+
+mkdir -p ~/src/boost-build ~/qnx-sysroot/usr &amp;&amp; cd ~/src/boost-build
+curl -sSL -o boost_1_83_0.tar.bz2 https://archives.boost.io/release/1.83.0/source/boost_1_83_0.tar.bz2
+tar -xjf boost_1_83_0.tar.bz2 &amp;&amp; cd boost_1_83_0
+./bootstrap.sh --with-libraries=date_time,system,program_options
+
+cat &gt; project-config-qnx.jam &lt;&lt; 'EOF'
+using qcc : 12.2.0 : q++ :
+  &lt;compileflags&gt;"-Vgcc_ntox86_64_gpp -D_QNX_SOURCE -fPIC"
+  &lt;linkflags&gt;"-Vgcc_ntox86_64_gpp"
+  &lt;archiver&gt;ntox86_64-ar
+  &lt;ranlib&gt;ntox86_64-ranlib
+;
+EOF
+
+./b2 -j"$(nproc)" --user-config=project-config-qnx.jam \
+  toolset=qcc target-os=qnxnto architecture=x86 address-model=64 \
+  link=static runtime-link=shared threading=multi variant=release \
+  --with-date_time --with-system --with-program_options \
+  --prefix="$HOME/qnx-sysroot/usr" install</pre>
+        </div>
+
+        <div class="code-label">2. Apply the 3-hunk QNX 8.0 patch &amp; build Vanetza (QNX target + Linux peer)</div>
+        <div class="code-wrap">
+          <button class="copy-btn">Copy</button>
+          <pre>cd ~/qnx-cits
 git clone https://github.com/riebl/vanetza.git ~/src/vanetza
 git -C ~/src/vanetza checkout 12eb84d
 git -C ~/src/vanetza apply "$PWD/patches/vanetza/0001-qnx8-support.patch"
 
-# 1) Cross-compile Vanetza for QNX OS 8.0 x86_64
+# Cross-compile Vanetza for QNX OS 8.0 x86_64
 cmake -S ~/src/vanetza -B ~/build/vanetza-qnx -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE="$PWD/cmake/qnx800-x86_64.cmake" \
   -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
-  -DBUILD_SOCKTAP=OFF -DVANETZA_WITH_OPENSSL=ON -DVANETZA_WITH_GEOGRAPHICLIB=OFF
-cmake --build ~/build/vanetza-qnx -j "$(nproc)"
+  -DBUILD_SOCKTAP=OFF -DBUILD_TESTS=ON \
+  -DVANETZA_WITH_OPENSSL=ON -DVANETZA_WITH_GEOGRAPHICLIB=OFF
+cmake --build ~/build/vanetza-qnx -j"$(nproc)"
 cmake --install ~/build/vanetza-qnx --prefix "$HOME/qnx-sysroot/usr"
 
-# 2) Build Linux Vanetza static libs (enables cits_peer, cits_workbench &amp; 5k decoder fuzz tests)
+# Build Linux Vanetza static libs (enables cits_peer, cits_workbench &amp; 5k decoder fuzzing)
 cmake -S ~/src/vanetza -B ~/build/vanetza-linux -G Ninja \
   -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DBUILD_SOCKTAP=OFF \
   -DBUILD_TESTS=OFF -DVANETZA_WITH_OPENSSL=ON -DVANETZA_WITH_GEOGRAPHICLIB=OFF
-cmake --build ~/build/vanetza-linux -j "$(nproc)"</pre>
+cmake --build ~/build/vanetza-linux -j"$(nproc)"
+
+file ~/build/vanetza-qnx/tests/GTest_Router</pre>
+        </div>
+
+        <div class="code-label">Expected output</div>
+        <pre class="expected">.../GTest_Router: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2</pre>
+
+        <div class="quiz" id="abi-quiz">
+          <strong>Knowledge Check #1:</strong> Why do we explicitly pass <code>-Vgcc_ntox86_64_gpp</code> for Boost, Vanetza, and QNX-CITS, and link <code>cits-parser</code> with <code>-N 2048K</code>?
+          <div class="q-opts">
+            <button class="q-opt" data-ok="0">QNX SDP 8.0 only supports C99 unless <code>-N 2048K</code> enables C++20 mode.</button>
+            <button class="q-opt" data-ok="1">Locking <code>_gpp</code> prevents GNU <code>libstdc++</code> / LLVM <code>libc++</code> ABI mismatches, and <code>-N 2048K</code> prevents QNX's 512 KiB default stack from overflowing on deep ASN.1 UPER frames.</button>
+            <button class="q-opt" data-ok="0"><code>-N 2048K</code> allocates 2 MiB of shared memory between <code>cits-parser</code> and <code>cits-advisor</code>.</button>
+          </div>
+          <div class="q-feedback"></div>
         </div>
       </section>
 
+      <!-- STEP 3 -->
       <section class="step-panel" data-step="2">
         <div class="kicker">Step 3 · Zero-Allocation Safety Core</div>
         <h1>The 96-Byte CRC-32C IPC Airlock &amp; Fail-Conservative FSM</h1>
-        <p><code>cits-parser</code> never shares pointers or memory with <code>cits-advisor</code>. Decoded ETSI CAM/DENM frames cross the microkernel boundary exclusively as fixed <strong>96-byte <code>CitsEventEnvelope</code></strong> structs via synchronous <code>devctl()</code> on <code>/dev/cits/ingest</code>.</p>
+        <p><code>cits-parser</code> never shares heap pointers or shared memory with <code>cits-advisor</code>. Decoded ETSI CAM/DENM messages cross the microkernel exclusively as fixed <strong>96-byte <code>CitsEventEnvelope</code></strong> structs (<code>include/cits/ipc_contract.hpp</code>) via synchronous <code>devctl()</code> on <code>/dev/cits/ingest</code>.</p>
+
+        <div class="byte-strip">
+          <div class="byte-cell"><strong>0..7 B</strong><span>Magic 0x43495453 + Version + Valid Mask</span></div>
+          <div class="byte-cell"><strong>8..23 B</strong><span>Monotonic Epoch + Seq No + QNX rx_mono_ns</span></div>
+          <div class="byte-cell"><strong>24..55 B</strong><span>ETSI Timestamp + StationID + WGS-84 + Kinematics</span></div>
+          <div class="byte-cell"><strong>56..91 B</strong><span>DENM ActionID + Cause/SubCause + Role + SigStatus</span></div>
+          <div class="byte-cell"><strong>92..95 B</strong><span>Hardware-style CRC-32C Checksum</span></div>
+        </div>
+
+        <div class="code-label">Run the full host safety verification suite (no QNX SDP required)</div>
         <div class="code-wrap">
           <button class="copy-btn">Copy</button>
-          <pre># Verify zero heap allocations across 10,000 live ingests (linker --wrap tripwire)
-cmake -S . -B build-host-noasan -G Ninja -DCITS_ENABLE_SANITIZERS=OFF
-cmake --build build-host-noasan -j
+          <pre>cmake -S . -B build-host-noasan -G Ninja -DCITS_ENABLE_SANITIZERS=OFF -DCMAKE_BUILD_TYPE=Release
+cmake --build build-host-noasan -j"$(nproc)"
+ctest --test-dir build-host-noasan --output-on-failure
 ./build-host-noasan/cits_zero_alloc_test
 ./build-host-noasan/cits_fuzz_harness 100000</pre>
         </div>
+
+        <div class="code-label">Expected output</div>
+        <pre class="expected">100% tests passed, 0 tests failed out of 4
+ZERO_ALLOC_PASS ticks=1000 ingests=10000 violations=0
+FUZZ_PASS iterations=100000 accepted=0 rejected=100000</pre>
+
         <div class="callout warn">
-          <strong>Fail-Conservative Rule:</strong> During a parser crash or timeout (&gt;250 ms), <code>cits-advisor</code> <em>never</em> downgrades to <code>CLEAR_NOMINAL</code>. Active hazards remain latched as <code>UNVERIFIED_HOLD</code> until a fresh epoch-stamped frame arrives from the respawned parser.
+          <strong>Fail-Conservative Invariant:</strong> During a parser crash or timeout (&gt;250 ms), <code>cits-advisor</code> <em>never</em> downgrades an active braking or emergency advisory to <code>CLEAR_NOMINAL</code>. Urgent hazards stay latched as <code>UNVERIFIED_HOLD</code> (preserving distance, TTC, and closing speed) until a fresh epoch-stamped frame arrives from the respawned parser.
         </div>
       </section>
 
+      <!-- STEP 4 -->
       <section class="step-panel" data-step="3">
         <div class="kicker">Step 4 · QNX OS 8.0 Security Policy (secpol)</div>
-        <h1>Compiled Immutable <code>secpol</code> + Anti-Impostor <code>mount_point</code> ACLs</h1>
-        <p>Unlike discretionary Unix permissions where <code>root</code> bypasses checks, QNX 8.0 compiles <code>secpol/cits_full.secpol</code> into an immutable kernel policy (<code>mkqnximage --secpol=secure</code>). Even a <code>root</code> SSH shell (<code>user_root_t</code>) gets <code>EPERM</code> if it tries to attach an impostor server onto <code>/dev/cits/ingest</code>.</p>
+        <h1>Compiled Immutable <code>secpol</code> &amp; Interactive Kernel Probe Sandbox</h1>
+        <p>Unlike discretionary Unix permissions where <code>root</code> bypasses checks, QNX 8.0 compiles <code>secpol/cits_rules.secpol</code> into an immutable kernel policy (<code>mkqnximage --secpol=secure</code>). Even an SSH <code>root</code> shell (<code>user_root_t</code>) gets <code>EPERM</code> attempting to impersonate <code>cits-advisor</code> or hijack <code>/dev/cits/ingest</code>.</p>
+
+        <div class="code-label">Key rules from secpol/cits_rules.secpol</div>
         <div class="code-wrap">
           <button class="copy-btn">Copy</button>
-          <pre># From secpol/cits_rules.secpol: ONLY cits_advisor_t may mount /dev/cits/*
-# All 6 nodes are owned by 2003:2003 with explicit POSIX ACLs (chmod/chown return EROFS).
+          <pre># ONLY cits_advisor_t may attach /dev/cits/*; all 6 nodes owned 2003:2003 with POSIX ACLs
 allow_attach cits_advisor_t {
     /dev/cits/state  /dev/cits/stations  /dev/cits/metrics
     /dev/cits/ingest /dev/cits/ctl       /dev/cits/ego
@@ -224,8 +426,31 @@ mount_point 2003:2003 { u::rw g::r o::0 u:2002:w }          /dev/cits/ingest;
 mount_point 2003:2003 { u::rw g::r o::0 u:2001:rw }         /dev/cits/ctl;
 mount_point 2003:2003 { u::rw g::r o::0 u:2005:w u:0:rw }   /dev/cits/ego;</pre>
         </div>
+
+        <!-- INTERACTIVE LIVE-CAPTURED SECPOL PROBE PLAYGROUND -->
+        <div class="playground" id="secpol-playground">
+          <div class="pg-head">
+            <strong>Interactive QNX OS 8.0 <code>secpol</code> Breakout Probe Lab</strong>
+            <span class="pg-badge">VERIFIED LIVE OUTPUT · POLICY 0xD0C05808</span>
+          </div>
+          <p style="font-size:12.5px;margin-bottom:10px;color:#a1a1aa;">Click any forbidden action below to inspect the exact kernel response captured live on QNX OS 8.0 (<code>docs/evidence/live-qnx-verification.txt</code> &amp; <code>adversarial-full-audit.txt</code>):</p>
+          <div class="pg-btns">
+            <button class="pg-btn active" data-probe="root_adv">root: on -T cits_advisor_t</button>
+            <button class="pg-btn" data-probe="root_hijack">root: hijack /dev/cits/ingest</button>
+            <button class="pg-btn" data-probe="root_chmod">root: chmod 000 /dev/cits/ingest</button>
+            <button class="pg-btn" data-probe="adv_net">cits-advisor: socket(AF_INET)</button>
+            <button class="pg-btn" data-probe="parser_ksh">cits-parser: posix_spawn(ksh)</button>
+            <button class="pg-btn" data-probe="parser_disk">cits-parser: write /data/pwn</button>
+          </div>
+          <div class="pg-term" id="pg-output">
+            <div class="pg-cmd" id="pg-cmd">root@qnx8:~# on -T cits_advisor_t /proc/boot/cits-advisor --probe-impostor</div>
+            <div class="pg-err" id="pg-err">on: Operation not permitted (/proc/boot/cits-advisor)   [rc=1, EPERM]</div>
+            <div class="pg-why" id="pg-why"><strong>Why procnto blocked it:</strong> Because <code>cits-supervisor</code> launches at boot from <code>post_start.custom</code>, SSH <code>user_root_t</code> was stripped of <code>settypeid:cits_advisor_t</code>. Even UID 0 cannot enter the safety domain.</div>
+          </div>
+        </div>
+
         <div class="quiz" id="secpol-quiz">
-          <strong>Quick Check:</strong> What happens if a compromised <code>cits-parser</code> (or even a <code>root</code> shell!) tries to call <code>resmgr_attach("/dev/cits/ingest")</code> while <code>cits-advisor</code> is restarting?
+          <strong>Knowledge Check #2:</strong> What happens if a compromised <code>cits-parser</code> (or even an SSH <code>root</code> shell) calls <code>resmgr_attach("/dev/cits/ingest")</code>?
           <div class="q-opts">
             <button class="q-opt" data-ok="0">Root succeeds because UID 0 overrides resource-manager path ownership.</button>
             <button class="q-opt" data-ok="1">Both fail with <code>EPERM (Operation not permitted)</code> enforced inside <code>procnto</code> by <code>allow_attach cits_advisor_t</code>.</button>
@@ -235,72 +460,110 @@ mount_point 2003:2003 { u::rw g::r o::0 u:2005:w u:0:rw }   /dev/cits/ego;</pre>
         </div>
       </section>
 
+      <!-- STEP 5 -->
       <section class="step-panel" data-step="4">
         <div class="kicker">Step 5 · Single-Reactor Pulse Supervision</div>
-        <h1>Epoch Fencing &amp; Non-Blocking Crash Recovery</h1>
-        <p>In QNX 8.0, <code>cits-supervisor</code> registers with <code>procmgr_event_notify()</code> and runs a single <code>MsgReceivePulse()</code> reactor (zero blocking <code>waitpid()</code> deadlocks). When <code>cits-parser</code> dies with <code>SIGSEGV</code>:</p>
-        <p>1. Supervisor receives child-death pulse and calls non-blocking <code>waitpid(pid, &amp;st, WNOHANG)</code>.<br/>
-           2. Supervisor sends synchronous <code>devctl(/dev/cits/ctl, EPOCH_ADVANCE)</code> to <code>cits-advisor</code> and waits for ACK <em>before</em> spawning—guaranteeing zero race conditions with stale frames.<br/>
-           3. Supervisor spawns a fresh <code>cits-parser --epoch N+1</code> under <code>cits_parser_t</code> via <code>secpol_posix_spawnattr_settypeid()</code> (<strong>2.98 ms</strong> spawn dispatch; <strong>10.94 ms</strong> end-to-end fault-to-first-valid-frame measured in <code>cits-advisor</code>).</p>
+        <h1>Epoch Fencing, Hang Detection &amp; Crash-Storm Lockout</h1>
+        <p>In QNX 8.0, <code>cits-supervisor</code> registers with <code>procmgr_event_notify_add(PROCMGR_EVENT_PROCESS_DEATH)</code> and runs a single <code>MsgReceivePulse()</code> reactor (zero blocking <code>waitpid()</code> deadlocks). When <code>cits-parser</code> dies with <code>SIGSEGV</code>:</p>
+        <ul>
+          <li><strong>Step A:</strong> Supervisor receives the kernel death pulse and reaps via non-blocking <code>waitpid(-1, &amp;st, WNOHANG)</code>.</li>
+          <li><strong>Step B:</strong> Supervisor sends a <code>TimerTimeout</code>-bounded synchronous <code>devctl(/dev/cits/ctl, EPOCH_ADVANCE)</code> to <code>cits-advisor</code> and waits for ACK <em>before</em> spawning — guaranteeing zero race conditions with stale frames.</li>
+          <li><strong>Step C:</strong> Supervisor spawns a fresh <code>cits-parser --epoch N+1</code> via <code>secpol_posix_spawnattr_settypeid()</code> + <code>posix_spawnattr_setcred()</code> (<strong>2.98 ms</strong> spawn dispatch; <strong>16.44 ms median</strong> end-to-end fault-to-first-valid-frame across 20 live QNX trials).</li>
+        </ul>
+        <div class="code-label">Key QNX 8.0 channel flags in src/advisor/main.cpp</div>
         <div class="code-wrap">
           <button class="copy-btn">Copy</button>
-          <pre># Key QNX 8.0 ChannelCreate flags (NEVER use _NTO_CHF_COID_DISCONNECT for clients!)
+          <pre>// NEVER confuse _NTO_CHF_DISCONNECT (server side) with _NTO_CHF_COID_DISCONNECT (client side)!
 const unsigned ch_flags = _NTO_CHF_FIXED_PRIORITY
                         | _NTO_CHF_DISCONNECT
                         | _NTO_CHF_UNBLOCK;
-const int chid = ::ChannelCreate(ch_flags);</pre>
+const int chid = ::ChannelCreate(ch_flags);
+dispatch_t* dpp = ::dispatch_create_channel(chid, DISPATCH_FLAG_NOLOCK);</pre>
         </div>
+
         <div class="quiz" id="epoch-quiz">
-          <strong>Quick Check:</strong> What happens if a persistent attacker crashes <code>cits-parser</code> 5 times within 10 seconds?
+          <strong>Knowledge Check #3:</strong> What happens if a persistent attacker crashes <code>cits-parser</code> 5 times within 10 seconds?
           <div class="q-opts">
             <button class="q-opt" data-ok="0"><code>cits-supervisor</code> respawns it in an infinite tight loop, starving the 50 Hz safety core.</button>
-            <button class="q-opt" data-ok="1"><code>cits-supervisor</code> enters <code>DEGRADED_LOCKED_OUT</code> for an 8 s cooldown (rejecting all parser ingests while <code>cits-advisor</code> keeps ticking at 50 Hz), then auto-heals cleanly.</button>
+            <button class="q-opt" data-ok="1"><code>cits-supervisor</code> enters <code>DEGRADED_LOCKED_OUT</code> for an 8 s cooldown (blocking all parser ingests while <code>cits-advisor</code> keeps ticking at 50 Hz), then auto-heals cleanly.</button>
             <button class="q-opt" data-ok="0"><code>cits-advisor</code> immediately reports <code>CLEAR_NOMINAL</code> so the dashboard stays green.</button>
           </div>
           <div class="q-feedback" id="epoch-quiz-fb"></div>
         </div>
       </section>
 
+      <!-- STEP 6 -->
       <section class="step-panel" data-step="5">
-        <div class="kicker">Step 6 · Live Verification, CPU-Hog Soak &amp; .kev Kernel Trace</div>
-        <h1>Prove It Under Fire: Simultaneous A/B SIGSEGV + 4-vCPU Saturation</h1>
-        <p>Build the host and QNX targets, boot the immutable QNX 8.0 image in one command, and verify all hardened <code>secpol</code> probes, live Linux↔QNX Vanetza decoding, simultaneous A/B <code>SIGSEGV</code> survival (<strong>10.94 ms</strong> fault-to-online recovery, <strong>0 missed deadlines</strong>, <strong>1.47 ms</strong> max jitter), and optional 30-second 4-vCPU saturation + QNX <code>tracelogger</code> <code>.kev</code> kernel tracing.</p>
+        <div class="kicker">Step 6 · Live Verification, 30-Fault Campaign &amp; Troubleshooting</div>
+        <h1>Prove It Under Fire on Live QNX OS 8.0</h1>
+        <p>Build the QNX 8.0 binaries, compile the immutable-<code>secpol</code> QEMU image, boot, and run both the L3/L4/L5 verification suite and our reproducible 30-fault statistical campaign (20 isolated <code>SIGSEGV</code> + 5 isolated 250 ms hang <code>SIGKILL</code> + 5-crash storm lockout &amp; 8 s auto-heal):</p>
         <div class="code-wrap">
           <button class="copy-btn">Copy</button>
           <pre>source ~/qnx800/qnxsdp-env.sh
 cmake -S . -B build-qnx -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/qnx800-x86_64.cmake -DCMAKE_BUILD_TYPE=Release -DCITS_BUILD_TESTS=OFF
-cmake --build build-qnx -j "$(nproc)"
-
-cmake -S . -B build-host-noasan -G Ninja -DCITS_ENABLE_SANITIZERS=OFF -DCMAKE_BUILD_TYPE=Release
-cmake --build build-host-noasan -j "$(nproc)"   # Builds unit/fuzz tests + cits_peer + cits_workbench
+cmake --build build-qnx -j"$(nproc)"
 
 ./host/scripts/qnx_vm.sh build-image
 ./host/scripts/qnx_vm.sh up
 ./host/scripts/qnx_vm.sh verify                 # L3/L4/L5 live assertions
-python3 host/scripts/fault_campaign.py          # 30-fault statistical campaign (20 SIGSEGV + 5 Hang + Storm Lockout)
+python3 host/scripts/fault_campaign.py          # 30-fault statistical campaign
 ./build-host-noasan/cits_workbench --port 8080 --repo .   # Open http://127.0.0.1:8080</pre>
         </div>
-        <div class="callout ok">
-          <strong>Verified on QNX 8.0 KVM QEMU (Policy <code>0xd0c05808</code>):</strong> SSH <code>root</code> blocked from <code>cits_advisor_t</code>, <code>cits_supervisor_t</code>, and <code>/dev/cits/ingest</code> attach (<code>EPERM</code>); <code>chmod</code> blocked (<code>EROFS</code>); <strong>30/30 live fault-campaign survival</strong> (20/20 <code>SIGSEGV</code> min <code>10.93</code> / median <code>16.44</code> / p95 <code>25.10</code> / max <code>29.54 ms</code>, 5/5 hang <code>SIGKILL</code>, 5-crash storm lockout + <code>8.06 s</code> auto-heal, <strong>0 missed deadlines across 13,671 ticks</strong>, <strong>0 false CLEAR</strong>); 3,125 kernel events captured via <code>tracelogger</code> (<code>qnx-cits-fault-recovery.kev</code>); 30 s 4-vCPU saturation soak delivered 1,621/1,621 50 Hz ticks (<code>NOMINAL</code> throughout).
-        </div>
+
+        <div class="code-label">Expected verified QNX OS 8.0 output (docs/evidence/fault-campaign-qnx8.txt)</div>
+        <pre class="expected">=== OVERALL CAMPAIGN VERDICT ===
+TOTAL_FAULTS_INJECTED = 30 (20 SIGSEGV + 5 Hang SIGKILL + 5 Storm Lockout)
+ADVISOR_UPTIME        = 100% (advisor_gen=1-&gt;1, gen_changes=0, ticks=560-&gt;14231)
+FALSE_CLEAR_ADVISORY  = 0 (fail-conservative hold invariant)
+SIGSEGV_FAST_RECOVERY = min 10.93 ms | median 16.44 ms | p95 25.10 ms | max 29.54 ms
+HANG_SIGKILL_RECOVERY = min 36.99 ms | median 93.49 ms | max 116.96 ms
+QNX_50HZ_METRICS      = missed_deadlines=0 (delta=0) | max_tick_jitter_ms=4.93
+CAMPAIGN_PASS</pre>
+
+        <h2>Troubleshooting Common QNX OS 8.0 Pitfalls</h2>
+        <details>
+          <summary>Linker errors mentioning <code>std::__1::</code> when building Vanetza or QNX-CITS</summary>
+          <p>You mixed QNX's LLVM <code>libc++</code> (<code>_cxx</code>) with GNU <code>libstdc++</code> (<code>_gpp</code>). Rebuild Boost 1.83, Vanetza, and QNX-CITS using strictly <code>-Vgcc_ntox86_64_gpp</code> (or <code>-Vgcc_ntoaarch64le_gpp</code> for ARM64).</p>
+        </details>
+        <details>
+          <summary><code>cits-parser</code> crashes with <code>SIGSEGV</code> on valid complex ETSI CAM/DENM frames</summary>
+          <p>QNX's default 512 KiB main thread stack overflows inside deep ASN.1 UPER decoders. Keep <code>-N 2048K</code> in the link flags for <code>cits-parser</code> and <code>cits-baseline-monolith</code>.</p>
+        </details>
+        <details>
+          <summary><code>secpolcompile</code> fails with missing <code>public_channel</code> or escalation warning</summary>
+          <p>Resource managers creating non-private channels need <code>ability ... public_channel</code> in their init type (shed later via <code>__run</code>). Launch <code>cits-supervisor</code> at boot via <code>post_start.custom</code> rather than granting SSH <code>user_root_t</code> <code>settypeid:cits_advisor_t</code>.</p>
+        </details>
+        <details>
+          <summary>CMake is very slow inside Windows WSL2</summary>
+          <p>Trim Windows <code>/mnt/c</code> entries from <code>PATH</code> before running <code>cmake</code>: <code>export PATH="$QNX_HOST/usr/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"</code>.</p>
+        </details>
       </section>
 
+      <!-- STEP 7 -->
       <section class="step-panel" data-step="6">
-        <div class="kicker">Step 7 · Portable ARM64 (Pi 4/5) + Wireshark Interop</div>
-        <h1>Cross-Compile for Raspberry Pi 4/5 (<code>aarch64le</code>) &amp; Inspect Real <code>0x8947</code> Frames</h1>
-        <p>All 6 native QNX-CITS binaries—including Boost 1.83 and <code>riebl/vanetza</code>—cross-compile cleanly for both <code>x86_64</code> and <code>aarch64le</code> (Raspberry Pi 4/5) using QNX SDP 8.0.</p>
+        <div class="kicker">Step 7 · ARM64 (Raspberry Pi 4/5), Wireshark &amp; Official qnx/codelabs Export</div>
+        <h1>Cross-Compile for ARM64 &amp; Inspect Real <code>0x8947</code> Frames in Wireshark</h1>
+        <p>All 6 native QNX-CITS binaries — including Boost 1.83 and <code>riebl/vanetza</code> — cross-compile cleanly for both <code>x86_64</code> and <code>aarch64le</code> (Raspberry Pi 4 and 5) using QNX SDP 8.0.</p>
         <div class="code-wrap">
           <button class="copy-btn">Copy</button>
           <pre>source ~/qnx800/qnxsdp-env.sh
 cmake -S . -B build-qnx-aarch64le -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE=cmake/qnx800-aarch64le.cmake \
-  -DCMAKE_BUILD_TYPE=Release
-cmake --build build-qnx-aarch64le -j "$(nproc)"
+  -DCMAKE_BUILD_TYPE=Release -DCITS_BUILD_TESTS=OFF
+cmake --build build-qnx-aarch64le -j"$(nproc)"
 file build-qnx-aarch64le/cits-*</pre>
         </div>
-        <p>Download the live tapped single-Ethernet ETSI GeoNetworking capture (<a href="../evidence/qnx-cits-etsi-capture.pcap" download><code>qnx-cits-etsi-capture.pcap</code></a> — 256 frames / 29,501 bytes, EtherType <code>0x8947</code>) directly from the Workbench's <strong>ETSI ASN.1 Trace</strong> tab and open it in desktop Wireshark to inspect native GeoNetworking → BTP → ITS CAM/DENM dissection.</p>
+        <div class="code-label">Expected ARM64 output</div>
+        <pre class="expected">build-qnx-aarch64le/cits-advisor: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2</pre>
+
+        <h2>Inspect Authentic ETSI Car2X Frames in Desktop Wireshark</h2>
+        <p>Download the live-captured single-Ethernet capture (<a href="../evidence/qnx-cits-etsi-capture.pcap" download><code>qnx-cits-etsi-capture.pcap</code></a> — 256 frames / 29,501 bytes, EtherType <code>0x8947</code>) or click <strong>Export .pcap</strong> in the Workbench's <strong>ETSI ASN.1 Trace</strong> tab to inspect native GeoNetworking → BTP-B → ITS CAM/DENM dissection in desktop Wireshark.</p>
+
+        <h2>Official <code>qnx/codelabs</code> (<code>claat</code>) Source Included</h2>
+        <p>In addition to this interactive web edition, we packaged the exact <code>github.com/qnx/codelabs</code>-compliant Markdown source (<a href="./qnx-cits-secpol-isolation.md" download><code>qnx-cits-secpol-isolation.md</code></a>) with required <code>claat</code> metadata so QNX DevRel can publish it directly to <code>qnx.github.io/codelabs</code> via <code>claat export -f html</code>.</p>
+
         <div class="callout ok">
-          <strong>Upstream PRs &amp; Transparent Engineering Scope:</strong> Review our live open-source PRs (<a href="https://github.com/riebl/vanetza/pull/342" target="_blank" rel="noopener"><code>riebl/vanetza#342</code></a> — 10/10 upstream CI green + SonarQube Quality Gate Passed, and <a href="https://github.com/qnx-ports/build-files/pull/365" target="_blank" rel="noopener"><code>qnx-ports/build-files#365</code></a>) and read our full boundaries and non-claims in <a href="https://github.com/AhmedOsamaAli/qnx-cits/blob/main/docs/LIMITATIONS.md" target="_blank" rel="noopener"><code>docs/LIMITATIONS.md</code></a>.
+          <strong>Upstream PRs &amp; Transparent Scope:</strong> Review <a href="https://github.com/riebl/vanetza/pull/342" target="_blank" rel="noopener"><code>riebl/vanetza#342</code></a> (10/10 upstream CI green + SonarQube Quality Gate Passed), <a href="https://github.com/qnx-ports/build-files/pull/365" target="_blank" rel="noopener"><code>qnx-ports/build-files#365</code></a>, and our full engineering boundaries in <a href="https://github.com/AhmedOsamaAli/qnx-cits/blob/main/docs/LIMITATIONS.md" target="_blank" rel="noopener"><code>docs/LIMITATIONS.md</code></a>.
         </div>
       </section>
 
@@ -317,7 +580,7 @@ file build-qnx-aarch64le/cits-*</pre>
     const visited = new Set([0]);
     let cur = 0;
 
-    function go(idx) {
+    function go(idx, updateHash = true) {
       cur = Math.max(0, Math.min(panels.length - 1, idx));
       visited.add(cur);
       panels.forEach((p, i) => p.classList.toggle('active', i === cur));
@@ -329,14 +592,23 @@ file build-qnx-aarch64le/cits-*</pre>
       document.getElementById('btn-next').textContent = cur === panels.length - 1 ? 'Launch 3D Workbench ↗' : 'Next Step →';
       document.getElementById('prog-text').textContent = `${visited.size} / ${panels.length}`;
       document.getElementById('prog-fill').style.width = `${(visited.size / panels.length) * 100}%`;
+      if (updateHash) history.replaceState(null, '', `#step-${cur + 1}`);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
+
+    const hashMatch = /^#step-(\d+)$/.exec(window.location.hash);
+    if (hashMatch) go(Number(hashMatch[1]) - 1, false);
 
     navs.forEach((b) => b.addEventListener('click', () => go(Number(b.dataset.step))));
     document.getElementById('btn-prev').addEventListener('click', () => go(cur - 1));
     document.getElementById('btn-next').addEventListener('click', () => {
       if (cur === panels.length - 1) window.location.href = '../';
       else go(cur + 1);
+    });
+    window.addEventListener('keydown', (e) => {
+      if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+      if (e.key === 'ArrowRight' && cur < panels.length - 1) go(cur + 1);
+      if (e.key === 'ArrowLeft' && cur > 0) go(cur - 1);
     });
 
     document.querySelectorAll('.copy-btn').forEach((btn) => {
@@ -348,6 +620,65 @@ file build-qnx-aarch64le/cits-*</pre>
       });
     });
 
+    // Interactive Live-Captured QNX 8.0 secpol Probe Playground
+    const PROBES = {
+      root_adv: {
+        cmd: 'root@qnx8:~# on -T cits_advisor_t /proc/boot/cits-advisor --probe-impostor',
+        err: 'on: Operation not permitted (/proc/boot/cits-advisor)   [rc=1, EPERM]',
+        why: '<strong>Why procnto blocked it:</strong> Because <code>cits-supervisor</code> launches at boot from <code>post_start.custom</code>, SSH <code>user_root_t</code> was stripped of <code>settypeid:cits_advisor_t</code>. Even UID 0 cannot enter the safety domain.',
+      },
+      root_hijack: {
+        cmd: 'root@qnx8:~# /proc/boot/cits-advisor --probe-impostor',
+        err: 'IMPOSTOR_ATTACH_PROBE uid=0 secpol=1 path=/dev/cits/ingest rc=-1 errno=1 (Operation not permitted)',
+        why: '<strong>Why procnto blocked it:</strong> <code>allow_attach cits_advisor_t { /dev/cits/ingest ... }</code> restricts namespace mounting strictly to <code>cits_advisor_t</code>, blocking UID 0 impostor attachment.',
+      },
+      root_chmod: {
+        cmd: 'root@qnx8:~# chmod 000 /dev/cits/ingest',
+        err: "chmod: chmod '/dev/cits/ingest' to 200000: Read-only file system   [rc=1, EROFS]",
+        why: '<strong>Why procnto blocked it:</strong> <code>cits-advisor</code> overrides <code>io_funcs.{chmod,chown,utime,acl}</code> to return <code>EROFS</code>, preventing both permission tampering and heap-allocating ACL edits.',
+      },
+      adv_net: {
+        cmd: 'cits-advisor (uid=2003, cits_advisor_t__run) -> socket(AF_INET, SOCK_DGRAM, 0)',
+        err: 'ADVISOR_SECPOL_PROBE uid=2003 secpol=1 socket_rc=-1 errno=1 (Operation not permitted)',
+        why: '<strong>Why procnto blocked it:</strong> <code>cits_advisor_t</code> is granted zero <code>io_sock_t</code> channel rights — the safety core is physically air-gapped from the network stack inside the microkernel.',
+      },
+      parser_ksh: {
+        cmd: 'cits-parser (uid=2002, cits_parser_t__run) -> posix_spawn("/proc/boot/ksh", ...)',
+        err: 'probe_spawn_ksh: rc=1 (Operation not permitted)',
+        why: '<strong>Why procnto blocked it:</strong> <code>cits_parser_t__run</code> drops all process-creation and <code>prot_exec</code> abilities (W^X), stopping shell execution even if a zero-day corrupted the parser.',
+      },
+      parser_disk: {
+        cmd: 'cits-parser (uid=2002, cits_parser_t__run) -> open("/data/pwn_probe", O_CREAT|O_WRONLY)',
+        err: 'probe_write_data: rc=-1 errno=1 (Operation not permitted)',
+        why: '<strong>Why procnto blocked it:</strong> <code>cits_parser_t</code> holds no <code>devb_t</code> filesystem rights and cannot open <code>/dev/cits/ctl</code> or <code>/dev/cits/ego</code> (<code>EACCES</code>).',
+      },
+    };
+    document.querySelectorAll('.pg-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.pg-btn').forEach((b) => b.classList.remove('active'));
+        btn.classList.add('active');
+        const p = PROBES[btn.dataset.probe];
+        document.getElementById('pg-cmd').textContent = p.cmd;
+        document.getElementById('pg-err').textContent = p.err;
+        document.getElementById('pg-why').innerHTML = p.why;
+      });
+    });
+
+    // All 3 Knowledge Check Quizzes
+    const QUIZ_FEEDBACK = {
+      'abi-quiz': {
+        ok: 'Correct! Mixing _gpp and _cxx breaks Boost/Vanetza linking, and -N 2048K protects against deep ETSI ASN.1 UPER stack frames.',
+        bad: 'Not quite — QNX SDP 8.0 ships both libstdc++ (_gpp) and libc++ (_cxx), and its 512 KiB default stack overflows on deep ASN.1 frames.',
+      },
+      'secpol-quiz': {
+        ok: 'Correct! Verified live on QNX 8.0: both root (uid=0, user_root_t) and cits_parser_t return rc=-1 errno=1 (Operation not permitted).',
+        bad: 'Not quite — QNX 8.0 immutable secpol enforces allow_attach at the procnto kernel level even against UID 0.',
+      },
+      'epoch-quiz': {
+        ok: 'Correct! Verified live in our 30-fault campaign: 5 rapid crashes trigger DEGRADED_LOCKED_OUT, advisor stays online at 50 Hz with 0 false CLEARs, and supervisor auto-heals after 8 s.',
+        bad: 'Not quite — QNX-CITS bounds crash storms via DEGRADED_LOCKED_OUT and never reports CLEAR without a live verified parser.',
+      },
+    };
     document.querySelectorAll('.quiz').forEach((box) => {
       const fb = box.querySelector('.q-feedback');
       const opts = box.querySelectorAll('.q-opt');
@@ -356,15 +687,7 @@ file build-qnx-aarch64le/cits-*</pre>
           opts.forEach((b) => b.classList.remove('correct', 'wrong'));
           const ok = btn.dataset.ok === '1';
           btn.classList.add(ok ? 'correct' : 'wrong');
-          if (box.id === 'epoch-quiz') {
-            fb.textContent = ok
-              ? 'Correct! Verified live in our 30-fault campaign: 5 rapid crashes trigger DEGRADED_LOCKED_OUT, advisor stays online at 50 Hz with 0 false CLEARs, and supervisor auto-heals after 8 s.'
-              : 'Not quite — QNX-CITS bounds crash storms via DEGRADED_LOCKED_OUT and never reports CLEAR without a live verified parser.';
-          } else {
-            fb.textContent = ok
-              ? 'Correct! Verified live on QNX 8.0: both root (uid=0, user_root_t) and cits_parser_t return rc=-1 errno=1 (Operation not permitted).'
-              : 'Not quite — QNX 8.0 immutable secpol enforces allow_attach at the procnto kernel level even against UID 0.';
-          }
+          fb.textContent = ok ? QUIZ_FEEDBACK[box.id].ok : QUIZ_FEEDBACK[box.id].bad;
         });
       });
     });
