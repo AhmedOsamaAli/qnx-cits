@@ -1,329 +1,572 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>QNX-CITS // Interactive QNX OS 8.0 Codelab</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2308090c'/%3E%3Cpolygon points='16,4 27,10 16,16 5,10' fill='%2338bdf8'/%3E%3Cpolygon points='16,11 27,17 16,23 5,17' fill='%2322c55e'/%3E%3Cpolygon points='16,18 27,24 16,30 5,24' fill='%2394a3b8'/%3E%3C/svg%3E" />
+  <title>QNX-CITS Codelab — Porting ETSI Car2X to QNX OS 8.0</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230052CC'/%3E%3Cpolygon points='16,5 26,11 16,17 6,11' fill='%23ffffff'/%3E%3Cpolygon points='16,13 26,19 16,25 6,19' fill='%2393c5fd'/%3E%3C/svg%3E" />
   <style>
     :root {
-      --bg: #08090c; --pane: #0e1117; --pane2: #141923; --line: #212734; --line2: #30384a;
-      --text: #f4f4f5; --text2: #a1a1aa; --muted: #71717a;
-      --ok: #22c55e; --warn: #f59e0b; --danger: #ef4444; --info: #38bdf8;
-      --sans: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --bg: #f6f8fa;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --surface-subtle: #f1f5f9;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --ink: #0f172a;
+      --ink-2: #334155;
+      --muted: #64748b;
+      --accent: #0052cc;
+      --accent-hover: #003d99;
+      --accent-soft: #eff6ff;
+      --accent-border: #bfdbfe;
+      --ok: #15803d;
+      --ok-soft: #f0fdf4;
+      --ok-border: #bbf7d0;
+      --warn: #b45309;
+      --warn-soft: #fffbeb;
+      --warn-border: #fde68a;
+      --err: #b91c1c;
+      --err-soft: #fef2f2;
+      --err-border: #fecaca;
+      --code-bg: #0f172a;
+      --code-ink: #e2e8f0;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.06), 0 8px 24px rgba(15, 23, 42, 0.04);
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, "Helvetica Neue", Arial, sans-serif;
       --mono: "JetBrains Mono", "Cascadia Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
+
+    [data-theme="dark"] {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-alt: #131820;
+      --surface-subtle: #1f2632;
+      --border: #2a3241;
+      --border-strong: #3b4659;
+      --ink: #e6edf3;
+      --ink-2: #b9c4d0;
+      --muted: #8b949e;
+      --accent: #3b82f6;
+      --accent-hover: #60a5fa;
+      --accent-soft: rgba(59, 130, 246, 0.14);
+      --accent-border: rgba(59, 130, 246, 0.42);
+      --ok: #4ade80;
+      --ok-soft: rgba(34, 197, 94, 0.10);
+      --ok-border: rgba(34, 197, 94, 0.35);
+      --warn: #fbbf24;
+      --warn-soft: rgba(245, 158, 11, 0.10);
+      --warn-border: rgba(245, 158, 11, 0.35);
+      --err: #f87171;
+      --err-soft: rgba(239, 68, 68, 0.12);
+      --err-border: rgba(239, 68, 68, 0.38);
+      --code-bg: #0a0e14;
+      --code-ink: #e2e8f0;
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.25);
+      --shadow-card: 0 2px 12px rgba(0, 0, 0, 0.35);
+    }
+
     * { box-sizing: border-box; }
-    html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); font-family: var(--sans); font-size: 14.5px; line-height: 1.65; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg); color: var(--ink);
+      font-family: var(--sans); font-size: 15.5px; line-height: 1.7;
+      -webkit-font-smoothing: antialiased;
+    }
     .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
-    a { color: var(--info); text-decoration: none; }
+    a { color: var(--accent); text-decoration: none; font-weight: 500; }
     a:hover { text-decoration: underline; }
-    code { font-family: var(--mono); font-size: 12.5px; background: #141923; padding: 1px 5px; border-radius: 4px; color: #bae6fd; }
 
-    header {
-      position: sticky; top: 0; z-index: 20; height: 52px; padding: 0 20px;
-      display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      background: rgba(14, 17, 23, 0.94); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line);
+    /* Subtle neutral inline code — never noisy cyan pills */
+    code {
+      font-family: var(--mono); font-size: 0.86em;
+      background: var(--surface-subtle); color: var(--ink);
+      border: 1px solid var(--border);
+      padding: 1px 5px; border-radius: 4px;
     }
-    .brand { font-family: var(--mono); font-weight: 800; letter-spacing: 0.08em; font-size: 13px; white-space: nowrap; }
-    .brand span { color: var(--info); }
-    .hdr-links { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    .pill-link {
-      padding: 5px 11px; border-radius: 5px; border: 1px solid var(--line2);
-      background: var(--pane2); color: var(--text); font-size: 12px; font-weight: 600; white-space: nowrap;
-    }
-    .pill-link.primary { border-color: rgba(56,189,248,0.6); background: rgba(56,189,248,0.14); color: #bae6fd; }
-    .pill-link:hover { text-decoration: none; background: #1e2533; }
+    pre code { background: transparent; border: none; padding: 0; color: inherit; font-size: inherit; }
 
-    .layout { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: 290px 1fr; gap: 30px; padding: 26px 20px 80px; }
-    aside { position: sticky; top: 74px; align-self: start; }
-    .rail-title { font-family: var(--mono); font-size: 10.5px; color: var(--muted); letter-spacing: 0.08em; margin-bottom: 10px; }
-    .step-nav { display: flex; flex-direction: column; gap: 4px; }
+    /* Clean QNX Official Codelab Top Bar */
+    .topbar {
+      position: sticky; top: 0; z-index: 30;
+      height: 60px; padding: 0 24px;
+      background: var(--surface); border-bottom: 1px solid var(--border);
+      box-shadow: var(--shadow-sm);
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+    }
+    .top-left { display: flex; align-items: center; gap: 12px; min-width: 0; }
+    .brand-icon { width: 26px; height: 26px; flex-shrink: 0; }
+    .top-title {
+      font-size: 15.5px; font-weight: 600; color: var(--ink);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .top-sub { color: var(--muted); font-weight: 400; margin-left: 8px; font-size: 13.5px; }
+    .top-right { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+    .time-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      font-size: 13px; color: var(--muted); font-weight: 500;
+      padding: 4px 10px; border-radius: 99px; background: var(--surface-subtle);
+    }
+    .top-btn {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 6px 12px; border-radius: 6px;
+      border: 1px solid var(--border-strong); background: var(--surface);
+      color: var(--ink-2); font-size: 13px; font-weight: 600; cursor: pointer;
+      white-space: nowrap;
+    }
+    .top-btn:hover { background: var(--surface-subtle); text-decoration: none; color: var(--ink); }
+    .top-btn.primary { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+    .top-btn.primary:hover { background: var(--accent-hover); color: #ffffff; }
+
+    /* Shell layout: Official QNX Codelab left step cards + centered elevated reading card */
+    .shell {
+      max-width: 1220px; margin: 0 auto;
+      display: grid; grid-template-columns: 276px minmax(0, 1fr);
+      gap: 32px; padding: 28px 24px 80px;
+      align-items: start;
+    }
+
+    /* Left Rail */
+    aside { position: sticky; top: 84px; }
+    .step-list { display: flex; flex-direction: column; gap: 8px; }
     .snav {
-      display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: 6px;
-      border: 1px solid transparent; background: transparent; color: var(--text2);
-      font-size: 12.5px; font-weight: 500; text-align: left; cursor: pointer;
+      display: flex; align-items: center; gap: 12px;
+      padding: 11px 13px; border-radius: 8px;
+      border: 1px solid var(--border); background: var(--surface);
+      color: var(--ink-2); font-size: 13.5px; font-weight: 500;
+      text-align: left; cursor: pointer; box-shadow: var(--shadow-sm);
+      transition: border-color 140ms ease, box-shadow 140ms ease, color 140ms ease;
     }
-    .snav:hover { background: var(--pane); color: var(--text); }
-    .snav.active { background: var(--pane2); border-color: var(--line2); color: var(--text); font-weight: 700; }
+    .snav:hover { border-color: var(--border-strong); color: var(--ink); }
+    .snav.active {
+      border-color: var(--accent); color: var(--ink); font-weight: 600;
+      box-shadow: 0 0 0 1px var(--accent), var(--shadow-sm);
+    }
     .snav .num {
-      width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center;
-      font-family: var(--mono); font-size: 11px; background: var(--pane2); border: 1px solid var(--line2); flex-shrink: 0;
+      width: 24px; height: 24px; border-radius: 50%; flex-shrink: 0;
+      display: grid; place-items: center;
+      font-size: 12px; font-weight: 700;
+      background: var(--surface-subtle); color: var(--muted);
     }
-    .snav.done .num { background: rgba(34,197,94,0.16); border-color: var(--ok); color: var(--ok); }
-    .snav .dur { margin-left: auto; font-family: var(--mono); font-size: 10px; color: var(--muted); }
-    .progress-box { margin-top: 16px; padding: 12px; background: var(--pane); border: 1px solid var(--line); border-radius: 6px; }
-    .pbar { height: 5px; background: #1a1f28; border-radius: 3px; overflow: hidden; margin-top: 8px; }
-    .pfill { height: 100%; background: var(--ok); width: 14%; transition: width 220ms ease; }
-    .meta-note { margin-top: 12px; font-size: 11.5px; color: var(--muted); line-height: 1.5; }
+    .snav.active .num { background: var(--accent); color: #ffffff; }
+    .snav.done .num { background: var(--ok); color: #ffffff; }
+    .snav .label { flex: 1; line-height: 1.3; }
+    .snav .dur { font-family: var(--mono); font-size: 11px; color: var(--muted); }
 
-    main { min-width: 0; }
+    .rail-progress {
+      margin-top: 16px; padding: 12px 14px; border-radius: 8px;
+      background: var(--surface); border: 1px solid var(--border);
+    }
+    .rp-row { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); font-weight: 600; }
+    .rp-bar { height: 5px; background: var(--surface-subtle); border-radius: 99px; overflow: hidden; margin-top: 8px; }
+    .rp-fill { height: 100%; background: var(--accent); width: 14%; transition: width 220ms ease; border-radius: 99px; }
+
+    .rail-links {
+      margin-top: 14px; display: flex; flex-direction: column; gap: 6px; padding: 0 4px;
+      font-size: 12.5px;
+    }
+    .rail-links a { color: var(--muted); font-weight: 500; }
+    .rail-links a:hover { color: var(--accent); }
+
+    /* Elevated Reading Card (Google/QNX Codelabs × Stripe Editorial Rhythm) */
+    .card-shell {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; box-shadow: var(--shadow-card);
+      padding: 40px 48px 36px; max-width: 860px;
+    }
     .step-panel { display: none; }
-    .step-panel.active { display: block; animation: stepIn 180ms ease-out; }
-    @keyframes stepIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
-    .kicker { font-family: var(--mono); font-size: 11px; color: var(--info); letter-spacing: 0.08em; text-transform: uppercase; }
-    h1 { margin: 6px 0 12px; font-size: 27px; letter-spacing: -0.02em; line-height: 1.22; }
-    h2 { margin: 24px 0 10px; font-size: 16.5px; color: var(--text); }
-    p { color: #d4d4d8; margin: 0 0 12px; }
-    ul { color: #d4d4d8; padding-left: 20px; margin: 0 0 14px; }
-    li { margin-bottom: 5px; }
+    .step-panel.active { display: block; animation: stepFade 160ms ease-out; }
+    @keyframes stepFade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
 
-    .callout {
-      padding: 13px 15px; border-radius: 6px; border: 1px solid var(--line2);
-      border-left: 3px solid var(--info); background: var(--pane); margin: 14px 0; font-size: 13.5px;
+    .step-eyebrow {
+      font-size: 12.5px; font-weight: 600; color: var(--accent);
+      letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 6px;
     }
-    .callout.ok { border-left-color: var(--ok); }
-    .callout.warn { border-left-color: var(--warn); }
-    .callout.danger { border-left-color: var(--danger); }
+    h1 {
+      margin: 0 0 18px; font-size: 29px; font-weight: 700;
+      letter-spacing: -0.025em; line-height: 1.24; color: var(--ink);
+    }
+    h2 {
+      margin: 30px 0 12px; font-size: 19px; font-weight: 700;
+      letter-spacing: -0.015em; color: var(--ink);
+      padding-top: 6px;
+    }
+    h3 { margin: 20px 0 8px; font-size: 15.5px; font-weight: 600; color: var(--ink); }
+    p { margin: 0 0 15px; color: var(--ink-2); }
+    ul, ol { margin: 0 0 16px; padding-left: 22px; color: var(--ink-2); }
+    li { margin-bottom: 7px; }
+    li strong { color: var(--ink); }
 
-    .code-wrap { position: relative; margin: 10px 0 16px; }
+    /* Callouts (clean Google/QNX claat aside style) */
+    .aside {
+      padding: 15px 18px; border-radius: 8px; margin: 18px 0;
+      border: 1px solid var(--accent-border); background: var(--accent-soft);
+      border-left: 4px solid var(--accent); font-size: 14.5px; color: var(--ink-2);
+    }
+    .aside strong { color: var(--ink); }
+    .aside.ok { border-color: var(--ok-border); background: var(--ok-soft); border-left-color: var(--ok); }
+    .aside.warn { border-color: var(--warn-border); background: var(--warn-soft); border-left-color: var(--warn); }
+
+    /* Figures & Real Screenshots */
+    figure { margin: 22px 0; }
+    figure img {
+      width: 100%; display: block; border-radius: 8px;
+      border: 1px solid var(--border); box-shadow: var(--shadow-sm);
+    }
+    figcaption {
+      margin-top: 8px; font-size: 13px; color: var(--muted); text-align: center;
+    }
+
+    /* Clean Editorial Diagrams */
+    .diagram-frame {
+      margin: 20px 0; padding: 18px; border-radius: 10px;
+      background: var(--surface-alt); border: 1px solid var(--border);
+      overflow-x: auto;
+    }
+    .diagram-frame svg { width: 100%; height: auto; display: block; }
+
+    /* High-contrast Stripe-style Code Blocks */
+    .code-caption {
+      font-size: 12.5px; font-weight: 600; color: var(--muted);
+      margin: 18px 0 6px; display: flex; justify-content: space-between; align-items: center;
+    }
+    .code-wrap { position: relative; margin: 0 0 18px; }
     pre {
-      margin: 0; padding: 14px 15px; background: #0a0d13; border: 1px solid var(--line2);
-      border-radius: 6px; overflow-x: auto; font-family: var(--mono); font-size: 12px; line-height: 1.52; color: #e2e8f0;
+      margin: 0; padding: 16px 18px; border-radius: 8px;
+      background: var(--code-bg); color: var(--code-ink);
+      font-family: var(--mono); font-size: 12.8px; line-height: 1.58;
+      overflow-x: auto; border: 1px solid rgba(15, 23, 42, 0.14);
     }
-    pre.expected { border-left: 3px solid var(--ok); color: #bbf7d0; background: #070d0a; }
-    .code-label { font-family: var(--mono); font-size: 10.5px; color: var(--muted); margin: 10px 0 4px; text-transform: uppercase; letter-spacing: 0.06em; }
+    pre.output {
+      background: var(--surface-alt); color: var(--ink);
+      border: 1px solid var(--border); border-left: 3px solid var(--ok);
+    }
     .copy-btn {
-      position: absolute; top: 8px; right: 8px; padding: 3px 9px; border-radius: 4px;
-      border: 1px solid var(--line2); background: var(--pane2); color: var(--text2);
-      font-family: var(--mono); font-size: 10.5px; cursor: pointer;
+      position: absolute; top: 10px; right: 10px;
+      padding: 4px 10px; border-radius: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(255, 255, 255, 0.08); color: #e2e8f0;
+      font-family: var(--sans); font-size: 12px; font-weight: 600; cursor: pointer;
     }
-    .copy-btn:hover { color: var(--text); border-color: var(--info); }
+    .copy-btn:hover { background: rgba(255, 255, 255, 0.18); }
 
-    table { width: 100%; border-collapse: collapse; margin: 12px 0 18px; font-size: 13px; }
-    th, td { text-align: left; padding: 9px 11px; border-bottom: 1px solid var(--line); vertical-align: top; }
-    th { font-family: var(--mono); font-size: 10.5px; color: var(--muted); text-transform: uppercase; background: var(--pane); }
+    /* Crisp Tables */
+    table { width: 100%; border-collapse: collapse; margin: 14px 0 22px; font-size: 14px; }
+    th, td { text-align: left; padding: 11px 13px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    th {
+      font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
+      color: var(--muted); background: var(--surface-alt);
+    }
+    td { color: var(--ink-2); }
+    td strong { color: var(--ink); }
 
-    .arch-card {
-      background: #0a0d13; border: 1px solid var(--line2); border-radius: 8px;
-      padding: 16px; margin: 16px 0; overflow-x: auto;
+    /* 96-Byte Wire Layout */
+    .wire-bar {
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 8px; margin: 16px 0 22px;
     }
-    .arch-card svg { width: 100%; height: auto; display: block; }
+    .wire-seg {
+      background: var(--surface-alt); border: 1px solid var(--border);
+      border-top: 3px solid var(--accent); border-radius: 6px; padding: 10px 11px;
+    }
+    .wire-seg.crc { border-top-color: var(--ok); }
+    .wire-seg strong { display: block; font-family: var(--mono); font-size: 12px; color: var(--ink); margin-bottom: 3px; }
+    .wire-seg span { font-size: 12px; color: var(--muted); line-height: 1.35; display: block; }
 
-    /* Interactive QNX 8.0 secpol Kernel Probe Playground */
-    .playground {
-      background: var(--pane); border: 1px solid rgba(56,189,248,0.4); border-radius: 8px;
-      padding: 16px; margin: 18px 0;
+    /* Interactive Teaching Components (Stripe / Vercel product card polish) */
+    .lab-widget {
+      margin: 22px 0; border-radius: 10px;
+      border: 1px solid var(--border-strong); background: var(--surface-alt);
+      overflow: hidden; box-shadow: var(--shadow-sm);
     }
-    .pg-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
-    .pg-badge { font-family: var(--mono); font-size: 10.5px; padding: 2px 8px; border-radius: 12px; background: rgba(34,197,94,0.14); color: #86efac; border: 1px solid rgba(34,197,94,0.4); }
-    .pg-btns { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; margin-bottom: 12px; }
-    .pg-btn {
-      padding: 9px 11px; border-radius: 6px; border: 1px solid var(--line2); background: var(--pane2);
-      color: var(--text); font-family: var(--mono); font-size: 11.5px; text-align: left; cursor: pointer;
+    .lw-head {
+      padding: 14px 18px; background: var(--surface); border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
     }
-    .pg-btn:hover { border-color: var(--info); }
-    .pg-btn.active { border-color: var(--danger); background: rgba(239,68,68,0.14); color: #fecaca; }
-    .pg-term {
-      background: #06080d; border: 1px solid var(--line2); border-radius: 6px;
-      padding: 13px 15px; font-family: var(--mono); font-size: 12px; line-height: 1.55;
+    .lw-title { font-size: 14.5px; font-weight: 700; color: var(--ink); }
+    .lw-badge {
+      font-family: var(--mono); font-size: 11.5px; font-weight: 600;
+      padding: 3px 9px; border-radius: 99px;
+      background: var(--ok-soft); color: var(--ok); border: 1px solid var(--ok-border);
     }
-    .pg-cmd { color: #38bdf8; }
-    .pg-err { color: #fca5a5; font-weight: 700; margin-top: 4px; }
-    .pg-why { color: #86efac; margin-top: 8px; font-family: var(--sans); font-size: 13px; border-top: 1px solid var(--line); padding-top: 8px; }
+    .lw-badge.warn { background: var(--warn-soft); color: var(--warn); border-color: var(--warn-border); }
+    .lw-badge.err { background: var(--err-soft); color: var(--err); border-color: var(--err-border); }
+    .lw-body { padding: 16px 18px; }
 
-    /* Byte layout strip for 96-byte envelope */
-    .byte-strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 6px; margin: 12px 0 16px; }
-    .byte-cell { background: var(--pane); border: 1px solid var(--line2); border-radius: 5px; padding: 8px 10px; }
-    .byte-cell strong { display: block; font-family: var(--mono); font-size: 11.5px; color: var(--info); }
-    .byte-cell span { font-size: 11.5px; color: var(--text2); }
+    /* Segmented probe buttons */
+    .probe-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 8px; margin-bottom: 14px;
+    }
+    .probe-btn {
+      padding: 9px 12px; border-radius: 6px;
+      border: 1px solid var(--border-strong); background: var(--surface);
+      color: var(--ink-2); font-family: var(--mono); font-size: 12px; font-weight: 500;
+      text-align: left; cursor: pointer; transition: all 120ms ease;
+    }
+    .probe-btn:hover { border-color: var(--accent); color: var(--ink); }
+    .probe-btn.active {
+      background: var(--accent); border-color: var(--accent); color: #ffffff; font-weight: 600;
+    }
 
-    /* Step 5 Microkernel Fault-Flow Visualizer + Step 6 Real 30-Fault Latency Chart */
-    .viz-box {
-      background: var(--pane); border: 1px solid rgba(56,189,248,0.4); border-radius: 8px;
-      padding: 16px; margin: 18px 0;
+    /* Authentic Terminal Window inside light card */
+    .term-win { border-radius: 8px; overflow: hidden; background: #0f172a; border: 1px solid #1e293b; }
+    .term-bar {
+      height: 32px; padding: 0 12px; background: #1e293b;
+      display: flex; align-items: center; justify-content: space-between;
+      font-family: var(--mono); font-size: 11.5px; color: #94a3b8;
     }
-    .viz-ctrl { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-    .viz-btn {
-      padding: 7px 12px; border-radius: 6px; border: 1px solid var(--line2); background: var(--pane2);
-      color: var(--text); font-family: var(--mono); font-size: 11.5px; font-weight: 700; cursor: pointer;
+    .term-dots { display: flex; gap: 6px; }
+    .term-dots i { width: 9px; height: 9px; border-radius: 50%; display: block; background: #475569; }
+    .term-body { padding: 14px 16px; font-family: var(--mono); font-size: 12.5px; line-height: 1.6; }
+    .term-cmd { color: #7dd3fc; }
+    .term-out { color: #fca5a5; font-weight: 600; margin-top: 4px; }
+    .lw-explain {
+      margin-top: 12px; padding: 12px 14px; border-radius: 6px;
+      background: var(--surface); border: 1px solid var(--border);
+      font-size: 13.8px; color: var(--ink-2);
     }
-    .viz-btn:hover { border-color: var(--info); }
-    .viz-btn.danger { border-color: rgba(239,68,68,0.55); color: #fecaca; }
-    .viz-btn.warn { border-color: rgba(245,158,11,0.55); color: #fde68a; }
-    .viz-btn.active { background: rgba(56,189,248,0.16); border-color: var(--info); color: #e0f2fe; }
-    .viz-svg-wrap { background: #070a10; border: 1px solid var(--line2); border-radius: 6px; padding: 10px; }
-    .viz-svg-wrap svg { width: 100%; height: auto; display: block; }
-    .viz-log {
-      margin-top: 10px; padding: 10px 12px; background: #06080d; border: 1px solid var(--line2);
-      border-radius: 6px; font-family: var(--mono); font-size: 11.5px; color: #cbd5e1; min-height: 54px;
-    }
-    .viz-log .hi-ok { color: #86efac; font-weight: 700; }
-    .viz-log .hi-warn { color: #fcd34d; font-weight: 700; }
-    .viz-log .hi-err { color: #fca5a5; font-weight: 700; }
 
-    .chart-pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
-    .cpill {
-      font-family: var(--mono); font-size: 11px; padding: 4px 10px; border-radius: 14px;
-      background: var(--pane2); border: 1px solid var(--line2); color: #e2e8f0;
+    /* Fault-Flow Simulator Controls */
+    .sim-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+    .sim-btn {
+      padding: 8px 13px; border-radius: 6px;
+      border: 1px solid var(--border-strong); background: var(--surface);
+      color: var(--ink); font-size: 13px; font-weight: 600; cursor: pointer;
     }
-    .cpill strong { color: var(--ok); }
-    .chart-tip {
-      margin-top: 10px; padding: 9px 12px; background: #06080d; border: 1px solid var(--line2);
-      border-radius: 6px; font-family: var(--mono); font-size: 11.5px; color: #bae6fd;
+    .sim-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .sim-btn.active { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+    .sim-canvas {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 8px; padding: 12px;
     }
+    .sim-canvas svg { width: 100%; height: auto; display: block; }
+    .sim-narration {
+      margin-top: 12px; padding: 12px 14px; border-radius: 6px;
+      background: var(--surface); border: 1px solid var(--border);
+      font-size: 13.5px; color: var(--ink-2); min-height: 52px;
+    }
+
+    /* 30-Fault Chart */
+    .stat-strip {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px; margin-bottom: 14px;
+    }
+    .stat-box {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 6px; padding: 10px 12px;
+    }
+    .stat-box span { display: block; font-size: 11.5px; color: var(--muted); font-weight: 600; }
+    .stat-box strong { font-family: var(--mono); font-size: 17px; color: var(--ink); }
     .bar-rect { cursor: pointer; transition: opacity 120ms ease; }
-    .bar-rect:hover { opacity: 1 !important; stroke: #f8fafc; stroke-width: 1.5; }
-
-    .score-card {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px;
-      margin: 16px 0;
+    .bar-rect:hover { opacity: 1 !important; }
+    .chart-readout {
+      margin-top: 10px; padding: 9px 12px; border-radius: 6px;
+      background: var(--surface); border: 1px solid var(--border);
+      font-family: var(--mono); font-size: 12px; color: var(--ink-2);
     }
-    .sc-item {
-      background: var(--pane); border: 1px solid var(--line2); border-radius: 6px; padding: 11px 13px;
-    }
-    .sc-item span { display: block; font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
-    .sc-item strong { font-family: var(--mono); font-size: 18px; color: var(--ok); }
 
-    /* Quizzes */
-    .quiz { padding: 15px; border-radius: 7px; background: var(--pane); border: 1px solid var(--line2); margin: 18px 0; }
-    .q-opts { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+    /* Clean Knowledge Check Cards */
+    .quiz {
+      margin: 24px 0; padding: 18px 20px; border-radius: 8px;
+      background: var(--surface-alt); border: 1px solid var(--border);
+    }
+    .quiz-q { font-weight: 600; color: var(--ink); margin-bottom: 12px; }
+    .q-opts { display: flex; flex-direction: column; gap: 8px; }
     .q-opt {
-      padding: 9px 11px; border-radius: 5px; border: 1px solid var(--line2); background: var(--pane2);
-      color: var(--text); text-align: left; cursor: pointer; font-size: 13px;
+      padding: 10px 13px; border-radius: 6px;
+      border: 1px solid var(--border-strong); background: var(--surface);
+      color: var(--ink-2); text-align: left; cursor: pointer;
+      font-size: 14px; line-height: 1.45;
     }
-    .q-opt:hover { border-color: var(--info); }
-    .q-opt.correct { border-color: var(--ok); background: rgba(34,197,94,0.14); }
-    .q-opt.wrong { border-color: var(--danger); background: rgba(239,68,68,0.14); }
-    .q-feedback { margin-top: 9px; font-size: 12.5px; color: var(--text2); }
+    .q-opt:hover { border-color: var(--accent); color: var(--ink); }
+    .q-opt.correct { border-color: var(--ok); background: var(--ok-soft); color: var(--ink); font-weight: 600; }
+    .q-opt.wrong { border-color: var(--err); background: var(--err-soft); color: var(--ink); }
+    .q-feedback { margin-top: 10px; font-size: 13.5px; color: var(--ink-2); }
 
+    /* Troubleshooting Accordion */
     details {
-      background: var(--pane); border: 1px solid var(--line2); border-radius: 6px;
-      padding: 10px 14px; margin: 8px 0;
+      background: var(--surface-alt); border: 1px solid var(--border);
+      border-radius: 8px; padding: 12px 16px; margin: 10px 0;
     }
-    summary { cursor: pointer; font-weight: 700; color: var(--text); font-size: 13.5px; }
-    details p { margin: 8px 0 2px; font-size: 13px; }
+    summary { cursor: pointer; font-weight: 600; color: var(--ink); font-size: 14.5px; }
+    details p { margin: 10px 0 2px; font-size: 14px; }
 
-    .pager { display: flex; justify-content: space-between; margin-top: 28px; padding-top: 16px; border-top: 1px solid var(--line); }
-    .pbtn {
-      padding: 9px 17px; border-radius: 6px; border: 1px solid var(--line2);
-      background: var(--pane2); color: var(--text); font-weight: 600; cursor: pointer;
+    /* Completion Grid */
+    .done-grid {
+      display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px; margin: 18px 0;
     }
-    .pbtn.next { border-color: rgba(56,189,248,0.6); background: rgba(56,189,248,0.16); color: #e0f2fe; }
+    .done-cell {
+      background: var(--surface-alt); border: 1px solid var(--border);
+      border-radius: 8px; padding: 12px 14px;
+    }
+    .done-cell span { display: block; font-size: 11.5px; color: var(--muted); font-weight: 600; }
+    .done-cell strong { font-family: var(--mono); font-size: 20px; color: var(--accent); }
+
+    /* Bottom Step Navigation */
+    .pager {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-top: 34px; padding-top: 20px; border-top: 1px solid var(--border);
+    }
+    .pbtn {
+      padding: 10px 20px; border-radius: 6px;
+      border: 1px solid var(--border-strong); background: var(--surface);
+      color: var(--ink); font-size: 14px; font-weight: 600; cursor: pointer;
+    }
+    .pbtn:hover:not(:disabled) { background: var(--surface-subtle); }
+    .pbtn.next { background: var(--accent); border-color: var(--accent); color: #ffffff; }
+    .pbtn.next:hover { background: var(--accent-hover); }
     .pbtn:disabled { opacity: 0.35; cursor: not-allowed; }
 
-    @media (max-width: 900px) {
-      .layout { grid-template-columns: 1fr; }
+    @media (max-width: 960px) {
+      .shell { grid-template-columns: 1fr; padding: 18px 16px 60px; }
       aside { position: static; }
+      .card-shell { padding: 26px 22px; }
+      .wire-bar, .stat-strip, .done-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .top-sub { display: none; }
     }
   </style>
 </head>
 <body>
-  <header>
-    <div class="brand">QNX<span>//</span>CITS · QNX OS 8.0 CODELAB</div>
-    <div class="hdr-links">
-      <a class="pill-link" href="https://youtu.be/gYIdFPXP95w" target="_blank" rel="noopener">▶ Demo Video</a>
-      <a class="pill-link primary" href="../">↗ Live 3D Replay Workbench</a>
-      <a class="pill-link" href="./qnx-cits-secpol-isolation.md" download>↓ qnx/codelabs .md</a>
-      <a class="pill-link" href="../evidence/qnx-cits-etsi-capture.pcap" download>↓ ETSI .pcap</a>
+  <header class="topbar">
+    <div class="top-left">
+      <svg class="brand-icon" viewBox="0 0 32 32" aria-hidden="true">
+        <rect width="32" height="32" rx="7" fill="#0052CC"/>
+        <polygon points="16,5 26,11 16,17 6,11" fill="#ffffff"/>
+        <polygon points="16,13 26,19 16,25 6,19" fill="#93c5fd"/>
+      </svg>
+      <div class="top-title">Porting ETSI Car2X to QNX OS 8.0<span class="top-sub">QNX-CITS Hands-On Codelab</span></div>
+    </div>
+    <div class="top-right">
+      <span class="time-pill" id="time-remaining">46 mins remaining</span>
+      <button class="top-btn" id="btn-theme" type="button" aria-label="Toggle light or dark theme">Dark mode</button>
+      <a class="top-btn" href="https://youtu.be/gYIdFPXP95w" target="_blank" rel="noopener">Watch Demo</a>
+      <a class="top-btn primary" href="../">Live 3D Replay ↗</a>
     </div>
   </header>
 
-  <div class="layout">
+  <div class="shell">
     <aside>
-      <div class="rail-title">7-STEP HANDS-ON LAB (~45 MIN)</div>
-      <nav class="step-nav" id="step-nav">
-        <button class="snav active" data-step="0"><span class="num">1</span>Overview &amp; QNX Mental Model<span class="dur">5m</span></button>
-        <button class="snav" data-step="1"><span class="num">2</span>Boost 1.83 &amp; Vanetza QNX Port<span class="dur">10m</span></button>
-        <button class="snav" data-step="2"><span class="num">3</span>96-Byte Zero-Alloc IPC Airlock<span class="dur">6m</span></button>
-        <button class="snav" data-step="3"><span class="num">4</span>Immutable secpol &amp; Live Probes<span class="dur">8m</span></button>
-        <button class="snav" data-step="4"><span class="num">5</span>Single-Reactor Pulse Supervisor<span class="dur">6m</span></button>
-        <button class="snav" data-step="5"><span class="num">6</span>30-Fault Live Proof &amp; Pitfalls<span class="dur">7m</span></button>
-        <button class="snav" data-step="6"><span class="num">7</span>ARM64 Pi 4/5 &amp; Wireshark .pcap<span class="dur">4m</span></button>
+      <nav class="step-list" id="step-nav" aria-label="Codelab steps">
+        <button class="snav active" data-step="0" data-mins="5"><span class="num">1</span><span class="label">Overview &amp; Architecture</span><span class="dur">5m</span></button>
+        <button class="snav" data-step="1" data-mins="10"><span class="num">2</span><span class="label">Porting Vanetza to QNX 8.0</span><span class="dur">10m</span></button>
+        <button class="snav" data-step="2" data-mins="6"><span class="num">3</span><span class="label">96-Byte Zero-Alloc Airlock</span><span class="dur">6m</span></button>
+        <button class="snav" data-step="3" data-mins="8"><span class="num">4</span><span class="label">Immutable secpol &amp; Probes</span><span class="dur">8m</span></button>
+        <button class="snav" data-step="4" data-mins="6"><span class="num">5</span><span class="label">Pulse Supervision &amp; Fencing</span><span class="dur">6m</span></button>
+        <button class="snav" data-step="5" data-mins="7"><span class="num">6</span><span class="label">30-Fault Proof &amp; Pitfalls</span><span class="dur">7m</span></button>
+        <button class="snav" data-step="6" data-mins="4"><span class="num">7</span><span class="label">ARM64 Pi 4/5 &amp; Wireshark</span><span class="dur">4m</span></button>
       </nav>
-      <div class="progress-box">
-        <div class="mono" style="font-size:11px;display:flex;justify-content:space-between;">
-          <span>LAB PROGRESS</span>
-          <span id="prog-text">1 / 7</span>
-        </div>
-        <div class="pbar"><div class="pfill" id="prog-fill"></div></div>
+
+      <div class="rail-progress">
+        <div class="rp-row"><span>Progress</span><span class="mono" id="prog-text">1 / 7</span></div>
+        <div class="rp-bar"><div class="rp-fill" id="prog-fill"></div></div>
       </div>
-      <div class="meta-note">
-        <strong>Format:</strong> Interactive Web Edition + official <code>qnx/codelabs</code> (<code>claat</code>) Markdown source.<br/>
-        <strong>Keyboard:</strong> Use <code>←</code> / <code>→</code> to move between steps.
+
+      <div class="rail-links">
+        <a href="./qnx-cits-secpol-isolation.md" download>Download qnx/codelabs source (.md)</a>
+        <a href="../evidence/qnx-cits-etsi-capture.pcap" download>Download Wireshark capture (.pcap)</a>
+        <a href="https://github.com/AhmedOsamaAli/qnx-cits/issues" target="_blank" rel="noopener">Report a mistake</a>
       </div>
     </aside>
 
-    <main>
+    <main class="card-shell">
       <!-- STEP 1 -->
       <section class="step-panel active" data-step="0">
-        <div class="kicker">Step 1 · Overview, Prerequisites &amp; QNX 8.0 Mental Model</div>
+        <div class="step-eyebrow">Step 1 of 7 · Overview</div>
         <h1>Isolating Untrusted Car2X Radio Parsing on QNX OS 8.0</h1>
-        <p>Over two million cars on European roads already exchange discrete wireless safety frames (ETSI CAM beacons at 1–10 Hz and event-triggered DENM hazard alerts for sudden braking, ambulances, and roadworks). Decoding those frames requires feeding untrusted external bytes into tens of thousands of lines of ASN.1 C/C++ parser code. Real vulnerabilities disclosed in 2026 (<code>CVE-2026-43988</code> &amp; <code>CVE-2026-44905</code> in Vanetza &le;26.02; <code>CVE-2026-45615</code> in <code>asn1c</code>) proved that a single malformed packet can terminate or corrupt a V2X decoder.</p>
-        <div class="callout ok">
-          <strong>What you will build &amp; prove:</strong> Port <code>riebl/vanetza</code> v26.09 natively to QNX OS 8.0, lock the untrusted decoder inside a compiled immutable <code>secpol</code> sandbox, and verify live that your 50 Hz safety resource manager survives <strong>30 consecutive kernel faults with 0 missed deadlines across 13,671 ticks</strong> while an identical single-process baseline dies permanently.
+
+        <p>More than two million cars on European roads already share discrete ETSI C-ITS (Car2X) wireless safety frames — vehicle beacons at 1–10 Hz and event-triggered alerts for sudden braking, ambulances, and roadworks. Decoding those binary ASN.1 frames means feeding untrusted bytes from strangers into tens of thousands of lines of C/C++ parser code.</p>
+        <p>Real vulnerabilities disclosed in 2026 (CVE-2026-43988 and CVE-2026-44905 in Vanetza, and CVE-2026-45615 in asn1c) proved that a single malformed packet can terminate or corrupt a V2X decoder. In a traditional single-process stack, that one crash kills the entire driver safety warning loop.</p>
+
+        <div class="aside ok">
+          <strong>What you will build:</strong> Port <code>riebl/vanetza</code> v26.09 natively to QNX OS 8.0, isolate untrusted wireless decoding behind a boot-launched immutable <code>secpol</code> policy, and verify live that the 50 Hz safety core survives <strong>30 consecutive kernel faults with zero missed deadlines</strong> while an identical single-process baseline dies permanently.
         </div>
 
-        <h2>4-Process QNX OS 8.0 Microkernel Architecture</h2>
-        <div class="arch-card">
-          <svg viewBox="0 0 840 286" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="4-process QNX OS 8.0 microkernel airlock diagram">
+        <figure>
+          <img src="../screenshots/hero-eebl-crash.png" alt="QNX-CITS 3D Workbench showing QNX-CITS holding the brake warning through a live SIGSEGV while the single-process Monolith flatlines" />
+          <figcaption>The end result: live QNX OS 8.0 A/B comparison — the single-process Monolith flatlines red while QNX-CITS holds the brake advisory at 50 Hz.</figcaption>
+        </figure>
+
+        <h2>Four-Process Microkernel Architecture</h2>
+        <p>Instead of sharing memory between wireless decoding and safety logic, QNX-CITS splits the system into four capability-confined user-space processes:</p>
+
+        <div class="diagram-frame">
+          <svg viewBox="0 0 880 308" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Four-process QNX OS 8.0 microkernel architecture diagram">
             <defs>
-              <marker id="arrC" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#38bdf8"/></marker>
-              <marker id="arrG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#22c55e"/></marker>
-              <marker id="arrA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#f59e0b"/></marker>
+              <marker id="arBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#0052CC"/></marker>
+              <marker id="arSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#475569"/></marker>
+              <marker id="arOk" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#15803D"/></marker>
             </defs>
-            <rect x="6" y="8" width="828" height="270" rx="10" fill="#0b0f17" stroke="#2c3547" stroke-dasharray="6 4"/>
-            <text x="20" y="29" fill="#38bdf8" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700">QNX OS 8.0 PROCNTO MICROKERNEL · IMMUTABLE SECPOL 0xD0C05808 (ZERO SHARED MEMORY)</text>
 
-            <!-- Linux Peer -->
-            <rect x="20" y="54" width="132" height="92" rx="8" fill="#141822" stroke="#64748b"/>
-            <text x="86" y="79" text-anchor="middle" fill="#e2e8f0" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700">Linux Vanetza</text>
-            <text x="86" y="99" text-anchor="middle" fill="#94a3b8" font-size="11">Untrusted RF</text>
-            <text x="86" y="117" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="10">0x8947 CAM/DENM</text>
-            <text x="86" y="135" text-anchor="middle" fill="#64748b" font-family="ui-monospace, monospace" font-size="10">UDP :8947</text>
+            <!-- Outer QNX microkernel frame -->
+            <rect x="8" y="8" width="864" height="292" rx="10" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+            <rect x="8" y="8" width="864" height="32" rx="10" fill="#f1f5f9"/>
+            <rect x="8" y="28" width="864" height="12" fill="#f1f5f9"/>
+            <text x="24" y="28" fill="#0f172a" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700">QNX OS 8.0 PROCNTO MICROKERNEL  ·  IMMUTABLE SECPOL 0xD0C05808  ·  ZERO SHARED MEMORY</text>
 
-            <line x1="152" y1="100" x2="188" y2="100" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrC)"/>
+            <!-- Linux Vanetza Peer -->
+            <rect x="22" y="64" width="132" height="96" rx="8" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.4"/>
+            <text x="88" y="89" text-anchor="middle" fill="#0f172a" font-family="ui-monospace, monospace" font-size="12" font-weight="700">Linux Peer</text>
+            <text x="88" y="109" text-anchor="middle" fill="#475569" font-size="11.5">ETSI CAM/DENM</text>
+            <text x="88" y="127" text-anchor="middle" fill="#64748b" font-family="ui-monospace, monospace" font-size="10.5">EtherType 0x8947</text>
+            <text x="88" y="145" text-anchor="middle" fill="#64748b" font-family="ui-monospace, monospace" font-size="10.5">UDP :8947</text>
+
+            <line x1="154" y1="112" x2="188" y2="112" stroke="#475569" stroke-width="1.8" marker-end="url(#arSlate)"/>
 
             <!-- cits-parser -->
-            <rect x="192" y="48" width="174" height="104" rx="8" fill="#0f1826" stroke="#38bdf8" stroke-width="1.8"/>
-            <text x="279" y="72" text-anchor="middle" fill="#f8fafc" font-family="ui-monospace, monospace" font-size="12.5" font-weight="700">cits-parser</text>
-            <text x="279" y="92" text-anchor="middle" fill="#7dd3fc" font-size="11">cits_parser_t__run (W^X)</text>
-            <text x="279" y="111" text-anchor="middle" fill="#a1a1aa" font-family="ui-monospace, monospace" font-size="10.5">uid 2002 · SCHED_OTHER 12</text>
-            <text x="279" y="132" text-anchor="middle" fill="#fca5a5" font-family="ui-monospace, monospace" font-size="10">NO disk · NO spawn · NO ctl</text>
+            <rect x="192" y="58" width="176" height="108" rx="8" fill="#eff6ff" stroke="#0052CC" stroke-width="1.8"/>
+            <text x="280" y="83" text-anchor="middle" fill="#0f172a" font-family="ui-monospace, monospace" font-size="13" font-weight="700">cits-parser</text>
+            <text x="280" y="103" text-anchor="middle" fill="#0052CC" font-size="11.5" font-weight="600">cits_parser_t__run (W^X)</text>
+            <text x="280" y="123" text-anchor="middle" fill="#475569" font-family="ui-monospace, monospace" font-size="10.5">uid 2002 · SCHED_OTHER 12</text>
+            <text x="280" y="146" text-anchor="middle" fill="#b91c1c" font-family="ui-monospace, monospace" font-size="10">No disk · No spawn · No ctl</text>
 
-            <!-- SECPOL WALL -->
-            <line x1="398" y1="42" x2="398" y2="162" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="5 4"/>
-            <line x1="366" y1="100" x2="430" y2="100" stroke="#38bdf8" stroke-width="2" marker-end="url(#arrC)"/>
-            <text x="398" y="88" text-anchor="middle" fill="#e2e8f0" font-family="ui-monospace, monospace" font-size="10" font-weight="700">96B CRC-32C</text>
-            <text x="398" y="116" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="9.5">/dev/cits/ingest</text>
+            <!-- Generous 114px gap for IPC label + secpol airlock -->
+            <line x1="425" y1="50" x2="425" y2="176" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4 4"/>
+            <line x1="368" y1="112" x2="478" y2="112" stroke="#0052CC" stroke-width="2" marker-end="url(#arBlue)"/>
+            <rect x="378" y="82" width="94" height="22" rx="4" fill="#ffffff" stroke="#bfdbfe"/>
+            <text x="425" y="96" text-anchor="middle" fill="#0052CC" font-family="ui-monospace, monospace" font-size="10" font-weight="700">96B CRC-32C</text>
+            <rect x="374" y="120" width="102" height="20" rx="4" fill="#ffffff"/>
+            <text x="425" y="133" text-anchor="middle" fill="#475569" font-family="ui-monospace, monospace" font-size="9.8">/dev/cits/ingest</text>
 
             <!-- cits-advisor -->
-            <rect x="434" y="48" width="194" height="104" rx="8" fill="#0b1e16" stroke="#22c55e" stroke-width="2"/>
-            <text x="531" y="72" text-anchor="middle" fill="#f8fafc" font-family="ui-monospace, monospace" font-size="12.5" font-weight="700">cits-advisor</text>
-            <text x="531" y="92" text-anchor="middle" fill="#86efac" font-size="11">cits_advisor_t__run (50 Hz)</text>
-            <text x="531" y="111" text-anchor="middle" fill="#a1a1aa" font-family="ui-monospace, monospace" font-size="10.5">uid 2003 · SCHED_FIFO 30</text>
-            <text x="531" y="132" text-anchor="middle" fill="#4ade80" font-family="ui-monospace, monospace" font-size="10">0 heap · NO NET · EROFS ACL</text>
+            <rect x="482" y="58" width="194" height="108" rx="8" fill="#f0fdf4" stroke="#15803D" stroke-width="2"/>
+            <text x="579" y="83" text-anchor="middle" fill="#0f172a" font-family="ui-monospace, monospace" font-size="13" font-weight="700">cits-advisor</text>
+            <text x="579" y="103" text-anchor="middle" fill="#15803D" font-size="11.5" font-weight="600">cits_advisor_t__run (50 Hz)</text>
+            <text x="579" y="123" text-anchor="middle" fill="#475569" font-family="ui-monospace, monospace" font-size="10.5">uid 2003 · SCHED_FIFO 30</text>
+            <text x="579" y="146" text-anchor="middle" fill="#15803D" font-family="ui-monospace, monospace" font-size="10">0 heap · No net · EROFS ACL</text>
 
-            <line x1="628" y1="100" x2="664" y2="100" stroke="#22c55e" stroke-width="2" marker-end="url(#arrG)"/>
-            <text x="646" y="88" text-anchor="middle" fill="#86efac" font-family="ui-monospace, monospace" font-size="9.5">RO</text>
+            <line x1="676" y1="112" x2="714" y2="112" stroke="#15803D" stroke-width="1.8" marker-end="url(#arOk)"/>
+            <text x="695" y="102" text-anchor="middle" fill="#15803D" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700">RO</text>
 
             <!-- cits-telemetry -->
-            <rect x="668" y="48" width="150" height="104" rx="8" fill="#151424" stroke="#a78bfa" stroke-width="1.6"/>
-            <text x="743" y="72" text-anchor="middle" fill="#f8fafc" font-family="ui-monospace, monospace" font-size="12" font-weight="700">cits-telemetry</text>
-            <text x="743" y="92" text-anchor="middle" fill="#c4b5fd" font-size="11">Read-Only Bridge</text>
-            <text x="743" y="111" text-anchor="middle" fill="#a1a1aa" font-family="ui-monospace, monospace" font-size="10">uid 2004 · HTTP :9100</text>
-            <text x="743" y="132" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="10">Zero write access</text>
+            <rect x="718" y="64" width="140" height="96" rx="8" fill="#f8fafc" stroke="#64748b" stroke-width="1.5"/>
+            <text x="788" y="89" text-anchor="middle" fill="#0f172a" font-family="ui-monospace, monospace" font-size="12" font-weight="700">cits-telemetry</text>
+            <text x="788" y="109" text-anchor="middle" fill="#475569" font-size="11.5">Read-Only Bridge</text>
+            <text x="788" y="127" text-anchor="middle" fill="#64748b" font-family="ui-monospace, monospace" font-size="10.5">uid 2004 · :9100</text>
+            <text x="788" y="145" text-anchor="middle" fill="#64748b" font-family="ui-monospace, monospace" font-size="10">Zero write rights</text>
 
-            <!-- cits-supervisor -->
-            <rect x="192" y="192" width="436" height="68" rx="8" fill="#181510" stroke="#f59e0b" stroke-width="1.8"/>
-            <text x="410" y="216" text-anchor="middle" fill="#f8fafc" font-family="ui-monospace, monospace" font-size="12.5" font-weight="700">cits-supervisor (uid 2001 · SCHED_FIFO 25 · MsgReceivePulse)</text>
-            <text x="410" y="236" text-anchor="middle" fill="#fcd34d" font-size="11">PROCMGR_EVENT_PROCESS_DEATH · 250 ms Hang SIGKILL · Sync Epoch Fence · Storm Lockout</text>
+            <!-- cits-supervisor (wide, generous padding, zero text clipping!) -->
+            <rect x="168" y="208" width="532" height="74" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.8"/>
+            <text x="434" y="233" text-anchor="middle" fill="#0f172a" font-family="ui-monospace, monospace" font-size="12.5" font-weight="700">cits-supervisor  (uid 2001 · SCHED_FIFO 25 · MsgReceivePulse)</text>
+            <text x="434" y="256" text-anchor="middle" fill="#92400e" font-size="10.5">PROCMGR_EVENT_PROCESS_DEATH · 250 ms Hang SIGKILL · Sync Epoch Fence · Storm Lockout</text>
 
-            <line x1="279" y1="192" x2="279" y2="156" stroke="#f59e0b" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#arrA)"/>
-            <text x="218" y="178" fill="#fcd34d" font-family="ui-monospace, monospace" font-size="9.5">posix_spawn</text>
-            <line x1="531" y1="192" x2="531" y2="156" stroke="#f59e0b" stroke-width="1.8" stroke-dasharray="4 3" marker-end="url(#arrA)"/>
-            <text x="540" y="178" fill="#fcd34d" font-family="ui-monospace, monospace" font-size="9.5">/dev/cits/ctl (TimerTimeout)</text>
+            <!-- Supervisor connectors -->
+            <line x1="280" y1="208" x2="280" y2="170" stroke="#475569" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arSlate)"/>
+            <text x="270" y="193" text-anchor="end" fill="#475569" font-family="ui-monospace, monospace" font-size="10">secpol posix_spawn</text>
+            <line x1="579" y1="208" x2="579" y2="170" stroke="#475569" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#arSlate)"/>
+            <text x="589" y="193" text-anchor="start" fill="#475569" font-family="ui-monospace, monospace" font-size="10">/dev/cits/ctl (TimerTimeout)</text>
           </svg>
         </div>
 
         <h2>Mental Model Shift: Linux vs. QNX OS 8.0</h2>
         <table>
-          <thead><tr><th>Concept</th><th>Linux Mental Model</th><th>QNX OS 8.0 Microkernel Mental Model</th></tr></thead>
+          <thead><tr><th>Concept</th><th>Linux Approach</th><th>QNX OS 8.0 Microkernel Approach</th></tr></thead>
           <tbody>
-            <tr><td><strong>OS Architecture</strong></td><td>Monolithic kernel holding drivers, filesystems, and TCP/IP.</td><td>Tiny microkernel (<code>procnto-smp-instr</code>); networking (<code>io-sock</code>), disks, and <code>/dev/cits/*</code> run in isolated user-space processes.</td></tr>
-            <tr><td><strong>Root Privileges</strong></td><td><code>uid 0</code> (root) bypasses most discretionary checks.</td><td>Immutable compiled <code>secpol</code> enforces Mandatory Access Control inside <code>procnto</code> — even <code>uid 0</code> gets <code>EPERM</code>.</td></tr>
-            <tr><td><strong>Real-Time Loop</strong></td><td>Requires <code>PREEMPT_RT</code> kernel patches.</td><td>Native <code>SCHED_FIFO</code> preemption + <code>CLOCK_MONOTONIC</code> pulse timers delivered to a private channel.</td></tr>
-            <tr><td><strong>Crash Blast Radius</strong></td><td>One bug in a shared process kills the whole safety stack.</td><td>MMU traps <code>cits-parser</code> <code>SIGSEGV</code>; <code>cits-advisor</code> stays online at 50 Hz while <code>cits-supervisor</code> respawns a clean parser.</td></tr>
+            <tr><td><strong>Kernel boundary</strong></td><td>Monolithic kernel holding drivers, filesystems, and networking.</td><td>Tiny microkernel (<code>procnto</code>); networking (<code>io-sock</code>), storage, and <code>/dev/cits/*</code> run as isolated user-space processes.</td></tr>
+            <tr><td><strong>Root privileges</strong></td><td>UID 0 bypasses most discretionary permission checks.</td><td>Compiled immutable <code>secpol</code> enforces Mandatory Access Control in <code>procnto</code> — even root gets <code>EPERM</code>.</td></tr>
+            <tr><td><strong>Real-time timing</strong></td><td>Requires <code>PREEMPT_RT</code> kernel patches.</td><td>Native <code>SCHED_FIFO</code> preemption with <code>CLOCK_MONOTONIC</code> pulses delivered directly to a private channel.</td></tr>
+            <tr><td><strong>Fault blast radius</strong></td><td>A parser bug in a shared address space kills the safety core.</td><td>The MMU traps <code>cits-parser</code>; <code>cits-advisor</code> keeps ticking at 50 Hz while <code>cits-supervisor</code> spawns a clean replacement.</td></tr>
           </tbody>
         </table>
 
@@ -331,30 +574,33 @@
         <table>
           <thead><tr><th>Requirement</th><th>Details</th></tr></thead>
           <tbody>
-            <tr><td><strong>Host OS</strong></td><td>Ubuntu 24.04 x86_64 (native Linux or Windows 11 WSL2 with <code>/dev/kvm</code>), ~6 GB free disk</td></tr>
+            <tr><td><strong>Host OS</strong></td><td>Ubuntu 24.04 x86_64 (native Linux or Windows 11 WSL2 with <code>/dev/kvm</code>), ~6 GB disk space</td></tr>
             <tr><td><strong>QNX SDP 8.0</strong></td><td>Free non-commercial <a href="https://qnx.software/en/developers/get-started/qnx-everywhere" target="_blank" rel="noopener">QNX Everywhere</a> license installed at <code>~/qnx800</code></td></tr>
-            <tr><td><strong>Host Tools</strong></td><td><code>cmake</code> &ge;3.20, <code>ninja-build</code>, <code>qemu-system-x86</code>, <code>libboost-dev</code>, <code>libssl-dev</code>, <code>catch2</code>, <code>python3</code></td></tr>
-            <tr><td><strong>Zero-Setup Option</strong></td><td>No SDP installed? Use our interactive <code>secpol</code> probe sandbox in Step 4 and the <a href="../">Live 3D Replay Workbench</a> right in your browser.</td></tr>
+            <tr><td><strong>Host packages</strong></td><td>CMake &ge;3.20, Ninja, QEMU x86_64, Boost dev headers, OpenSSL dev, Catch2 v3, Python 3</td></tr>
+            <tr><td><strong>No SDP right now?</strong></td><td>You can still try every interactive lab in Steps 4–6 and inspect real recorded QNX 8.0 captures in the <a href="../">Live 3D Replay Workbench</a>.</td></tr>
           </tbody>
         </table>
       </section>
 
       <!-- STEP 2 -->
       <section class="step-panel" data-step="1">
-        <div class="kicker">Step 2 · Toolchain ABI &amp; Upstream Open-Source Port</div>
-        <h1>Cross-Compile Boost 1.83 &amp; Port <code>riebl/vanetza</code> to QNX OS 8.0</h1>
-        <p>Before this project, <code>riebl/vanetza</code> (Europe's open-source ETSI C-ITS reference stack) did not build on QNX OS 8.0. We kept our port to just <strong>3 minimal, upstreamable hunks</strong> (<a href="https://github.com/riebl/vanetza/pull/342" target="_blank" rel="noopener"><code>riebl/vanetza#342</code></a>, 10/10 upstream CI green + SonarQube Quality Gate Passed) plus a QNX Ports recipe (<a href="https://github.com/qnx-ports/build-files/pull/365" target="_blank" rel="noopener"><code>qnx-ports/build-files#365</code></a>).</p>
+        <div class="step-eyebrow">Step 2 of 7 · Upstream Open-Source Port</div>
+        <h1>Cross-Compile Boost 1.83 and Port Vanetza to QNX OS 8.0</h1>
 
-        <div class="callout warn">
-          <strong>Three QNX SDP 8.0 Porting Gotchas Solved:</strong><br/>
-          1. Use <code>__QNX__</code> (not deprecated <code>__QNXNTO__</code>) and always define <code>-D_QNX_SOURCE</code> with <code>-std=c++20</code>.<br/>
-          2. <strong>Lock the C++ ABI:</strong> QNX SDP 8.0 ships both GNU <code>libstdc++</code> (<code>gcc_ntox86_64_gpp</code>) and LLVM <code>libc++</code> (<code>_cxx</code>). Mixing them across Boost and Vanetza fails at link/runtime.<br/>
-          3. Link ASN.1 decoder binaries with <code>-N 2048K</code> — QNX's default 512 KiB main thread stack overflows on deep ETSI UPER frames.
+        <p>Before this project, Europe's open-source Car2X stack (<code>riebl/vanetza</code>) did not build on QNX OS 8.0. We kept the port to three small portability fixes — now submitted upstream in <a href="https://github.com/riebl/vanetza/pull/342" target="_blank" rel="noopener">riebl/vanetza#342</a> (passing all 10 upstream CI checks and SonarQube's quality gate) and <a href="https://github.com/qnx-ports/build-files/pull/365" target="_blank" rel="noopener">qnx-ports/build-files#365</a>.</p>
+
+        <div class="aside warn">
+          <strong>Three QNX SDP 8.0 porting rules to keep in mind:</strong>
+          <ol style="margin:6px 0 0;">
+            <li>Use <code>__QNX__</code> (not deprecated <code>__QNXNTO__</code>) and compile with <code>-D_QNX_SOURCE</code> and <code>-std=c++20</code>.</li>
+            <li>Lock every static C++ library to <strong>one</strong> standard library ABI (<code>gcc_ntox86_64_gpp</code> for GNU libstdc++). Never mix it with LLVM libc++ (<code>_cxx</code>).</li>
+            <li>Link ASN.1 decoder binaries with <code>-N 2048K</code> because QNX's default 512 KiB main thread stack overflows on deep ETSI UPER frames.</li>
+          </ol>
         </div>
 
-        <div class="code-label">1. Install host packages, clone QNX-CITS &amp; cross-compile Boost 1.83</div>
+        <div class="code-caption"><span>1. Install host packages, clone the repo, and cross-compile Boost 1.83</span><span class="mono">bash</span></div>
         <div class="code-wrap">
-          <button class="copy-btn">Copy</button>
+          <button class="copy-btn" type="button">Copy</button>
           <pre>sudo apt-get update &amp;&amp; sudo apt-get install -y \
   build-essential cmake ninja-build git curl qemu-system-x86 \
   libboost-dev libboost-date-time-dev libboost-program-options-dev libssl-dev catch2 python3
@@ -383,9 +629,9 @@ EOF
   --prefix="$HOME/qnx-sysroot/usr" install</pre>
         </div>
 
-        <div class="code-label">2. Apply the 3-hunk QNX 8.0 patch &amp; build Vanetza (QNX target + Linux peer)</div>
+        <div class="code-caption"><span>2. Patch and build Vanetza v26.09 for both QNX OS 8.0 and the Linux host peer</span><span class="mono">bash</span></div>
         <div class="code-wrap">
-          <button class="copy-btn">Copy</button>
+          <button class="copy-btn" type="button">Copy</button>
           <pre>cd ~/qnx-cits
 git clone https://github.com/riebl/vanetza.git ~/src/vanetza
 git -C ~/src/vanetza checkout 12eb84d
@@ -400,7 +646,7 @@ cmake -S ~/src/vanetza -B ~/build/vanetza-qnx -G Ninja \
 cmake --build ~/build/vanetza-qnx -j"$(nproc)"
 cmake --install ~/build/vanetza-qnx --prefix "$HOME/qnx-sysroot/usr"
 
-# Build Linux Vanetza static libs (enables cits_peer, cits_workbench &amp; 5k decoder fuzzing)
+# Build Linux host static libs (enables cits_peer, cits_workbench &amp; decoder fuzzing)
 cmake -S ~/src/vanetza -B ~/build/vanetza-linux -G Ninja \
   -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DBUILD_SOCKTAP=OFF \
   -DBUILD_TESTS=OFF -DVANETZA_WITH_OPENSSL=ON -DVANETZA_WITH_GEOGRAPHICLIB=OFF
@@ -409,15 +655,15 @@ cmake --build ~/build/vanetza-linux -j"$(nproc)"
 file ~/build/vanetza-qnx/tests/GTest_Router</pre>
         </div>
 
-        <div class="code-label">Expected output</div>
-        <pre class="expected">.../GTest_Router: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2</pre>
+        <div class="code-caption"><span>Expected verification output</span></div>
+        <pre class="output">.../GTest_Router: ELF 64-bit LSB pie executable, x86-64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2</pre>
 
         <div class="quiz" id="abi-quiz">
-          <strong>Knowledge Check #1:</strong> Why do we explicitly pass <code>-Vgcc_ntox86_64_gpp</code> for Boost, Vanetza, and QNX-CITS, and link <code>cits-parser</code> with <code>-N 2048K</code>?
+          <div class="quiz-q">Check your understanding: Why do we lock every library to <code>gcc_ntox86_64_gpp</code> and link <code>cits-parser</code> with <code>-N 2048K</code>?</div>
           <div class="q-opts">
-            <button class="q-opt" data-ok="0">QNX SDP 8.0 only supports C99 unless <code>-N 2048K</code> enables C++20 mode.</button>
-            <button class="q-opt" data-ok="1">Locking <code>_gpp</code> prevents GNU <code>libstdc++</code> / LLVM <code>libc++</code> ABI mismatches, and <code>-N 2048K</code> prevents QNX's 512 KiB default stack from overflowing on deep ASN.1 UPER frames.</button>
-            <button class="q-opt" data-ok="0"><code>-N 2048K</code> allocates 2 MiB of shared memory between <code>cits-parser</code> and <code>cits-advisor</code>.</button>
+            <button class="q-opt" type="button" data-ok="0">QNX SDP 8.0 only supports C99 unless <code>-N 2048K</code> turns on C++20.</button>
+            <button class="q-opt" type="button" data-ok="1">Locking <code>_gpp</code> avoids mixing GNU libstdc++ and LLVM libc++ ABIs, and <code>-N 2048K</code> prevents QNX's 512 KiB default stack from overflowing on deep ASN.1 frames.</button>
+            <button class="q-opt" type="button" data-ok="0"><code>-N 2048K</code> creates a 2 MiB shared memory buffer between the parser and advisor.</button>
           </div>
           <div class="q-feedback"></div>
         </div>
@@ -425,21 +671,24 @@ file ~/build/vanetza-qnx/tests/GTest_Router</pre>
 
       <!-- STEP 3 -->
       <section class="step-panel" data-step="2">
-        <div class="kicker">Step 3 · Zero-Allocation Safety Core</div>
-        <h1>The 96-Byte CRC-32C IPC Airlock &amp; Fail-Conservative FSM</h1>
-        <p><code>cits-parser</code> never shares heap pointers or shared memory with <code>cits-advisor</code>. Decoded ETSI CAM/DENM messages cross the microkernel exclusively as fixed <strong>96-byte <code>CitsEventEnvelope</code></strong> structs (<code>include/cits/ipc_contract.hpp</code>) via synchronous <code>devctl()</code> on <code>/dev/cits/ingest</code>.</p>
+        <div class="step-eyebrow">Step 3 of 7 · Zero-Allocation Safety Core</div>
+        <h1>The 96-Byte Checksummed IPC Airlock</h1>
 
-        <div class="byte-strip">
-          <div class="byte-cell"><strong>0..7 B</strong><span>Magic 0x43495453 + Version + Valid Mask</span></div>
-          <div class="byte-cell"><strong>8..23 B</strong><span>Monotonic Epoch + Seq No + QNX rx_mono_ns</span></div>
-          <div class="byte-cell"><strong>24..55 B</strong><span>ETSI Timestamp + StationID + WGS-84 + Kinematics</span></div>
-          <div class="byte-cell"><strong>56..91 B</strong><span>DENM ActionID + Cause/SubCause + Role + SigStatus</span></div>
-          <div class="byte-cell"><strong>92..95 B</strong><span>Hardware-style CRC-32C Checksum</span></div>
+        <p>Untrusted wireless frames never enter the safety core directly. After decoding a CAM or DENM, the sandboxed parser packs validated integers into a fixed 96-byte <code>CitsEventEnvelope</code> struct (defined in <code>include/cits/ipc_contract.hpp</code>) and sends it synchronously via <code>devctl()</code> to <code>/dev/cits/ingest</code>.</p>
+
+        <div class="wire-bar" aria-label="96-byte CitsEventEnvelope layout">
+          <div class="wire-seg"><strong>Bytes 0–7</strong><span>Magic 0x43495453, version, field valid mask</span></div>
+          <div class="wire-seg"><strong>Bytes 8–23</strong><span>Monotonic epoch, seq_no, QNX rx_mono_ns</span></div>
+          <div class="wire-seg"><strong>Bytes 24–55</strong><span>ETSI timestamp, StationID, WGS-84 pose &amp; speed</span></div>
+          <div class="wire-seg"><strong>Bytes 56–91</strong><span>DENM ActionID, cause/sub-cause, vehicle role</span></div>
+          <div class="wire-seg crc"><strong>Bytes 92–95</strong><span>CRC-32C integrity checksum</span></div>
         </div>
 
-        <div class="code-label">Run the full host safety verification suite (no QNX SDP required)</div>
+        <p>Inside <code>cits-advisor</code>, the safety finite-state machine compiles with <code>-fno-exceptions -fno-rtti</code> and uses static fixed-capacity tables (32 stations, 16 hazards, 32 cancellation tombstones). You can verify zero heap allocations and 100,000 bit-flip fuzz cases directly on a Linux host without even needing QNX SDP:</p>
+
+        <div class="code-caption"><span>Run the host safety verification suite</span><span class="mono">bash</span></div>
         <div class="code-wrap">
-          <button class="copy-btn">Copy</button>
+          <button class="copy-btn" type="button">Copy</button>
           <pre>cmake -S . -B build-host-noasan -G Ninja -DCITS_ENABLE_SANITIZERS=OFF -DCMAKE_BUILD_TYPE=Release
 cmake --build build-host-noasan -j"$(nproc)"
 ctest --test-dir build-host-noasan --output-on-failure
@@ -447,26 +696,27 @@ ctest --test-dir build-host-noasan --output-on-failure
 ./build-host-noasan/cits_fuzz_harness 100000</pre>
         </div>
 
-        <div class="code-label">Expected output</div>
-        <pre class="expected">100% tests passed, 0 tests failed out of 4
+        <div class="code-caption"><span>Expected output</span></div>
+        <pre class="output">100% tests passed, 0 tests failed out of 4
 ZERO_ALLOC_PASS ticks=1000 ingests=10000 violations=0
 FUZZ_PASS iterations=100000 accepted=0 rejected=100000</pre>
 
-        <div class="callout warn">
-          <strong>Fail-Conservative Invariant:</strong> During a parser crash or timeout (&gt;250 ms), <code>cits-advisor</code> <em>never</em> downgrades an active braking or emergency advisory to <code>CLEAR_NOMINAL</code>. Urgent hazards stay latched as <code>UNVERIFIED_HOLD</code> (preserving distance, TTC, and closing speed) until a fresh epoch-stamped frame arrives from the respawned parser.
+        <div class="aside warn">
+          <strong>Fail-conservative hold rule:</strong> Whenever the parser crashes or goes silent for more than 250 ms, the safety advisor never downgrades an active brake or emergency alert to "road clear." It holds the active hazard (including distance, TTC, and closing speed) until a fresh epoch-verified frame arrives.
         </div>
       </section>
 
       <!-- STEP 4 -->
       <section class="step-panel" data-step="3">
-        <div class="kicker">Step 4 · QNX OS 8.0 Security Policy (secpol)</div>
-        <h1>Compiled Immutable <code>secpol</code> &amp; Interactive Kernel Probe Sandbox</h1>
-        <p>Unlike discretionary Unix permissions where <code>root</code> bypasses checks, QNX 8.0 compiles <code>secpol/cits_rules.secpol</code> into an immutable kernel policy (<code>mkqnximage --secpol=secure</code>). Even an SSH <code>root</code> shell (<code>user_root_t</code>) gets <code>EPERM</code> attempting to impersonate <code>cits-advisor</code> or hijack <code>/dev/cits/ingest</code>.</p>
+        <div class="step-eyebrow">Step 4 of 7 · Mandatory Access Control</div>
+        <h1>Immutable QNX Security Policy and Breakout Probes</h1>
 
-        <div class="code-label">Key rules from secpol/cits_rules.secpol</div>
+        <p>On a traditional Unix system, a compromised root shell bypasses file permissions. On QNX OS 8.0, <code>secpolcompile</code> compiles <code>secpol/cits_rules.secpol</code> into an immutable kernel policy (<code>mkqnximage --secpol=secure</code>) enforced inside <code>procnto</code> itself.</p>
+
+        <div class="code-caption"><span>Core mount and ACL rules from secpol/cits_rules.secpol</span><span class="mono">secpol</span></div>
         <div class="code-wrap">
-          <button class="copy-btn">Copy</button>
-          <pre># ONLY cits_advisor_t may attach /dev/cits/*; all 6 nodes owned 2003:2003 with POSIX ACLs
+          <button class="copy-btn" type="button">Copy</button>
+          <pre># Only cits_advisor_t may mount /dev/cits/*; all 6 nodes owned 2003:2003 with POSIX ACLs
 allow_attach cits_advisor_t {
     /dev/cits/state  /dev/cits/stations  /dev/cits/metrics
     /dev/cits/ingest /dev/cits/ctl       /dev/cits/ego
@@ -476,34 +726,41 @@ mount_point 2003:2003 { u::rw g::r o::0 u:2001:rw }         /dev/cits/ctl;
 mount_point 2003:2003 { u::rw g::r o::0 u:2005:w u:0:rw }   /dev/cits/ego;</pre>
         </div>
 
-        <!-- INTERACTIVE LIVE-CAPTURED SECPOL PROBE PLAYGROUND -->
-        <div class="playground" id="secpol-playground">
-          <div class="pg-head">
-            <strong>Interactive QNX OS 8.0 <code>secpol</code> Breakout Probe Lab</strong>
-            <span class="pg-badge">VERIFIED LIVE OUTPUT · POLICY 0xD0C05808</span>
+        <div class="lab-widget" id="secpol-playground">
+          <div class="lw-head">
+            <span class="lw-title">Interactive Breakout Probe Inspector</span>
+            <span class="lw-badge">Captured Live · Policy 0xD0C05808</span>
           </div>
-          <p style="font-size:12.5px;margin-bottom:10px;color:#a1a1aa;">Click any forbidden action below to inspect the exact kernel response captured live on QNX OS 8.0 (<code>docs/evidence/live-qnx-verification.txt</code> &amp; <code>adversarial-full-audit.txt</code>):</p>
-          <div class="pg-btns">
-            <button class="pg-btn active" data-probe="root_adv">root: on -T cits_advisor_t</button>
-            <button class="pg-btn" data-probe="root_hijack">root: hijack /dev/cits/ingest</button>
-            <button class="pg-btn" data-probe="root_chmod">root: chmod 000 /dev/cits/ingest</button>
-            <button class="pg-btn" data-probe="adv_net">cits-advisor: socket(AF_INET)</button>
-            <button class="pg-btn" data-probe="parser_ksh">cits-parser: posix_spawn(ksh)</button>
-            <button class="pg-btn" data-probe="parser_disk">cits-parser: write /data/pwn</button>
-          </div>
-          <div class="pg-term" id="pg-output">
-            <div class="pg-cmd" id="pg-cmd">root@qnx8:~# on -T cits_advisor_t /proc/boot/cits-advisor --probe-impostor</div>
-            <div class="pg-err" id="pg-err">on: Operation not permitted (/proc/boot/cits-advisor)   [rc=1, EPERM]</div>
-            <div class="pg-why" id="pg-why"><strong>Why procnto blocked it:</strong> Because <code>cits-supervisor</code> launches at boot from <code>post_start.custom</code>, SSH <code>user_root_t</code> was stripped of <code>settypeid:cits_advisor_t</code>. Even UID 0 cannot enter the safety domain.</div>
+          <div class="lw-body">
+            <p style="font-size:13.5px;margin-bottom:12px;">Select any forbidden operation below to inspect the exact kernel response recorded on QNX OS 8.0 (from <code>docs/evidence/live-qnx-verification.txt</code>):</p>
+            <div class="probe-grid">
+              <button class="probe-btn active" type="button" data-probe="root_adv">root → on -T cits_advisor_t</button>
+              <button class="probe-btn" type="button" data-probe="root_hijack">root → hijack /dev/cits/ingest</button>
+              <button class="probe-btn" type="button" data-probe="root_chmod">root → chmod 000 ingest</button>
+              <button class="probe-btn" type="button" data-probe="adv_net">advisor → socket(AF_INET)</button>
+              <button class="probe-btn" type="button" data-probe="parser_ksh">parser → posix_spawn(ksh)</button>
+              <button class="probe-btn" type="button" data-probe="parser_disk">parser → write /data/pwn</button>
+            </div>
+            <div class="term-win">
+              <div class="term-bar">
+                <div class="term-dots"><i></i><i></i><i></i></div>
+                <span>qnx8-kvm · secpol 0xd0c05808 (immutable)</span>
+              </div>
+              <div class="term-body">
+                <div class="term-cmd" id="pg-cmd">root@qnx8:~# on -T cits_advisor_t /proc/boot/cits-advisor --probe-impostor</div>
+                <div class="term-out" id="pg-err">on: Operation not permitted (/proc/boot/cits-advisor)   [rc=1, EPERM]</div>
+              </div>
+            </div>
+            <div class="lw-explain" id="pg-why"><strong>Why procnto blocked it:</strong> Because <code>cits-supervisor</code> launches at boot from <code>post_start.custom</code>, SSH <code>user_root_t</code> was stripped of <code>settypeid:cits_advisor_t</code>. Even UID 0 cannot transition into the safety domain.</div>
           </div>
         </div>
 
         <div class="quiz" id="secpol-quiz">
-          <strong>Knowledge Check #2:</strong> What happens if a compromised <code>cits-parser</code> (or even an SSH <code>root</code> shell) calls <code>resmgr_attach("/dev/cits/ingest")</code>?
+          <div class="quiz-q">Check your understanding: What happens if a compromised parser — or even an SSH root shell — calls <code>resmgr_attach("/dev/cits/ingest")</code>?</div>
           <div class="q-opts">
-            <button class="q-opt" data-ok="0">Root succeeds because UID 0 overrides resource-manager path ownership.</button>
-            <button class="q-opt" data-ok="1">Both fail with <code>EPERM (Operation not permitted)</code> enforced inside <code>procnto</code> by <code>allow_attach cits_advisor_t</code>.</button>
-            <button class="q-opt" data-ok="0">Only <code>cits-parser</code> is blocked; <code>user_root_t</code> can register the path.</button>
+            <button class="q-opt" type="button" data-ok="0">Root succeeds because UID 0 overrides resource-manager path ownership.</button>
+            <button class="q-opt" type="button" data-ok="1">Both fail with Operation not permitted (EPERM), enforced inside procnto by <code>allow_attach cits_advisor_t</code>.</button>
+            <button class="q-opt" type="button" data-ok="0">Only the parser is blocked; root can register an impostor handler.</button>
           </div>
           <div class="q-feedback" id="quiz-fb"></div>
         </div>
@@ -511,18 +768,20 @@ mount_point 2003:2003 { u::rw g::r o::0 u:2005:w u:0:rw }   /dev/cits/ego;</pre>
 
       <!-- STEP 5 -->
       <section class="step-panel" data-step="4">
-        <div class="kicker">Step 5 · Single-Reactor Pulse Supervision</div>
-        <h1>Epoch Fencing, Hang Detection &amp; Crash-Storm Lockout</h1>
-        <p>In QNX 8.0, <code>cits-supervisor</code> registers with <code>procmgr_event_notify_add(PROCMGR_EVENT_PROCESS_DEATH)</code> and runs a single <code>MsgReceivePulse()</code> reactor (zero blocking <code>waitpid()</code> deadlocks). When <code>cits-parser</code> dies with <code>SIGSEGV</code>:</p>
-        <ul>
-          <li><strong>Step A:</strong> Supervisor receives the kernel death pulse and reaps via non-blocking <code>waitpid(-1, &amp;st, WNOHANG)</code>.</li>
-          <li><strong>Step B:</strong> Supervisor sends a <code>TimerTimeout</code>-bounded synchronous <code>devctl(/dev/cits/ctl, EPOCH_ADVANCE)</code> to <code>cits-advisor</code> and waits for ACK <em>before</em> spawning — guaranteeing zero race conditions with stale frames.</li>
-          <li><strong>Step C:</strong> Supervisor spawns a fresh <code>cits-parser --epoch N+1</code> via <code>secpol_posix_spawnattr_settypeid()</code> + <code>posix_spawnattr_setcred()</code> (<strong>2.98 ms</strong> spawn dispatch; <strong>16.44 ms median</strong> end-to-end fault-to-first-valid-frame across 20 live QNX trials).</li>
-        </ul>
-        <div class="code-label">Key QNX 8.0 channel flags in src/advisor/main.cpp</div>
+        <div class="step-eyebrow">Step 5 of 7 · Fault Supervision</div>
+        <h1>Single-Reactor Pulse Supervision and Epoch Fencing</h1>
+
+        <p>Inside <code>src/supervisor/main.cpp</code>, the supervisor runs a single <code>MsgReceivePulse()</code> event loop combining kernel child-death pulses (<code>PROCMGR_EVENT_PROCESS_DEATH</code>) with a 100 ms watchdog timer. This avoids blocking <code>waitpid()</code> deadlocks and guarantees deterministic recovery:</p>
+        <ol>
+          <li><strong>Reap cleanly:</strong> On a death pulse, call non-blocking <code>waitpid(-1, &amp;st, WNOHANG)</code>.</li>
+          <li><strong>Fence before spawning:</strong> Send a <code>TimerTimeout</code>-bounded <code>devctl(/dev/cits/ctl, EPOCH_ADVANCE)</code> and wait for the advisor's ACK <em>before</em> spawning the replacement — preventing any race with late packets from the dead process.</li>
+          <li><strong>Respawn in its sandbox:</strong> Launch the new parser with <code>secpol_posix_spawnattr_settypeid()</code> and <code>posix_spawnattr_setcred()</code> so it starts directly as UID 2002 under <code>cits_parser_t</code>.</li>
+        </ol>
+
+        <div class="code-caption"><span>Server-side channel flags in src/advisor/main.cpp</span><span class="mono">cpp</span></div>
         <div class="code-wrap">
-          <button class="copy-btn">Copy</button>
-          <pre>// NEVER confuse _NTO_CHF_DISCONNECT (server side) with _NTO_CHF_COID_DISCONNECT (client side)!
+          <button class="copy-btn" type="button">Copy</button>
+          <pre>// Use _NTO_CHF_DISCONNECT for server channels (never client-side _NTO_CHF_COID_DISCONNECT)
 const unsigned ch_flags = _NTO_CHF_FIXED_PRIORITY
                         | _NTO_CHF_DISCONNECT
                         | _NTO_CHF_UNBLOCK;
@@ -530,75 +789,79 @@ const int chid = ::ChannelCreate(ch_flags);
 dispatch_t* dpp = ::dispatch_create_channel(chid, DISPATCH_FLAG_NOLOCK);</pre>
         </div>
 
-        <div class="viz-box" id="fault-viz">
-          <div class="pg-head">
-            <strong>Interactive QNX OS 8.0 Fault-Isolation &amp; Epoch-Fencing Visualizer</strong>
-            <span class="pg-badge" id="viz-status">NOMINAL · EPOCH 1 · 50 HZ</span>
+        <div class="lab-widget" id="fault-viz">
+          <div class="lw-head">
+            <span class="lw-title">Interactive Fault-Recovery Timeline</span>
+            <span class="lw-badge" id="viz-status">NOMINAL · EPOCH 1 · 50 HZ</span>
           </div>
-          <p style="font-size:12.5px;margin-bottom:10px;color:#a1a1aa;">Trigger any of the 3 verified QNX fault classes to watch the kernel pulse, synchronous epoch fence, fail-conservative hold, and Monolith A/B contrast step by step:</p>
-          <div class="viz-ctrl">
-            <button class="viz-btn danger" data-fsim="sigsegv">▶ Inject SIGSEGV (Fast Path)</button>
-            <button class="viz-btn warn" data-fsim="hang">▶ Inject 250 ms Hang (SIGKILL)</button>
-            <button class="viz-btn warn" data-fsim="storm">▶ 5× Crash Storm (Lockout + Auto-Heal)</button>
-            <button class="viz-btn" data-fsim="reset">↺ Reset</button>
+          <div class="lw-body">
+            <p style="font-size:13.5px;margin-bottom:12px;">Trigger each fault class below to step through the exact QNX OS 8.0 recovery path alongside the single-process Monolith baseline:</p>
+            <div class="sim-bar">
+              <button class="sim-btn" type="button" data-fsim="sigsegv">Inject SIGSEGV</button>
+              <button class="sim-btn" type="button" data-fsim="hang">Inject 250 ms Hang</button>
+              <button class="sim-btn" type="button" data-fsim="storm">5× Crash Storm</button>
+              <button class="sim-btn" type="button" data-fsim="reset">Reset</button>
+            </div>
+            <div class="sim-canvas">
+              <svg viewBox="0 0 820 242" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Interactive QNX fault recovery sequence diagram">
+                <defs>
+                  <marker id="vBlue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#0052CC"/></marker>
+                  <marker id="vSlate" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#475569"/></marker>
+                </defs>
+
+                <!-- Parser -->
+                <rect id="v-parser-box" x="16" y="18" width="212" height="84" rx="8" fill="#eff6ff" stroke="#0052CC" stroke-width="1.8"/>
+                <text x="122" y="44" text-anchor="middle" fill="#0f172a" font-family="ui-monospace, monospace" font-size="13" font-weight="700">cits-parser</text>
+                <text id="v-parser-sub" x="122" y="65" text-anchor="middle" fill="#0052CC" font-family="ui-monospace, monospace" font-size="11">ONLINE · Ep 1 · PID 372759</text>
+                <text x="122" y="86" text-anchor="middle" fill="#64748b" font-family="ui-monospace, monospace" font-size="10">uid 2002 · W^X Sandbox</text>
+
+                <!-- IPC arrow -->
+                <line x1="228" y1="60" x2="328" y2="60" stroke="#0052CC" stroke-width="1.8" marker-end="url(#vBlue)"/>
+                <text x="278" y="48" text-anchor="middle" fill="#64748b" font-family="ui-monospace, monospace" font-size="10">96B IPC</text>
+
+                <!-- Advisor -->
+                <rect id="v-adv-box" x="332" y="18" width="234" height="84" rx="8" fill="#f0fdf4" stroke="#15803D" stroke-width="2"/>
+                <text x="449" y="44" text-anchor="middle" fill="#0f172a" font-family="ui-monospace, monospace" font-size="13" font-weight="700">cits-advisor (50 Hz)</text>
+                <text id="v-adv-sub" x="449" y="65" text-anchor="middle" fill="#15803D" font-family="ui-monospace, monospace" font-size="11">BRAKE_ADVISORY · miss 0</text>
+                <text x="449" y="86" text-anchor="middle" fill="#475569" font-family="ui-monospace, monospace" font-size="10">gen 1 · 0 heap · No net</text>
+
+                <!-- Monolith -->
+                <rect id="v-mono-box" x="594" y="18" width="210" height="84" rx="8" fill="#f8fafc" stroke="#15803D" stroke-width="1.6"/>
+                <text x="699" y="44" text-anchor="middle" fill="#0f172a" font-family="ui-monospace, monospace" font-size="12.5" font-weight="700">A/B Monolith</text>
+                <text id="v-mono-sub" x="699" y="65" text-anchor="middle" fill="#15803D" font-family="ui-monospace, monospace" font-size="11">ALIVE · 50 Hz</text>
+                <text x="699" y="86" text-anchor="middle" fill="#64748b" font-family="ui-monospace, monospace" font-size="10">Single process baseline</text>
+
+                <!-- Supervisor -->
+                <rect id="v-sup-box" x="16" y="152" width="440" height="72" rx="8" fill="#fffbeb" stroke="#d97706" stroke-width="1.6"/>
+                <text x="236" y="177" text-anchor="middle" fill="#0f172a" font-family="ui-monospace, monospace" font-size="12.5" font-weight="700">cits-supervisor (MsgReceivePulse)</text>
+                <text id="v-sup-sub" x="236" y="201" text-anchor="middle" fill="#92400e" font-family="ui-monospace, monospace" font-size="11">Watching PROCMGR_EVENT_PROCESS_DEATH + 100 ms timer</text>
+
+                <!-- Connectors -->
+                <line x1="122" y1="102" x2="122" y2="152" stroke="#475569" stroke-width="1.5" stroke-dasharray="4 3"/>
+                <line x1="395" y1="152" x2="395" y2="106" stroke="#475569" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#vSlate)"/>
+                <text x="406" y="132" fill="#64748b" font-family="ui-monospace, monospace" font-size="10">/dev/cits/ctl</text>
+
+                <!-- Moving event badge -->
+                <circle id="v-bead" cx="278" cy="60" r="6" fill="#0052CC"/>
+                <rect x="210" y="114" width="144" height="22" rx="11" fill="#eff6ff" stroke="#bfdbfe"/>
+                <text id="v-bead-lbl" x="282" y="129" text-anchor="middle" fill="#0052CC" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700">Nominal 96B IPC</text>
+
+                <!-- Heartbeat comparison box -->
+                <rect x="480" y="152" width="324" height="72" rx="8" fill="#0f172a"/>
+                <text x="498" y="177" fill="#4ade80" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" id="v-hb-qnx">CH1 QNX-CITS : 50 Hz PULSING (0 miss)</text>
+                <text x="498" y="204" fill="#7dd3fc" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700" id="v-hb-mono">CH2 MONOLITH : 50 Hz ALIVE</text>
+              </svg>
+            </div>
+            <div class="sim-narration" id="viz-log">Ready. Select a fault scenario above to trace how QNX OS 8.0 contains it without dropping a safety deadline.</div>
           </div>
-          <div class="viz-svg-wrap">
-            <svg viewBox="0 0 820 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Interactive QNX microkernel fault recovery visualizer">
-              <defs>
-                <marker id="vArrB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#38bdf8"/></marker>
-                <marker id="vArrA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#f59e0b"/></marker>
-              </defs>
-              <!-- Parser -->
-              <rect id="v-parser-box" x="18" y="20" width="214" height="82" rx="8" fill="#0f1826" stroke="#38bdf8" stroke-width="2"/>
-              <text x="125" y="45" text-anchor="middle" fill="#f8fafc" font-family="ui-monospace, monospace" font-size="13" font-weight="700">cits-parser</text>
-              <text id="v-parser-sub" x="125" y="66" text-anchor="middle" fill="#7dd3fc" font-family="ui-monospace, monospace" font-size="11">ONLINE · Ep 1 · PID 372759</text>
-              <text x="125" y="86" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="10">uid 2002 · W^X Sandbox</text>
-
-              <!-- 96B IPC pipe -->
-              <line id="v-ipc-line" x1="232" y1="61" x2="338" y2="61" stroke="#38bdf8" stroke-width="2" marker-end="url(#vArrB)"/>
-              <text x="285" y="50" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="10">96B CRC-32C</text>
-
-              <!-- Advisor -->
-              <rect id="v-adv-box" x="342" y="20" width="230" height="82" rx="8" fill="#0b1e16" stroke="#22c55e" stroke-width="2"/>
-              <text x="457" y="45" text-anchor="middle" fill="#f8fafc" font-family="ui-monospace, monospace" font-size="13" font-weight="700">cits-advisor (50 Hz)</text>
-              <text id="v-adv-sub" x="457" y="66" text-anchor="middle" fill="#86efac" font-family="ui-monospace, monospace" font-size="11">BRAKE_ADVISORY · miss 0</text>
-              <text id="v-adv-meta" x="457" y="86" text-anchor="middle" fill="#4ade80" font-family="ui-monospace, monospace" font-size="10">gen 1 · 0 heap · NO NET</text>
-
-              <!-- A/B Monolith -->
-              <rect id="v-mono-box" x="602" y="20" width="200" height="82" rx="8" fill="#13161e" stroke="#22c55e" stroke-width="1.8"/>
-              <text x="702" y="45" text-anchor="middle" fill="#f8fafc" font-family="ui-monospace, monospace" font-size="12.5" font-weight="700">A/B Monolith (1 Proc)</text>
-              <text id="v-mono-sub" x="702" y="68" text-anchor="middle" fill="#86efac" font-family="ui-monospace, monospace" font-size="11">ALIVE · 50 Hz</text>
-              <text id="v-mono-meta" x="702" y="88" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="10">No microkernel boundary</text>
-
-              <!-- Supervisor -->
-              <rect id="v-sup-box" x="125" y="142" width="350" height="68" rx="8" fill="#17140e" stroke="#f59e0b" stroke-width="1.8"/>
-              <text x="300" y="167" text-anchor="middle" fill="#f8fafc" font-family="ui-monospace, monospace" font-size="12.5" font-weight="700">cits-supervisor (MsgReceivePulse)</text>
-              <text id="v-sup-sub" x="300" y="190" text-anchor="middle" fill="#fcd34d" font-family="ui-monospace, monospace" font-size="11">Watching PROCMGR_EVENT_PROCESS_DEATH + 100ms timer</text>
-
-              <!-- Supervisor <-> Parser & Advisor arrows -->
-              <line x1="170" y1="102" x2="170" y2="142" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="4 3"/>
-              <line x1="420" y1="142" x2="420" y2="102" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#vArrA)"/>
-              <text x="486" y="126" fill="#fcd34d" font-family="ui-monospace, monospace" font-size="10">/dev/cits/ctl</text>
-
-              <!-- Animated kernel pulse bead -->
-              <circle id="v-bead" cx="285" cy="61" r="6" fill="#38bdf8" opacity="0.95"/>
-              <text id="v-bead-lbl" x="285" y="126" text-anchor="middle" fill="#38bdf8" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700">Nominal 96B IPC</text>
-
-              <!-- Live heartbeat summary strip bottom-right -->
-              <rect x="510" y="142" width="292" height="68" rx="8" fill="#0b0e14" stroke="#262e3d"/>
-              <text x="524" y="164" fill="#22c55e" font-family="ui-monospace, monospace" font-size="11" font-weight="700" id="v-hb-qnx">CH1 QNX-CITS : 50 Hz PULSING (0 miss)</text>
-              <text x="524" y="191" fill="#38bdf8" font-family="ui-monospace, monospace" font-size="11" font-weight="700" id="v-hb-mono">CH2 MONOLITH : 50 Hz ALIVE</text>
-            </svg>
-          </div>
-          <div class="viz-log" id="viz-log">Ready. Click any fault button above to animate the exact QNX OS 8.0 recovery sequence.</div>
         </div>
 
         <div class="quiz" id="epoch-quiz">
-          <strong>Knowledge Check #3:</strong> What happens if a persistent attacker crashes <code>cits-parser</code> 5 times within 10 seconds?
+          <div class="quiz-q">Check your understanding: What happens if a persistent attacker crashes <code>cits-parser</code> 5 times within 10 seconds?</div>
           <div class="q-opts">
-            <button class="q-opt" data-ok="0"><code>cits-supervisor</code> respawns it in an infinite tight loop, starving the 50 Hz safety core.</button>
-            <button class="q-opt" data-ok="1"><code>cits-supervisor</code> enters <code>DEGRADED_LOCKED_OUT</code> for an 8 s cooldown (blocking all parser ingests while <code>cits-advisor</code> keeps ticking at 50 Hz), then auto-heals cleanly.</button>
-            <button class="q-opt" data-ok="0"><code>cits-advisor</code> immediately reports <code>CLEAR_NOMINAL</code> so the dashboard stays green.</button>
+            <button class="q-opt" type="button" data-ok="0">The supervisor respawns it in an infinite tight loop, starving the 50 Hz safety core.</button>
+            <button class="q-opt" type="button" data-ok="1">The supervisor enters DEGRADED_LOCKED_OUT for an 8 s cooldown (while the advisor keeps ticking at 50 Hz and holding hazards), then auto-heals cleanly.</button>
+            <button class="q-opt" type="button" data-ok="0">The safety advisor switches to CLEAR_NOMINAL so the dashboard stays green.</button>
           </div>
           <div class="q-feedback" id="epoch-quiz-fb"></div>
         </div>
@@ -606,75 +869,88 @@ dispatch_t* dpp = ::dispatch_create_channel(chid, DISPATCH_FLAG_NOLOCK);</pre>
 
       <!-- STEP 6 -->
       <section class="step-panel" data-step="5">
-        <div class="kicker">Step 6 · Live Verification, 30-Fault Campaign &amp; Troubleshooting</div>
-        <h1>Prove It Under Fire on Live QNX OS 8.0</h1>
-        <p>Build the QNX 8.0 binaries, compile the immutable-<code>secpol</code> QEMU image, boot, and run both the L3/L4/L5 verification suite and our reproducible 30-fault statistical campaign (20 isolated <code>SIGSEGV</code> + 5 isolated 250 ms hang <code>SIGKILL</code> + 5-crash storm lockout &amp; 8 s auto-heal):</p>
+        <div class="step-eyebrow">Step 6 of 7 · Live QNX 8.0 Verification</div>
+        <h1>Run Live Proofs and the 30-Fault Statistical Campaign</h1>
+
+        <p>Build the QNX 8.0 binaries, assemble the immutable-<code>secpol</code> QEMU image, boot, and run both the L3/L4/L5 verification script and our reproducible 30-fault campaign:</p>
+
+        <div class="code-caption"><span>Build, boot, verify, and launch the live 60 Hz Workbench</span><span class="mono">bash</span></div>
         <div class="code-wrap">
-          <button class="copy-btn">Copy</button>
+          <button class="copy-btn" type="button">Copy</button>
           <pre>source ~/qnx800/qnxsdp-env.sh
 cmake -S . -B build-qnx -G Ninja -DCMAKE_TOOLCHAIN_FILE=cmake/qnx800-x86_64.cmake -DCMAKE_BUILD_TYPE=Release -DCITS_BUILD_TESTS=OFF
 cmake --build build-qnx -j"$(nproc)"
 
 ./host/scripts/qnx_vm.sh build-image
 ./host/scripts/qnx_vm.sh up
-./host/scripts/qnx_vm.sh verify                 # L3/L4/L5 live assertions
-python3 host/scripts/fault_campaign.py          # 30-fault statistical campaign
-./build-host-noasan/cits_workbench --port 8080 --repo .   # Open http://127.0.0.1:8080</pre>
+./host/scripts/qnx_vm.sh verify
+python3 host/scripts/fault_campaign.py
+
+# Launch live 60 Hz 3D Workbench at http://127.0.0.1:8080
+./build-host-noasan/cits_workbench --port 8080 --repo .</pre>
         </div>
 
-        <div class="viz-box" id="campaign-chart">
-          <div class="pg-head">
-            <strong>Measured 30-Fault Live QNX OS 8.0 Recovery Distribution</strong>
-            <span class="pg-badge">SOURCE: docs/evidence/fault-campaign-qnx8.txt</span>
+        <div class="lab-widget" id="campaign-chart">
+          <div class="lw-head">
+            <span class="lw-title">Measured Live QNX OS 8.0 Recovery Latency (20 Isolated SIGSEGV Trials)</span>
+            <span class="lw-badge">docs/evidence/fault-campaign-qnx8.txt</span>
           </div>
-          <div class="chart-pills">
-            <span class="cpill">20/20 SIGSEGV · <strong>16.44 ms</strong> median</span>
-            <span class="cpill">5/5 Hang SIGKILL · <strong>93.49 ms</strong> median</span>
-            <span class="cpill">5× Storm Lockout · <strong>8.06 s</strong> auto-heal</span>
-            <span class="cpill"><strong>0</strong> missed deadlines / 13,671 ticks</span>
+          <div class="lw-body">
+            <div class="stat-strip">
+              <div class="stat-box"><span>SIGSEGV Median</span><strong>16.44 ms</strong></div>
+              <div class="stat-box"><span>Hang SIGKILL (5/5)</span><strong>93.49 ms</strong></div>
+              <div class="stat-box"><span>Storm Auto-Heal</span><strong>8.06 s</strong></div>
+              <div class="stat-box"><span>Missed Deadlines</span><strong>0 / 13,671</strong></div>
+            </div>
+            <div class="sim-canvas">
+              <svg id="sigsegv-svg" viewBox="0 0 820 222" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Bar chart of 20 real measured QNX OS 8.0 SIGSEGV recovery times"></svg>
+            </div>
+            <div class="chart-readout" id="chart-tip">Hover or click any bar above to inspect the exact QNX PID transition, epoch fence, and recovery time from fault-campaign-qnx8.txt.</div>
           </div>
-          <div class="viz-svg-wrap">
-            <svg id="sigsegv-svg" viewBox="0 0 820 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Bar chart of 20 live QNX OS 8.0 SIGSEGV recovery times"></svg>
-          </div>
-          <div class="chart-tip" id="chart-tip">Hover or click any of the 20 measured QNX OS 8.0 SIGSEGV bars above to inspect its exact PID transition, epoch fence, and recovery latency.</div>
         </div>
 
-        <div class="code-label">Expected verified QNX OS 8.0 output (docs/evidence/fault-campaign-qnx8.txt)</div>
-        <pre class="expected">=== OVERALL CAMPAIGN VERDICT ===
-TOTAL_FAULTS_INJECTED = 30 (20 SIGSEGV + 5 Hang SIGKILL + 5 Storm Lockout)
+        <div class="code-caption"><span>Expected campaign verdict</span></div>
+        <pre class="output">TOTAL_FAULTS_INJECTED = 30 (20 SIGSEGV + 5 Hang SIGKILL + 5 Storm Lockout)
 ADVISOR_UPTIME        = 100% (advisor_gen=1-&gt;1, gen_changes=0, ticks=560-&gt;14231)
 FALSE_CLEAR_ADVISORY  = 0 (fail-conservative hold invariant)
 SIGSEGV_FAST_RECOVERY = min 10.93 ms | median 16.44 ms | p95 25.10 ms | max 29.54 ms
-HANG_SIGKILL_RECOVERY = min 36.99 ms | median 93.49 ms | max 116.96 ms
 QNX_50HZ_METRICS      = missed_deadlines=0 (delta=0) | max_tick_jitter_ms=4.93
 CAMPAIGN_PASS</pre>
 
+        <figure>
+          <img src="../screenshots/hero-ambulance.png" alt="QNX-CITS 3D Workbench showing an approaching rescue ambulance convoy and live ETSI ASN.1 dissection" />
+          <figcaption>Live 60 Hz Workbench: blind-spot verified lane yield for an approaching ETSI SpecialVehicleContainer ambulance convoy.</figcaption>
+        </figure>
+
         <h2>Troubleshooting Common QNX OS 8.0 Pitfalls</h2>
         <details>
-          <summary>Linker errors mentioning <code>std::__1::</code> when building Vanetza or QNX-CITS</summary>
-          <p>You mixed QNX's LLVM <code>libc++</code> (<code>_cxx</code>) with GNU <code>libstdc++</code> (<code>_gpp</code>). Rebuild Boost 1.83, Vanetza, and QNX-CITS using strictly <code>-Vgcc_ntox86_64_gpp</code> (or <code>-Vgcc_ntoaarch64le_gpp</code> for ARM64).</p>
+          <summary>Linker errors mentioning std::__1:: when building Vanetza</summary>
+          <p>GNU libstdc++ (<code>_gpp</code>) and LLVM libc++ (<code>_cxx</code>) were mixed across Boost and Vanetza. Rebuild all static dependencies with <code>-Vgcc_ntox86_64_gpp</code>.</p>
         </details>
         <details>
-          <summary><code>cits-parser</code> crashes with <code>SIGSEGV</code> on valid complex ETSI CAM/DENM frames</summary>
-          <p>QNX's default 512 KiB main thread stack overflows inside deep ASN.1 UPER decoders. Keep <code>-N 2048K</code> in the link flags for <code>cits-parser</code> and <code>cits-baseline-monolith</code>.</p>
+          <summary>cits-parser crashes with SIGSEGV on valid complex ETSI frames</summary>
+          <p>QNX's default 512 KiB main thread stack overflows inside deep ASN.1 UPER decoders. Ensure <code>-N 2048K</code> remains set on the parser link step.</p>
         </details>
         <details>
-          <summary><code>secpolcompile</code> fails with missing <code>public_channel</code> or escalation warning</summary>
-          <p>Resource managers creating non-private channels need <code>ability ... public_channel</code> in their init type (shed later via <code>__run</code>). Launch <code>cits-supervisor</code> at boot via <code>post_start.custom</code> rather than granting SSH <code>user_root_t</code> <code>settypeid:cits_advisor_t</code>.</p>
+          <summary>secpolcompile fails on channel creation or type transitions</summary>
+          <p>Non-private resource-manager channels require <code>public_channel</code> in the init type (shed later via <code>__run</code>). Launch <code>cits-supervisor</code> at boot via <code>post_start.custom</code> rather than adding escalation rights to SSH root.</p>
         </details>
         <details>
-          <summary>CMake is very slow inside Windows WSL2</summary>
-          <p>Trim Windows <code>/mnt/c</code> entries from <code>PATH</code> before running <code>cmake</code>: <code>export PATH="$QNX_HOST/usr/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"</code>.</p>
+          <summary>CMake is slow inside Windows WSL2</summary>
+          <p>Remove Windows <code>/mnt/c</code> entries from <code>PATH</code> before invoking <code>cmake</code> to avoid 9P filesystem stalls.</p>
         </details>
       </section>
 
       <!-- STEP 7 -->
       <section class="step-panel" data-step="6">
-        <div class="kicker">Step 7 · ARM64 (Raspberry Pi 4/5), Wireshark &amp; Official qnx/codelabs Export</div>
-        <h1>Cross-Compile for ARM64 &amp; Inspect Real <code>0x8947</code> Frames in Wireshark</h1>
-        <p>All 6 native QNX-CITS binaries — including Boost 1.83 and <code>riebl/vanetza</code> — cross-compile cleanly for both <code>x86_64</code> and <code>aarch64le</code> (Raspberry Pi 4 and 5) using QNX SDP 8.0.</p>
+        <div class="step-eyebrow">Step 7 of 7 · ARM64 &amp; Wireshark Interop</div>
+        <h1>Cross-Compile for Raspberry Pi 4/5 and Inspect in Wireshark</h1>
+
+        <p>All six native QNX-CITS binaries — including Boost 1.83 and Vanetza — cross-compile cleanly for both x86_64 and ARM64 (<code>aarch64le</code>, Raspberry Pi 4 and 5) using QNX SDP 8.0:</p>
+
+        <div class="code-caption"><span>Cross-compile for QNX OS 8.0 ARM64 (aarch64le)</span><span class="mono">bash</span></div>
         <div class="code-wrap">
-          <button class="copy-btn">Copy</button>
+          <button class="copy-btn" type="button">Copy</button>
           <pre>source ~/qnx800/qnxsdp-env.sh
 cmake -S . -B build-qnx-aarch64le -G Ninja \
   -DCMAKE_TOOLCHAIN_FILE=cmake/qnx800-aarch64le.cmake \
@@ -682,31 +958,28 @@ cmake -S . -B build-qnx-aarch64le -G Ninja \
 cmake --build build-qnx-aarch64le -j"$(nproc)"
 file build-qnx-aarch64le/cits-*</pre>
         </div>
-        <div class="code-label">Expected ARM64 output</div>
-        <pre class="expected">build-qnx-aarch64le/cits-advisor: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2</pre>
 
-        <h2>Inspect Authentic ETSI Car2X Frames in Desktop Wireshark</h2>
-        <p>Download the live-captured single-Ethernet capture (<a href="../evidence/qnx-cits-etsi-capture.pcap" download><code>qnx-cits-etsi-capture.pcap</code></a> — 256 frames / 29,501 bytes, EtherType <code>0x8947</code>) or click <strong>Export .pcap</strong> in the Workbench's <strong>ETSI ASN.1 Trace</strong> tab to inspect native GeoNetworking → BTP-B → ITS CAM/DENM dissection in desktop Wireshark.</p>
+        <div class="code-caption"><span>Expected ARM64 binary verification</span></div>
+        <pre class="output">build-qnx-aarch64le/cits-advisor: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2</pre>
 
-        <h2>Official <code>qnx/codelabs</code> (<code>claat</code>) Source Included</h2>
-        <p>In addition to this interactive web edition, we packaged the exact <code>github.com/qnx/codelabs</code>-compliant Markdown source (<a href="./qnx-cits-secpol-isolation.md" download><code>qnx-cits-secpol-isolation.md</code></a>) with required <code>claat</code> metadata so QNX DevRel can publish it directly to <code>qnx.github.io/codelabs</code> via <code>claat export -f html</code>.</p>
+        <h2>Inspect Authentic ETSI Car2X Frames in Wireshark</h2>
+        <p>Download <a href="../evidence/qnx-cits-etsi-capture.pcap" download>qnx-cits-etsi-capture.pcap</a> (256 single-Ethernet frames, 29,501 bytes, EtherType <code>0x8947</code>) or export a live capture from the Workbench's <strong>ETSI ASN.1 Trace</strong> tab to inspect native GeoNetworking → BTP-B → CAM/DENM dissection in desktop Wireshark.</p>
 
-        <div class="callout ok">
-          <strong>Upstream PRs &amp; Transparent Scope:</strong> Review <a href="https://github.com/riebl/vanetza/pull/342" target="_blank" rel="noopener"><code>riebl/vanetza#342</code></a> (10/10 upstream CI green + SonarQube Quality Gate Passed), <a href="https://github.com/qnx-ports/build-files/pull/365" target="_blank" rel="noopener"><code>qnx-ports/build-files#365</code></a>, and our full engineering boundaries in <a href="https://github.com/AhmedOsamaAli/qnx-cits/blob/main/docs/LIMITATIONS.md" target="_blank" rel="noopener"><code>docs/LIMITATIONS.md</code></a>.
-        </div>
+        <h2>Official qnx/codelabs Source &amp; Upstream Links</h2>
+        <p>This guide also ships as an official <code>qnx/codelabs</code> (<code>claat</code>) Markdown source (<a href="./qnx-cits-secpol-isolation.md" download>qnx-cits-secpol-isolation.md</a>) ready for direct export to <code>qnx.github.io/codelabs</code>. Review our open upstream PRs at <a href="https://github.com/riebl/vanetza/pull/342" target="_blank" rel="noopener">riebl/vanetza#342</a> and <a href="https://github.com/qnx-ports/build-files/pull/365" target="_blank" rel="noopener">qnx-ports/build-files#365</a>, and read our full engineering scope and non-claims in <a href="https://github.com/AhmedOsamaAli/qnx-cits/blob/main/docs/LIMITATIONS.md" target="_blank" rel="noopener">docs/LIMITATIONS.md</a>.</p>
 
-        <h2>Your Lab Completion Summary</h2>
-        <div class="score-card" id="lab-score-card">
-          <div class="sc-item"><span>STEPS EXPLORED</span><strong id="sc-steps">1 / 7</strong></div>
-          <div class="sc-item"><span>KNOWLEDGE CHECKS</span><strong id="sc-quizzes">0 / 3</strong></div>
-          <div class="sc-item"><span>SECPOL PROBES TESTED</span><strong id="sc-probes">1 / 6</strong></div>
-          <div class="sc-item"><span>FAULT SIMS RUN</span><strong id="sc-faults">0 / 3</strong></div>
+        <h2>Your Lab Summary</h2>
+        <div class="done-grid" id="lab-score-card">
+          <div class="done-cell"><span>Steps Read</span><strong id="sc-steps">1 / 7</strong></div>
+          <div class="done-cell"><span>Knowledge Checks</span><strong id="sc-quizzes">0 / 3</strong></div>
+          <div class="done-cell"><span>secpol Probes</span><strong id="sc-probes">1 / 6</strong></div>
+          <div class="done-cell"><span>Fault Timelines</span><strong id="sc-faults">0 / 3</strong></div>
         </div>
       </section>
 
       <div class="pager">
-        <button class="pbtn" id="btn-prev" disabled>← Previous</button>
-        <button class="pbtn next" id="btn-next">Next Step →</button>
+        <button class="pbtn" id="btn-prev" type="button" disabled>Back</button>
+        <button class="pbtn next" id="btn-next" type="button">Next</button>
       </div>
     </main>
   </div>
@@ -720,6 +993,14 @@ file build-qnx-aarch64le/cits-*</pre>
     const faultsSimulated = new Set();
     let cur = 0;
 
+    // Light/Dark theme toggle (Light paper default matching QNX Official Codelabs)
+    const themeBtn = document.getElementById('btn-theme');
+    themeBtn.addEventListener('click', () => {
+      const next = document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', next);
+      themeBtn.textContent = next === 'dark' ? 'Light mode' : 'Dark mode';
+    });
+
     function refreshScorecard() {
       const s = document.getElementById('sc-steps');
       if (s) s.textContent = `${visited.size} / ${panels.length}`;
@@ -731,6 +1012,12 @@ file build-qnx-aarch64le/cits-*</pre>
       if (f) f.textContent = `${faultsSimulated.size} / 3`;
     }
 
+    function updateRemainingTime() {
+      let mins = 0;
+      for (let i = cur; i < navs.length; i++) mins += Number(navs[i].dataset.mins || 0);
+      document.getElementById('time-remaining').textContent = `${mins} min${mins === 1 ? '' : 's'} remaining`;
+    }
+
     function go(idx, updateHash = true) {
       cur = Math.max(0, Math.min(panels.length - 1, idx));
       visited.add(cur);
@@ -740,9 +1027,10 @@ file build-qnx-aarch64le/cits-*</pre>
         b.classList.toggle('done', visited.has(i) && i !== cur);
       });
       document.getElementById('btn-prev').disabled = cur === 0;
-      document.getElementById('btn-next').textContent = cur === panels.length - 1 ? 'Launch 3D Workbench ↗' : 'Next Step →';
+      document.getElementById('btn-next').textContent = cur === panels.length - 1 ? 'Open 3D Replay ↗' : 'Next';
       document.getElementById('prog-text').textContent = `${visited.size} / ${panels.length}`;
       document.getElementById('prog-fill').style.width = `${(visited.size / panels.length) * 100}%`;
+      updateRemainingTime();
       refreshScorecard();
       if (updateHash) history.replaceState(null, '', `#step-${cur + 1}`);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -750,6 +1038,7 @@ file build-qnx-aarch64le/cits-*</pre>
 
     const hashMatch = /^#step-(\d+)$/.exec(window.location.hash);
     if (hashMatch) go(Number(hashMatch[1]) - 1, false);
+    else updateRemainingTime();
 
     navs.forEach((b) => b.addEventListener('click', () => go(Number(b.dataset.step))));
     document.getElementById('btn-prev').addEventListener('click', () => go(cur - 1));
@@ -765,24 +1054,23 @@ file build-qnx-aarch64le/cits-*</pre>
 
     document.querySelectorAll('.copy-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
-        const txt = btn.nextElementSibling.textContent;
-        await navigator.clipboard.writeText(txt);
-        btn.textContent = 'Copied ✓';
+        await navigator.clipboard.writeText(btn.nextElementSibling.textContent);
+        btn.textContent = 'Copied';
         setTimeout(() => (btn.textContent = 'Copy'), 1500);
       });
     });
 
-    // Interactive Live-Captured QNX 8.0 secpol Probe Playground
+    // Step 4: Interactive Breakout Probe Inspector
     const PROBES = {
       root_adv: {
         cmd: 'root@qnx8:~# on -T cits_advisor_t /proc/boot/cits-advisor --probe-impostor',
         err: 'on: Operation not permitted (/proc/boot/cits-advisor)   [rc=1, EPERM]',
-        why: '<strong>Why procnto blocked it:</strong> Because <code>cits-supervisor</code> launches at boot from <code>post_start.custom</code>, SSH <code>user_root_t</code> was stripped of <code>settypeid:cits_advisor_t</code>. Even UID 0 cannot enter the safety domain.',
+        why: '<strong>Why procnto blocked it:</strong> Because <code>cits-supervisor</code> launches at boot from <code>post_start.custom</code>, SSH <code>user_root_t</code> was stripped of <code>settypeid:cits_advisor_t</code>. Even UID 0 cannot transition into the safety domain.',
       },
       root_hijack: {
         cmd: 'root@qnx8:~# /proc/boot/cits-advisor --probe-impostor',
         err: 'IMPOSTOR_ATTACH_PROBE uid=0 secpol=1 path=/dev/cits/ingest rc=-1 errno=1 (Operation not permitted)',
-        why: '<strong>Why procnto blocked it:</strong> <code>allow_attach cits_advisor_t { /dev/cits/ingest ... }</code> restricts namespace mounting strictly to <code>cits_advisor_t</code>, blocking UID 0 impostor attachment.',
+        why: '<strong>Why procnto blocked it:</strong> <code>allow_attach cits_advisor_t { /dev/cits/ingest ... }</code> restricts namespace attachment strictly to <code>cits_advisor_t</code>, blocking UID 0 impostor hijacking.',
       },
       root_chmod: {
         cmd: 'root@qnx8:~# chmod 000 /dev/cits/ingest',
@@ -792,7 +1080,7 @@ file build-qnx-aarch64le/cits-*</pre>
       adv_net: {
         cmd: 'cits-advisor (uid=2003, cits_advisor_t__run) -> socket(AF_INET, SOCK_DGRAM, 0)',
         err: 'ADVISOR_SECPOL_PROBE uid=2003 secpol=1 socket_rc=-1 errno=1 (Operation not permitted)',
-        why: '<strong>Why procnto blocked it:</strong> <code>cits_advisor_t</code> is granted zero <code>io_sock_t</code> channel rights — the safety core is physically air-gapped from the network stack inside the microkernel.',
+        why: '<strong>Why procnto blocked it:</strong> <code>cits_advisor_t</code> holds zero <code>io_sock_t</code> channel rights — the safety core is air-gapped from networking inside the microkernel.',
       },
       parser_ksh: {
         cmd: 'cits-parser (uid=2002, cits_parser_t__run) -> posix_spawn("/proc/boot/ksh", ...)',
@@ -805,9 +1093,9 @@ file build-qnx-aarch64le/cits-*</pre>
         why: '<strong>Why procnto blocked it:</strong> <code>cits_parser_t</code> holds no <code>devb_t</code> filesystem rights and cannot open <code>/dev/cits/ctl</code> or <code>/dev/cits/ego</code> (<code>EACCES</code>).',
       },
     };
-    document.querySelectorAll('.pg-btn').forEach((btn) => {
+    document.querySelectorAll('.probe-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        document.querySelectorAll('.pg-btn').forEach((b) => b.classList.remove('active'));
+        document.querySelectorAll('.probe-btn').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
         probesTested.add(btn.dataset.probe);
         refreshScorecard();
@@ -818,121 +1106,141 @@ file build-qnx-aarch64le/cits-*</pre>
       });
     });
 
-    // Step 5: Interactive Microkernel Fault-Flow Visualizer (deterministic real QNX phases)
+    // Step 5: Interactive Fault-Recovery Timeline
     const vizTimers = [];
     function clearVizTimers() { while (vizTimers.length) clearTimeout(vizTimers.pop()); }
     function setVizState(s) {
-      const pBox = document.getElementById('v-parser-box');
-      const aBox = document.getElementById('v-adv-box');
-      const mBox = document.getElementById('v-mono-box');
-      const bead = document.getElementById('v-bead');
-      const bLbl = document.getElementById('v-bead-lbl');
-      pBox.setAttribute('stroke', s.pStroke);
+      document.getElementById('v-parser-box').setAttribute('stroke', s.pStroke);
+      document.getElementById('v-parser-box').setAttribute('fill', s.pFill);
       document.getElementById('v-parser-sub').textContent = s.pSub;
-      aBox.setAttribute('stroke', s.aStroke);
+      document.getElementById('v-parser-sub').setAttribute('fill', s.pStroke);
+      document.getElementById('v-adv-box').setAttribute('stroke', s.aStroke);
+      document.getElementById('v-adv-box').setAttribute('fill', s.aFill);
       document.getElementById('v-adv-sub').textContent = s.aSub;
-      mBox.setAttribute('stroke', s.mStroke);
+      document.getElementById('v-adv-sub').setAttribute('fill', s.aStroke);
+      document.getElementById('v-mono-box').setAttribute('stroke', s.mStroke);
+      document.getElementById('v-mono-box').setAttribute('fill', s.mFill);
       document.getElementById('v-mono-sub').textContent = s.mSub;
-      document.getElementById('v-mono-sub').setAttribute('fill', s.mFill);
+      document.getElementById('v-mono-sub').setAttribute('fill', s.mStroke);
       document.getElementById('v-sup-sub').textContent = s.supSub;
-      bead.setAttribute('cx', String(s.bx));
-      bead.setAttribute('cy', String(s.by));
-      bead.setAttribute('fill', s.bCol);
-      bLbl.textContent = s.bLbl;
-      bLbl.setAttribute('fill', s.bCol);
-      document.getElementById('viz-status').textContent = s.badge;
+      document.getElementById('v-bead').setAttribute('cx', String(s.bx));
+      document.getElementById('v-bead').setAttribute('cy', String(s.by));
+      document.getElementById('v-bead').setAttribute('fill', s.bCol);
+      document.getElementById('v-bead-lbl').textContent = s.bLbl;
+      document.getElementById('v-bead-lbl').setAttribute('fill', s.bCol);
+      const badge = document.getElementById('viz-status');
+      badge.textContent = s.badge;
+      badge.className = `lw-badge ${s.badgeCls || ''}`.trim();
       document.getElementById('v-hb-qnx').textContent = s.hbQnx;
       document.getElementById('v-hb-mono').textContent = s.hbMono;
-      document.getElementById('v-hb-mono').setAttribute('fill', s.mFill);
+      document.getElementById('v-hb-mono').setAttribute('fill', s.hbMonoCol);
       document.getElementById('viz-log').innerHTML = s.log;
     }
 
     const VIZ_FLOWS = {
       reset: [{
-        t: 0, pStroke: '#38bdf8', pSub: 'ONLINE · Ep 1 · PID 372759', aStroke: '#22c55e', aSub: 'BRAKE_ADVISORY · miss 0',
-        mStroke: '#22c55e', mSub: 'ALIVE · 50 Hz', mFill: '#86efac',
-        supSub: 'Watching PROCMGR_EVENT_PROCESS_DEATH + 100ms timer',
-        bx: 285, by: 61, bCol: '#38bdf8', bLbl: 'Nominal 96B IPC', badge: 'NOMINAL · EPOCH 1 · 50 HZ',
-        hbQnx: 'CH1 QNX-CITS : 50 Hz PULSING (0 miss)', hbMono: 'CH2 MONOLITH : 50 Hz ALIVE',
-        log: 'Ready. Click any fault button above to animate the exact QNX OS 8.0 recovery sequence.',
+        t: 0, pStroke: '#0052CC', pFill: '#eff6ff', pSub: 'ONLINE · Ep 1 · PID 372759',
+        aStroke: '#15803D', aFill: '#f0fdf4', aSub: 'BRAKE_ADVISORY · miss 0',
+        mStroke: '#15803D', mFill: '#f8fafc', mSub: 'ALIVE · 50 Hz',
+        supSub: 'Watching PROCMGR_EVENT_PROCESS_DEATH + 100 ms timer',
+        bx: 278, by: 60, bCol: '#0052CC', bLbl: 'Nominal 96B IPC',
+        badge: 'NOMINAL · EPOCH 1 · 50 HZ', badgeCls: '',
+        hbQnx: 'CH1 QNX-CITS : 50 Hz PULSING (0 miss)', hbMono: 'CH2 MONOLITH : 50 Hz ALIVE', hbMonoCol: '#7dd3fc',
+        log: 'Ready. Select a fault scenario above to trace how QNX OS 8.0 contains it without dropping a safety deadline.',
       }],
       sigsegv: [
         {
-          t: 0, pStroke: '#ef4444', pSub: 'SIGSEGV (EXIT 139) · DEAD', aStroke: '#f59e0b', aSub: 'BRAKE_ADVISORY (UNVERIFIED_HOLD)',
-          mStroke: '#ef4444', mSub: 'DEAD · SIGSEGV (EXIT 139)', mFill: '#fca5a5',
-          supSub: 'Kernel pulse received: PROCMGR_EVENT_PROCESS_DEATH',
-          bx: 170, by: 122, bCol: '#ef4444', bLbl: 'Death Pulse', badge: 'DEGRADED · HOLDING BRAKE',
-          hbQnx: 'CH1 QNX-CITS : 50 Hz PULSING (0 miss)', hbMono: 'CH2 MONOLITH : FLATLINE · 0 HZ',
-          log: '<span class="hi-err">[t = 0.0 ms]</span> Identical SIGSEGV hits both stacks. Monolith dies permanently; QNX MMU traps cits-parser while cits-advisor holds BRAKE_ADVISORY.',
+          t: 0, pStroke: '#b91c1c', pFill: '#fef2f2', pSub: 'SIGSEGV (EXIT 139) · DEAD',
+          aStroke: '#b45309', aFill: '#fffbeb', aSub: 'BRAKE_ADVISORY (HOLD)',
+          mStroke: '#b91c1c', mFill: '#fef2f2', mSub: 'DEAD · EXIT 139',
+          supSub: 'Pulse received: PROCMGR_EVENT_PROCESS_DEATH',
+          bx: 122, by: 127, bCol: '#b91c1c', bLbl: 'Death Pulse',
+          badge: 'DEGRADED · HOLDING BRAKE', badgeCls: 'warn',
+          hbQnx: 'CH1 QNX-CITS : 50 Hz PULSING (0 miss)', hbMono: 'CH2 MONOLITH : FLATLINE · 0 HZ', hbMonoCol: '#f87171',
+          log: '<strong>[t = 0.0 ms]</strong> Identical SIGSEGV hits both stacks. The Monolith terminates permanently; QNX traps cits-parser while cits-advisor holds BRAKE_ADVISORY.',
         },
         {
-          t: 900, pStroke: '#f59e0b', pSub: 'FENCING EPOCH 1 -> 2', aStroke: '#f59e0b', aSub: 'BRAKE_ADVISORY (UNVERIFIED_HOLD)',
-          mStroke: '#ef4444', mSub: 'DEAD · ABSENT FROM pidin', mFill: '#fca5a5',
-          supSub: 'Sync devctl(/dev/cits/ctl, EPOCH_ADVANCE) -> ACK',
-          bx: 420, by: 122, bCol: '#f59e0b', bLbl: 'Sync Epoch Fence', badge: 'FENCING EPOCH 2 · 0 MISS',
-          hbQnx: 'CH1 QNX-CITS : 50 Hz PULSING (0 miss)', hbMono: 'CH2 MONOLITH : FLATLINE · 0 HZ',
-          log: '<span class="hi-warn">[t = 2.9 ms]</span> Supervisor reaps parser via waitpid(WNOHANG) and advances advisor epoch synchronously before spawning — zero stale-frame race.',
+          t: 850, pStroke: '#b45309', pFill: '#fffbeb', pSub: 'FENCING EPOCH 1 → 2',
+          aStroke: '#b45309', aFill: '#fffbeb', aSub: 'BRAKE_ADVISORY (HOLD)',
+          mStroke: '#b91c1c', mFill: '#fef2f2', mSub: 'ABSENT FROM pidin',
+          supSub: 'Sync devctl(/dev/cits/ctl, EPOCH_ADVANCE) → ACK',
+          bx: 395, by: 127, bCol: '#b45309', bLbl: 'Sync Epoch Fence',
+          badge: 'FENCING EPOCH 2 · 0 MISS', badgeCls: 'warn',
+          hbQnx: 'CH1 QNX-CITS : 50 Hz PULSING (0 miss)', hbMono: 'CH2 MONOLITH : FLATLINE · 0 HZ', hbMonoCol: '#f87171',
+          log: '<strong>[t = 2.9 ms]</strong> Supervisor reaps the dead parser and synchronously advances the advisor epoch before spawning — eliminating stale-frame races.',
         },
         {
-          t: 1900, pStroke: '#38bdf8', pSub: 'ONLINE · Ep 3 · PID 905218', aStroke: '#22c55e', aSub: 'BRAKE_ADVISORY · miss 0',
-          mStroke: '#ef4444', mSub: 'DEAD · FLATLINE (0 Hz)', mFill: '#fca5a5',
+          t: 1750, pStroke: '#0052CC', pFill: '#eff6ff', pSub: 'ONLINE · Ep 3 · PID 905218',
+          aStroke: '#15803D', aFill: '#f0fdf4', aSub: 'BRAKE_ADVISORY · miss 0',
+          mStroke: '#b91c1c', mFill: '#fef2f2', mSub: 'DEAD · 0 HZ',
           supSub: 'Spawned cits-parser under cits_parser_t (uid 2002)',
-          bx: 285, by: 61, bCol: '#22c55e', bLbl: 'Recovered 16.44 ms med', badge: 'NOMINAL · EPOCH 3 · RECOVERED',
-          hbQnx: 'CH1 QNX-CITS : 50 Hz PULSING (0 miss)', hbMono: 'CH2 MONOLITH : FLATLINE · 0 HZ',
-          log: '<span class="hi-ok">[t = 16.44 ms median]</span> Fresh sandboxed cits-parser online on Epoch 3. Advisor stayed at 50 Hz with 0 missed deadlines and 0 false CLEAR alerts.',
+          bx: 278, by: 60, bCol: '#15803D', bLbl: '16.44 ms median',
+          badge: 'NOMINAL · EPOCH 3 · RECOVERED', badgeCls: '',
+          hbQnx: 'CH1 QNX-CITS : 50 Hz PULSING (0 miss)', hbMono: 'CH2 MONOLITH : FLATLINE · 0 HZ', hbMonoCol: '#f87171',
+          log: '<strong>[t = 16.44 ms median]</strong> Fresh sandboxed parser online on Epoch 3. Advisor stayed at 50 Hz with zero missed deadlines and zero false clear alerts.',
         },
       ],
       hang: [
         {
-          t: 0, pStroke: '#f59e0b', pSub: 'FROZEN · 0 HEARTBEATS', aStroke: '#f59e0b', aSub: 'BRAKE_ADVISORY (HOLD · HUNG)',
-          mStroke: '#f59e0b', mSub: 'FROZEN · NO ALERTS', mFill: '#fde68a',
+          t: 0, pStroke: '#b45309', pFill: '#fffbeb', pSub: 'FROZEN · 0 HEARTBEATS',
+          aStroke: '#b45309', aFill: '#fffbeb', aSub: 'BRAKE_ADVISORY (HOLD)',
+          mStroke: '#b45309', mFill: '#fffbeb', mSub: 'FROZEN · NO ALERTS',
           supSub: 'Advisor 250 ms heartbeat watchdog sets parser_hung_flag=1',
-          bx: 420, by: 122, bCol: '#f59e0b', bLbl: '250ms Watchdog', badge: 'PARSER HUNG · 250 MS',
-          hbQnx: 'CH1 QNX-CITS : 50 Hz PULSING (0 miss)', hbMono: 'CH2 MONOLITH : WEDGED',
-          log: '<span class="hi-warn">[t = 250 ms]</span> cits-parser freezes in an infinite loop. Advisor watchdog flags parser_hung_flag=1 while holding BRAKE_ADVISORY.',
+          bx: 395, by: 127, bCol: '#b45309', bLbl: '250 ms Watchdog',
+          badge: 'PARSER HUNG · 250 MS', badgeCls: 'warn',
+          hbQnx: 'CH1 QNX-CITS : 50 Hz PULSING (0 miss)', hbMono: 'CH2 MONOLITH : WEDGED', hbMonoCol: '#fbbf24',
+          log: '<strong>[t = 250 ms]</strong> Parser hangs inside a simulated loop. Advisor watchdog flags parser_hung_flag=1 while holding BRAKE_ADVISORY.',
         },
         {
-          t: 950, pStroke: '#ef4444', pSub: 'KILLED (SIGKILL = 9)', aStroke: '#f59e0b', aSub: 'BRAKE_ADVISORY (UNVERIFIED_HOLD)',
-          mStroke: '#ef4444', mSub: 'STILL FROZEN (NO WATCHDOG)', mFill: '#fca5a5',
+          t: 900, pStroke: '#b91c1c', pFill: '#fef2f2', pSub: 'KILLED (SIGKILL = 9)',
+          aStroke: '#b45309', aFill: '#fffbeb', aSub: 'BRAKE_ADVISORY (HOLD)',
+          mStroke: '#b91c1c', mFill: '#fef2f2', mSub: 'STILL FROZEN',
           supSub: 'Supervisor issues SIGKILL(9), fences epoch, schedules respawn',
-          bx: 170, by: 122, bCol: '#ef4444', bLbl: 'SIGKILL (9)', badge: 'SIGKILL · FENCING EPOCH',
-          hbQnx: 'CH1 QNX-CITS : 50 Hz PULSING (0 miss)', hbMono: 'CH2 MONOLITH : WEDGED',
-          log: '<span class="hi-err">[t = 260 ms]</span> Supervisor polls /dev/cits/ctl, issues SIGKILL to the frozen parser, and fences the dead epoch.',
+          bx: 122, by: 127, bCol: '#b91c1c', bLbl: 'SIGKILL (9)',
+          badge: 'SIGKILL · FENCING EPOCH', badgeCls: 'err',
+          hbQnx: 'CH1 QNX-CITS : 50 Hz PULSING (0 miss)', hbMono: 'CH2 MONOLITH : WEDGED', hbMonoCol: '#f87171',
+          log: '<strong>[t = 260 ms]</strong> Supervisor detects the flag via /dev/cits/ctl, kills the wedged parser with SIGKILL, and fences the dead epoch.',
         },
         {
-          t: 1950, pStroke: '#38bdf8', pSub: 'ONLINE · Ep 43 · PID 1019906', aStroke: '#22c55e', aSub: 'BRAKE_ADVISORY · miss 0',
-          mStroke: '#ef4444', mSub: 'STILL FROZEN (NO RECOVERY)', mFill: '#fca5a5',
-          supSub: 'Clean parser online (5/5 Hang trials recovered cleanly)',
-          bx: 285, by: 61, bCol: '#22c55e', bLbl: '93.49 ms post-detect', badge: 'NOMINAL · HANG RECOVERED',
-          hbQnx: 'CH1 QNX-CITS : 50 Hz PULSING (0 miss)', hbMono: 'CH2 MONOLITH : WEDGED',
-          log: '<span class="hi-ok">[t = +93.49 ms median]</span> Clean cits-parser online on new epoch. Verified 5/5 in docs/evidence/fault-campaign-qnx8.txt.',
+          t: 1850, pStroke: '#0052CC', pFill: '#eff6ff', pSub: 'ONLINE · Ep 43 · PID 1019906',
+          aStroke: '#15803D', aFill: '#f0fdf4', aSub: 'BRAKE_ADVISORY · miss 0',
+          mStroke: '#b91c1c', mFill: '#fef2f2', mSub: 'STILL FROZEN',
+          supSub: 'Clean parser online (5/5 Hang trials recovered)',
+          bx: 278, by: 60, bCol: '#15803D', bLbl: '93.49 ms post-detect',
+          badge: 'NOMINAL · HANG RECOVERED', badgeCls: '',
+          hbQnx: 'CH1 QNX-CITS : 50 Hz PULSING (0 miss)', hbMono: 'CH2 MONOLITH : WEDGED', hbMonoCol: '#f87171',
+          log: '<strong>[t = +93.49 ms median]</strong> Clean parser online on Epoch 43. Verified 5/5 in docs/evidence/fault-campaign-qnx8.txt.',
         },
       ],
       storm: [
         {
-          t: 0, pStroke: '#ef4444', pSub: '5 CRASHES IN < 10 s!', aStroke: '#f59e0b', aSub: 'BRAKE_ADVISORY (UNVERIFIED_HOLD)',
-          mStroke: '#ef4444', mSub: 'DEAD ON CRASH #1', mFill: '#fca5a5',
-          supSub: 'Backoff ladder breached (0/50/100/250/500 ms -> LOCKOUT)',
-          bx: 420, by: 122, bCol: '#ef4444', bLbl: 'Storm Lockout', badge: 'DEGRADED_LOCKED_OUT (8s)',
-          hbQnx: 'CH1 QNX-CITS : 50 Hz PULSING (+404 ticks)', hbMono: 'CH2 MONOLITH : FLATLINE · 0 HZ',
-          log: '<span class="hi-err">[CRASH #5/5]</span> Persistent fault storm hits 5 crashes in 10 s. Supervisor locks out respawns for 8 s so CPU is never fork-bombed; advisor keeps ticking (+404 ticks) and holds BRAKE_ADVISORY.',
+          t: 0, pStroke: '#b91c1c', pFill: '#fef2f2', pSub: '5 CRASHES IN < 10 s',
+          aStroke: '#b45309', aFill: '#fffbeb', aSub: 'BRAKE_ADVISORY (HOLD)',
+          mStroke: '#b91c1c', mFill: '#fef2f2', mSub: 'DEAD ON CRASH #1',
+          supSub: 'Backoff ladder breached (0/50/100/250/500 ms → LOCKOUT)',
+          bx: 395, by: 127, bCol: '#b91c1c', bLbl: 'Storm Lockout',
+          badge: 'DEGRADED_LOCKED_OUT (8s)', badgeCls: 'err',
+          hbQnx: 'CH1 QNX-CITS : 50 Hz (+404 ticks)', hbMono: 'CH2 MONOLITH : FLATLINE · 0 HZ', hbMonoCol: '#f87171',
+          log: '<strong>[Crash #5/5]</strong> Persistent crash storm triggers an 8 s respawn lockout to prevent CPU thrashing; advisor delivers +404 uninterrupted 50 Hz ticks while holding BRAKE_ADVISORY.',
         },
         {
-          t: 1600, pStroke: '#38bdf8', pSub: 'AUTO-HEALED · Ep 61 · PID 1056770', aStroke: '#22c55e', aSub: 'BRAKE_ADVISORY · miss 0',
-          mStroke: '#ef4444', mSub: 'DEAD · MANUAL REBOOT NEEDED', mFill: '#fca5a5',
-          supSub: '8.06 s cooldown expired -> crash window reset -> clean spawn',
-          bx: 285, by: 61, bCol: '#22c55e', bLbl: 'Auto-Healed (8.06 s)', badge: 'NOMINAL · AUTO-HEALED',
-          hbQnx: 'CH1 QNX-CITS : 50 Hz PULSING (0 miss)', hbMono: 'CH2 MONOLITH : FLATLINE · 0 HZ',
-          log: '<span class="hi-ok">[t = +8.06 s]</span> Cooldown elapsed — supervisor resets crash window and spawns a clean cits-parser automatically with 0 missed deadlines.',
+          t: 1550, pStroke: '#0052CC', pFill: '#eff6ff', pSub: 'AUTO-HEALED · Ep 61 · PID 1056770',
+          aStroke: '#15803D', aFill: '#f0fdf4', aSub: 'BRAKE_ADVISORY · miss 0',
+          mStroke: '#b91c1c', mFill: '#fef2f2', mSub: 'DEAD · NEEDS REBOOT',
+          supSub: '8.06 s cooldown expired → crash window reset → clean spawn',
+          bx: 278, by: 60, bCol: '#15803D', bLbl: 'Auto-Healed (8.06 s)',
+          badge: 'NOMINAL · AUTO-HEALED', badgeCls: '',
+          hbQnx: 'CH1 QNX-CITS : 50 Hz PULSING (0 miss)', hbMono: 'CH2 MONOLITH : FLATLINE · 0 HZ', hbMonoCol: '#f87171',
+          log: '<strong>[t = +8.06 s]</strong> Cooldown elapsed — supervisor resets the crash window and spawns a clean parser automatically with zero missed deadlines.',
         },
       ],
     };
 
-    document.querySelectorAll('.viz-btn').forEach((btn) => {
+    document.querySelectorAll('.sim-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         clearVizTimers();
         const key = btn.dataset.fsim;
-        document.querySelectorAll('.viz-btn').forEach((b) => b.classList.toggle('active', b === btn && key !== 'reset'));
+        document.querySelectorAll('.sim-btn').forEach((b) => b.classList.toggle('active', b === btn && key !== 'reset'));
         if (key !== 'reset') {
           faultsSimulated.add(key);
           refreshScorecard();
@@ -943,28 +1251,28 @@ file build-qnx-aarch64le/cits-*</pre>
       });
     });
 
-    // Step 6: Render Real 20-Trial Live QNX OS 8.0 SIGSEGV Latency Bar Chart (exact numbers from fault-campaign-qnx8.txt)
+    // Step 6: Publication-Grade 20-Trial Live QNX 8.0 SIGSEGV Recovery Chart
     const CAMPAIGN_TRIALS = [
-      { n: 1, ms: 23.31, pid: '372759->905218', ep: '1->3' },
-      { n: 2, ms: 24.20, pid: '905218->938002', ep: '3->5' },
-      { n: 3, ms: 24.86, pid: '938002->946178', ep: '5->7' },
-      { n: 4, ms: 11.91, pid: '946178->946194', ep: '7->9' },
-      { n: 5, ms: 13.28, pid: '946194->954370', ep: '9->11' },
-      { n: 6, ms: 23.23, pid: '954370->954386', ep: '11->13' },
-      { n: 7, ms: 29.54, pid: '954386->958466', ep: '13->15' },
-      { n: 8, ms: 10.93, pid: '958466->966658', ep: '15->17' },
-      { n: 9, ms: 24.15, pid: '966658->970754', ep: '17->19' },
-      { n: 10, ms: 16.22, pid: '970754->970770', ep: '19->21' },
-      { n: 11, ms: 16.74, pid: '970770->978946', ep: '21->23' },
-      { n: 12, ms: 13.61, pid: '978946->978962', ep: '23->25' },
-      { n: 13, ms: 15.04, pid: '978962->987138', ep: '25->27' },
-      { n: 14, ms: 12.55, pid: '987138->991234', ep: '27->29' },
-      { n: 15, ms: 14.64, pid: '991234->995330', ep: '29->31' },
-      { n: 16, ms: 13.73, pid: '995330->995346', ep: '31->33' },
-      { n: 17, ms: 14.36, pid: '995346->999426', ep: '33->35' },
-      { n: 18, ms: 21.92, pid: '999426->1007618', ep: '35->37' },
-      { n: 19, ms: 16.66, pid: '1007618->1011714', ep: '37->39' },
-      { n: 20, ms: 17.25, pid: '1011714->1011730', ep: '39->41' },
+      { n: 1, ms: 23.31, pid: '372759→905218', ep: '1→3' },
+      { n: 2, ms: 24.20, pid: '905218→938002', ep: '3→5' },
+      { n: 3, ms: 24.86, pid: '938002→946178', ep: '5→7' },
+      { n: 4, ms: 11.91, pid: '946178→946194', ep: '7→9' },
+      { n: 5, ms: 13.28, pid: '946194→954370', ep: '9→11' },
+      { n: 6, ms: 23.23, pid: '954370→954386', ep: '11→13' },
+      { n: 7, ms: 29.54, pid: '954386→958466', ep: '13→15' },
+      { n: 8, ms: 10.93, pid: '958466→966658', ep: '15→17' },
+      { n: 9, ms: 24.15, pid: '966658→970754', ep: '17→19' },
+      { n: 10, ms: 16.22, pid: '970754→970770', ep: '19→21' },
+      { n: 11, ms: 16.74, pid: '970770→978946', ep: '21→23' },
+      { n: 12, ms: 13.61, pid: '978946→978962', ep: '23→25' },
+      { n: 13, ms: 15.04, pid: '978962→987138', ep: '25→27' },
+      { n: 14, ms: 12.55, pid: '987138→991234', ep: '27→29' },
+      { n: 15, ms: 14.64, pid: '991234→995330', ep: '29→31' },
+      { n: 16, ms: 13.73, pid: '995330→995346', ep: '31→33' },
+      { n: 17, ms: 14.36, pid: '995346→999426', ep: '33→35' },
+      { n: 18, ms: 21.92, pid: '999426→1007618', ep: '35→37' },
+      { n: 19, ms: 16.66, pid: '1007618→1011714', ep: '37→39' },
+      { n: 20, ms: 17.25, pid: '1011714→1011730', ep: '39→41' },
     ];
     (function renderCampaignChart() {
       const svg = document.getElementById('sigsegv-svg');
@@ -976,54 +1284,51 @@ file build-qnx-aarch64le/cits-*</pre>
         if (txt !== undefined) node.textContent = txt;
         return node;
       };
-      const maxVal = 35;
-      const baseY = 186, topY = 22, chartH = baseY - topY;
+      const maxVal = 35, baseY = 188, topY = 24, chartH = baseY - topY;
       const yOf = (ms) => baseY - (ms / maxVal) * chartH;
 
-      // Grid lines (0, 10, 20, 30 ms)
       for (const gv of [0, 10, 20, 30]) {
         const gy = yOf(gv);
-        svg.appendChild(el('line', { x1: 48, y1: gy, x2: 796, y2: gy, stroke: '#1d2433', 'stroke-width': 1 }));
-        svg.appendChild(el('text', { x: 40, y: gy + 4, 'text-anchor': 'end', fill: '#71717a', 'font-family': 'ui-monospace, monospace', 'font-size': 10 }, `${gv}ms`));
+        svg.appendChild(el('line', { x1: 50, y1: gy, x2: 798, y2: gy, stroke: '#e2e8f0', 'stroke-width': 1 }));
+        svg.appendChild(el('text', { x: 42, y: gy + 4, 'text-anchor': 'end', fill: '#64748b', 'font-family': 'ui-monospace, monospace', 'font-size': 10.5 }, `${gv} ms`));
       }
 
-      // 20 measured SIGSEGV bars
       const tip = document.getElementById('chart-tip');
       CAMPAIGN_TRIALS.forEach((tr, i) => {
         const bw = 27, gap = 9.5;
-        const bx = 58 + i * (bw + gap);
+        const bx = 60 + i * (bw + gap);
         const by = yOf(tr.ms);
         const bh = baseY - by;
-        const fill = tr.ms <= 16.5 ? '#22c55e' : (tr.ms <= 22 ? '#38bdf8' : '#f59e0b');
-        const rect = el('rect', { x: bx, y: by, width: bw, height: bh, rx: 3, fill, opacity: 0.88, class: 'bar-rect', 'data-trial': tr.n });
-        const showTip = () => {
-          tip.textContent = `Trial #${String(tr.n).padStart(2, '0')}/20 · SIGSEGV recovery = ${tr.ms.toFixed(2)} ms · PID ${tr.pid} · Epoch ${tr.ep} · BRAKE_ADVISORY held · missed_deadlines = 0`;
+        const fill = tr.ms <= 16.5 ? '#0052CC' : '#3b82f6';
+        const rect = el('rect', { x: bx, y: by, width: bw, height: bh, rx: 3, fill, opacity: 0.85, class: 'bar-rect', 'data-trial': tr.n });
+        const show = () => {
+          tip.textContent = `Trial #${String(tr.n).padStart(2, '0')}/20  ·  SIGSEGV recovery ${tr.ms.toFixed(2)} ms  ·  PID ${tr.pid}  ·  Epoch ${tr.ep}  ·  BRAKE_ADVISORY held  ·  0 missed deadlines`;
         };
-        rect.addEventListener('mouseenter', showTip);
-        rect.addEventListener('click', showTip);
+        rect.addEventListener('mouseenter', show);
+        rect.addEventListener('click', show);
         svg.appendChild(rect);
-        svg.appendChild(el('text', { x: bx + bw / 2, y: baseY + 15, 'text-anchor': 'middle', fill: '#71717a', 'font-family': 'ui-monospace, monospace', 'font-size': 9.5 }, `#${tr.n}`));
+        svg.appendChild(el('text', { x: bx + bw / 2, y: baseY + 16, 'text-anchor': 'middle', fill: '#64748b', 'font-family': 'ui-monospace, monospace', 'font-size': 10 }, `#${tr.n}`));
       });
 
-      // Median reference line (16.44 ms)
       const medY = yOf(16.44);
-      svg.appendChild(el('line', { x1: 48, y1: medY, x2: 796, y2: medY, stroke: '#22c55e', 'stroke-width': 1.6, 'stroke-dasharray': '5 4' }));
-      svg.appendChild(el('text', { x: 794, y: medY - 5, 'text-anchor': 'end', fill: '#86efac', 'font-family': 'ui-monospace, monospace', 'font-size': 10.5, 'font-weight': 700 }, 'MEDIAN 16.44 ms (0 miss across 13,671 ticks)'));
+      svg.appendChild(el('line', { x1: 50, y1: medY, x2: 798, y2: medY, stroke: '#15803D', 'stroke-width': 1.8, 'stroke-dasharray': '5 4' }));
+      svg.appendChild(el('rect', { x: 516, y: 4, width: 282, height: 20, rx: 4, fill: '#f0fdf4', stroke: '#bbf7d0' }));
+      svg.appendChild(el('text', { x: 657, y: 17.5, 'text-anchor': 'middle', fill: '#15803D', 'font-family': 'ui-monospace, monospace', 'font-size': 10.5, 'font-weight': 700 }, 'MEDIAN 16.44 ms · 0 MISS / 13,671 TICKS'));
     })();
 
-    // All 3 Knowledge Check Quizzes
+    // Knowledge Checks
     const QUIZ_FEEDBACK = {
       'abi-quiz': {
-        ok: 'Correct! Mixing _gpp and _cxx breaks Boost/Vanetza linking, and -N 2048K protects against deep ETSI ASN.1 UPER stack frames.',
-        bad: 'Not quite — QNX SDP 8.0 ships both libstdc++ (_gpp) and libc++ (_cxx), and its 512 KiB default stack overflows on deep ASN.1 frames.',
+        ok: 'Correct. Mixing GNU libstdc++ (_gpp) and LLVM libc++ (_cxx) breaks linking, and -N 2048K protects against deep ETSI ASN.1 UPER stack frames.',
+        bad: 'Not quite. QNX SDP 8.0 ships both libstdc++ (_gpp) and libc++ (_cxx), and its default 512 KiB stack overflows on deep ASN.1 frames.',
       },
       'secpol-quiz': {
-        ok: 'Correct! Verified live on QNX 8.0: both root (uid=0, user_root_t) and cits_parser_t return rc=-1 errno=1 (Operation not permitted).',
-        bad: 'Not quite — QNX 8.0 immutable secpol enforces allow_attach at the procnto kernel level even against UID 0.',
+        ok: 'Correct. Verified live on QNX 8.0: both root (uid=0, user_root_t) and cits_parser_t return Operation not permitted (EPERM).',
+        bad: 'Not quite. QNX 8.0 immutable secpol enforces allow_attach inside procnto even against UID 0.',
       },
       'epoch-quiz': {
-        ok: 'Correct! Verified live in our 30-fault campaign: 5 rapid crashes trigger DEGRADED_LOCKED_OUT, advisor stays online at 50 Hz with 0 false CLEARs, and supervisor auto-heals after 8 s.',
-        bad: 'Not quite — QNX-CITS bounds crash storms via DEGRADED_LOCKED_OUT and never reports CLEAR without a live verified parser.',
+        ok: 'Correct. Verified in our 30-fault campaign: 5 rapid crashes trigger DEGRADED_LOCKED_OUT, the advisor stays at 50 Hz with zero false clears, and the supervisor auto-heals after 8 s.',
+        bad: 'Not quite. QNX-CITS caps crash storms with DEGRADED_LOCKED_OUT and never reports road clear without a live verified parser.',
       },
     };
     document.querySelectorAll('.quiz').forEach((box) => {
