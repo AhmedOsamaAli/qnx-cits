@@ -268,6 +268,7 @@ void AdvisorEngine::enter_parser_fault(HealthState fault_state,
         held_sub_cause_ = snap_.trigger_sub_cause;
         held_distance_m_ = snap_.trigger_distance_m;
         held_ttc_s_ = snap_.trigger_ttc_s;
+        held_closing_mps_ = snap_.trigger_closing_mps;
         held_has_ttc_ = snap_.has_trigger_ttc;
     }
     snap_.health = fault_state;
@@ -566,6 +567,7 @@ void AdvisorEngine::recompute_advisory(std::uint64_t now_mono_ns) noexcept {
             snap_.trigger_sub_cause = held_sub_cause_;
             snap_.trigger_distance_m = held_distance_m_;
             snap_.trigger_ttc_s = held_ttc_s_;
+            snap_.trigger_closing_mps = held_closing_mps_;
             snap_.has_trigger_ttc = held_has_ttc_;
             return;
         }
@@ -756,13 +758,14 @@ void AdvisorEngine::recompute_advisory(std::uint64_t now_mono_ns) noexcept {
         held_sub_cause_ = best_sub;
         held_distance_m_ = best_dist;
         held_ttc_s_ = best_ttc;
+        held_closing_mps_ = best_closing;
         held_has_ttc_ = best_has_ttc;
-    } else if (best_level == AdvisoryLevel::ClearNominal) {
-        // Conclusive nominal clearance wipes prior hold so a later parser fault never resurrects it.
+    } else {
+        // Any conclusive nominal evaluation below EmergencyVehicle (ClearNominal, Roadworks,
+        // or Caution) clears prior urgent hold so a later parser fault never escalates back up.
         held_level_ = AdvisoryLevel::UnknownDegraded;
         held_until_ns_ = 0ULL;
-    } else if (now_mono_ns >= held_until_ns_) {
-        held_level_ = AdvisoryLevel::UnknownDegraded;
+        held_closing_mps_ = 0.0;
     }
 }
 

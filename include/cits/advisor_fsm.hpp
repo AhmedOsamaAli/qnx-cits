@@ -222,6 +222,7 @@ private:
     std::uint8_t  held_sub_cause_{0U};
     double        held_distance_m_{0.0};
     double        held_ttc_s_{0.0};
+    double        held_closing_mps_{0.0};
     bool          held_has_ttc_{false};
 
     FixedVector<TrackedStation, kMaxStations>        stations_{};

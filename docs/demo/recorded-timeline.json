@@ -1,7 +1,7 @@
 {
-  "captured_at_utc": "2026-12-09T13:25:30Z",
-  "target": "QNX OS 8.0.0 x86_64 KVM QEMU (--secpol=secure immutable policy 0xd0c05808)",
-  "vanetza": "riebl/vanetza v26.09 commit 12eb84d (116/117 native QNX GTests passing; riebl/vanetza#342)",
+  "captured_at_utc": "2026-12-10T20:18:52Z",
+  "target": "QNX OS 8.0.0 x86_64 KVM QEMU (secpol 0xd0c05808 immutable)",
+  "vanetza": "riebl/vanetza v26.09 (12eb84d + QNX 8.0 patch, Linux peer -> QNX UDP :8947/:8948)",
   "chapters": {
     "nominal": {
       "mode": "LIVE_QNX8",
@@ -19,14 +19,14 @@
             "advisor_gen": 1,
             "policy_id": 3502266376,
             "parser_pid": 372759,
-            "tick_count": 491,
-            "data_age_ms": 5,
+            "tick_count": 4343,
+            "data_age_ms": 27,
             "trigger_station_id": 0,
             "trigger_cause": 0,
             "trigger_sub_cause": 0,
-            "trigger_distance_m": 0.0,
+            "trigger_distance_m": 0,
             "trigger_ttc_s": null,
-            "trigger_closing_mps": 0.0,
+            "trigger_closing_mps": 0,
             "ego_stopping_m": 89.6,
             "ego_valid": true,
             "ego_lat_1e7": 481371540,
@@ -35,13 +35,13 @@
             "ego_heading_cdeg": 0,
             "left_lane_clear": true,
             "right_lane_clear": true,
-            "nearest_station_id": 41002,
-            "nearest_distance_m": 35.7,
-            "nearest_ttc_s": 7.97,
+            "nearest_station_id": 41001,
+            "nearest_distance_m": 133.8,
+            "nearest_ttc_s": 29.74,
             "nearest_closing_mps": 4.5,
             "stations_count": 2,
             "hazards_count": 0,
-            "now_mono_ms": 13849
+            "now_mono_ms": 90290
           },
           "tracked": {
             "stations": [
@@ -49,32 +49,32 @@
                 "id": 41001,
                 "type": 5,
                 "role": 0,
-                "lat_1e7": 481377698,
+                "lat_1e7": 481383568,
                 "lon_1e7": 115761738,
                 "speed_cmps": 2050,
                 "heading_cdeg": 0,
                 "accel_cmps2": 0,
-                "dist_m": 68.6,
-                "age_ms": 6
+                "dist_m": 133.8,
+                "age_ms": 27
               },
               {
                 "id": 41002,
                 "type": 5,
                 "role": 0,
-                "lat_1e7": 481368349,
+                "lat_1e7": 481385238,
                 "lon_1e7": 115760742,
                 "speed_cmps": 2950,
                 "heading_cdeg": 0,
                 "accel_cmps2": 0,
-                "dist_m": 35.7,
-                "age_ms": 5
+                "dist_m": 152.4,
+                "age_ms": 27
               }
             ],
             "hazards": []
           },
           "metrics": {
-            "tick_count": 491,
-            "ingest_accepted": 151,
+            "tick_count": 4343,
+            "ingest_accepted": 2544,
             "ingest_rate_limited": 0,
             "rejected_length": 0,
             "rejected_crc": 0,
@@ -89,7 +89,7 @@
             "parser_crashes": 0,
             "last_parser_signal": 0,
             "last_recovery_us": 0,
-            "max_tick_jitter_us": 2227,
+            "max_tick_jitter_us": 3094,
             "missed_deadlines": 0
           }
         }
@@ -107,14 +107,14 @@
             "advisor_gen": 1,
             "policy_id": 0,
             "parser_pid": 376856,
-            "tick_count": 389,
-            "data_age_ms": 0,
+            "tick_count": 3699,
+            "data_age_ms": 43,
             "trigger_station_id": 0,
             "trigger_cause": 0,
             "trigger_sub_cause": 0,
-            "trigger_distance_m": 0.0,
+            "trigger_distance_m": 0,
             "trigger_ttc_s": null,
-            "trigger_closing_mps": 0.0,
+            "trigger_closing_mps": 0,
             "ego_stopping_m": 89.6,
             "ego_valid": true,
             "ego_lat_1e7": 481371540,
@@ -123,13 +123,13 @@
             "ego_heading_cdeg": 0,
             "left_lane_clear": true,
             "right_lane_clear": true,
-            "nearest_station_id": 41002,
-            "nearest_distance_m": 35.7,
-            "nearest_ttc_s": 7.97,
+            "nearest_station_id": 41001,
+            "nearest_distance_m": 133.8,
+            "nearest_ttc_s": 29.74,
             "nearest_closing_mps": 4.5,
             "stations_count": 2,
             "hazards_count": 0,
-            "now_mono_ms": 13859
+            "now_mono_ms": 90306
           },
           "tracked": {
             "stations": [
@@ -137,32 +137,32 @@
                 "id": 41001,
                 "type": 5,
                 "role": 0,
-                "lat_1e7": 481377698,
+                "lat_1e7": 481383568,
                 "lon_1e7": 115761738,
                 "speed_cmps": 2050,
                 "heading_cdeg": 0,
                 "accel_cmps2": 0,
-                "dist_m": 68.6,
-                "age_ms": 15
+                "dist_m": 133.8,
+                "age_ms": 43
               },
               {
                 "id": 41002,
                 "type": 5,
                 "role": 0,
-                "lat_1e7": 481368349,
+                "lat_1e7": 481385238,
                 "lon_1e7": 115760742,
                 "speed_cmps": 2950,
                 "heading_cdeg": 0,
                 "accel_cmps2": 0,
-                "dist_m": 35.7,
-                "age_ms": 15
+                "dist_m": 152.4,
+                "age_ms": 43
               }
             ],
             "hazards": []
           },
           "metrics": {
-            "tick_count": 389,
-            "ingest_accepted": 125,
+            "tick_count": 3699,
+            "ingest_accepted": 2099,
             "ingest_rate_limited": 0,
             "rejected_length": 0,
             "rejected_crc": 0,
@@ -184,24 +184,24 @@
       },
       "scenario": "nominal",
       "maneuver": "CRUISE_CENTER",
-      "ego_yaw_rad": 0.0,
-      "pcap_count": 58,
+      "ego_yaw_rad": 0,
+      "pcap_count": 256,
       "sim_frame": {
-        "ego_east": 0.0,
-        "ego_speed": 25.0,
-        "ego_yaw": 0.0,
+        "ego_east": 0,
+        "ego_speed": 25,
+        "ego_yaw": 0,
         "cars": [
           {
             "id": 41001,
             "role": 0,
-            "z": 68.33,
+            "z": 133.59,
             "x": 3.7,
             "spd": 20.5
           },
           {
             "id": 41002,
             "role": 0,
-            "z": -35.33,
+            "z": 152.47,
             "x": -3.7,
             "spd": 29.5
           }
@@ -218,12 +218,12 @@
       },
       "traces": [
         {
-          "ts": "15:25:07",
+          "ts": "22:18:00",
           "proto": "ETSI DENM",
           "ethertype": "0x8947",
           "btp_port": 2002,
           "station_id": 42007,
-          "summary": "Cleared all hazards \u2014 returning to multi-car Autobahn cruise",
+          "summary": "Cleared all hazards — returning to multi-car Autobahn cruise",
           "severity": "ok",
           "fields": {
             "Scenario": "nominal",
@@ -232,12 +232,12 @@
           }
         },
         {
-          "ts": "15:25:06",
+          "ts": "22:17:17",
           "proto": "ETSI CAM",
           "ethertype": "0x8947",
           "btp_port": 2001,
           "station_id": 41001,
-          "summary": "C++20 60 Hz Workbench online \u00b7 Direct Vanetza + QNX OS 8.0 closed-loop",
+          "summary": "C++20 60 Hz Workbench online · Direct Vanetza + QNX OS 8.0 closed-loop",
           "severity": "ok",
           "fields": {
             "Engine": "C++20 -O3",
@@ -247,18 +247,18 @@
         }
       ],
       "slog2": [
-        "Dec 09 13:24:57.286            cits_advisor.372757                 main*     1  cits-advisor starting gen=1 secpol=1 policy_id=0xd0c05808 uid=2003",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/state id=0 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/stations id=1 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/metrics id=2 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/ingest id=3 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/ctl id=4 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/ego id=5 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      4  cits-advisor entering 50Hz dispatch reactor uid=2003",
-        "Dec 09 13:24:57.307         cits_supervisor.360467                 main*    22  cits-advisor ready pid=372757 gen=1",
-        "Dec 09 13:24:57.312         cits_supervisor.360467                 main     24  spawned cits-parser pid=372759 epoch=1 crashes=0 spawn_dispatch_us=0",
-        "Dec 09 13:24:57.316          cits_telemetry.372758                 main*    40  cits-telemetry listening port=9100 uid=2004",
-        "Dec 09 13:24:57.320             cits_parser.372759                 main*    10  cits-parser online epoch=1 port=8947 uid=2002 fault_inject=1"
+        "Dec 10 20:16:32.662             cits_parser.372759                 main*    10  cits-parser online epoch=1 port=8947 uid=2002 fault_inject=1",
+        "Dec 10 20:16:32.653          cits_telemetry.372758                 main*    40  cits-telemetry listening port=9100 uid=2004",
+        "Dec 10 20:16:32.642         cits_supervisor.360467                 main     24  spawned cits-parser pid=372759 epoch=1 crashes=0 spawn_dispatch_us=0",
+        "Dec 10 20:16:32.633         cits_supervisor.360467                 main*    22  cits-advisor ready pid=372757 gen=1",
+        "Dec 10 20:16:32.622            cits_advisor.372757                 main      4  cits-advisor entering 50Hz dispatch reactor uid=2003",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/ego id=5 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/ctl id=4 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/ingest id=3 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/metrics id=2 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/stations id=1 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/state id=0 perms_set=1",
+        "Dec 10 20:16:32.620            cits_advisor.372757                 main*     1  cits-advisor starting gen=1 secpol=1 policy_id=0xd0c05808 uid=2003"
       ]
     },
     "eebl": {
@@ -277,29 +277,29 @@
             "advisor_gen": 1,
             "policy_id": 3502266376,
             "parser_pid": 372759,
-            "tick_count": 493,
-            "data_age_ms": 0,
+            "tick_count": 4452,
+            "data_age_ms": 11,
             "trigger_station_id": 42007,
             "trigger_cause": 99,
             "trigger_sub_cause": 1,
-            "trigger_distance_m": 57.8,
-            "trigger_ttc_s": 5.27,
-            "trigger_closing_mps": 11.0,
-            "ego_stopping_m": 88.8,
+            "trigger_distance_m": 32.8,
+            "trigger_ttc_s": null,
+            "trigger_closing_mps": 0.3,
+            "ego_stopping_m": 24.3,
             "ego_valid": true,
             "ego_lat_1e7": 481371540,
             "ego_lon_1e7": 115761240,
-            "ego_speed_cmps": 2487,
+            "ego_speed_cmps": 1030,
             "ego_heading_cdeg": 0,
             "left_lane_clear": true,
             "right_lane_clear": true,
-            "nearest_station_id": 41002,
-            "nearest_distance_m": 35.4,
-            "nearest_ttc_s": 7.7,
-            "nearest_closing_mps": 4.6,
+            "nearest_station_id": 42007,
+            "nearest_distance_m": 32.8,
+            "nearest_ttc_s": null,
+            "nearest_closing_mps": 0.3,
             "stations_count": 3,
             "hazards_count": 1,
-            "now_mono_ms": 13896
+            "now_mono_ms": 92470
           },
           "tracked": {
             "stations": [
@@ -307,37 +307,37 @@
                 "id": 41001,
                 "type": 5,
                 "role": 0,
-                "lat_1e7": 481377678,
+                "lat_1e7": 481384285,
                 "lon_1e7": 115761738,
                 "speed_cmps": 2050,
                 "heading_cdeg": 0,
                 "accel_cmps2": 0,
-                "dist_m": 68.4,
-                "age_ms": 0
+                "dist_m": 141.8,
+                "age_ms": 11
               },
               {
                 "id": 41002,
                 "type": 5,
                 "role": 0,
-                "lat_1e7": 481368370,
+                "lat_1e7": 481387721,
                 "lon_1e7": 115760742,
                 "speed_cmps": 2950,
                 "heading_cdeg": 0,
                 "accel_cmps2": 0,
-                "dist_m": 35.4,
-                "age_ms": 0
+                "dist_m": 180,
+                "age_ms": 11
               },
               {
                 "id": 42007,
                 "type": 5,
                 "role": 0,
-                "lat_1e7": 481376739,
+                "lat_1e7": 481374487,
                 "lon_1e7": 115761240,
-                "speed_cmps": 1389,
+                "speed_cmps": 1000,
                 "heading_cdeg": 0,
                 "accel_cmps2": -650,
-                "dist_m": 57.8,
-                "age_ms": 0
+                "dist_m": 32.8,
+                "age_ms": 11
               }
             ],
             "hazards": [
@@ -346,15 +346,15 @@
                 "seq": 8,
                 "cause": 99,
                 "sub_cause": 1,
-                "lat_1e7": 481376739,
+                "lat_1e7": 481374487,
                 "lon_1e7": 115761240,
-                "dist_m": 57.8
+                "dist_m": 32.8
               }
             ]
           },
           "metrics": {
-            "tick_count": 493,
-            "ingest_accepted": 155,
+            "tick_count": 4452,
+            "ingest_accepted": 2736,
             "ingest_rate_limited": 0,
             "rejected_length": 0,
             "rejected_crc": 0,
@@ -369,7 +369,7 @@
             "parser_crashes": 0,
             "last_parser_signal": 0,
             "last_recovery_us": 0,
-            "max_tick_jitter_us": 2227,
+            "max_tick_jitter_us": 3094,
             "missed_deadlines": 0
           }
         }
@@ -387,14 +387,14 @@
             "advisor_gen": 1,
             "policy_id": 0,
             "parser_pid": 376856,
-            "tick_count": 391,
+            "tick_count": 3783,
             "data_age_ms": 0,
             "trigger_station_id": 42007,
             "trigger_cause": 99,
             "trigger_sub_cause": 1,
-            "trigger_distance_m": 57.8,
-            "trigger_ttc_s": 5.2,
-            "trigger_closing_mps": 11.1,
+            "trigger_distance_m": 32.8,
+            "trigger_ttc_s": 2.18,
+            "trigger_closing_mps": 15,
             "ego_stopping_m": 89.6,
             "ego_valid": true,
             "ego_lat_1e7": 481371540,
@@ -403,13 +403,13 @@
             "ego_heading_cdeg": 0,
             "left_lane_clear": true,
             "right_lane_clear": true,
-            "nearest_station_id": 41002,
-            "nearest_distance_m": 35.4,
-            "nearest_ttc_s": 7.92,
-            "nearest_closing_mps": 4.5,
+            "nearest_station_id": 42007,
+            "nearest_distance_m": 32.8,
+            "nearest_ttc_s": 2.18,
+            "nearest_closing_mps": 15,
             "stations_count": 3,
             "hazards_count": 1,
-            "now_mono_ms": 13907
+            "now_mono_ms": 92479
           },
           "tracked": {
             "stations": [
@@ -417,37 +417,37 @@
                 "id": 41001,
                 "type": 5,
                 "role": 0,
-                "lat_1e7": 481377678,
+                "lat_1e7": 481384285,
                 "lon_1e7": 115761738,
                 "speed_cmps": 2050,
                 "heading_cdeg": 0,
                 "accel_cmps2": 0,
-                "dist_m": 68.4,
-                "age_ms": 11
+                "dist_m": 141.8,
+                "age_ms": 20
               },
               {
                 "id": 41002,
                 "type": 5,
                 "role": 0,
-                "lat_1e7": 481368370,
+                "lat_1e7": 481387721,
                 "lon_1e7": 115760742,
                 "speed_cmps": 2950,
                 "heading_cdeg": 0,
                 "accel_cmps2": 0,
-                "dist_m": 35.4,
-                "age_ms": 11
+                "dist_m": 180,
+                "age_ms": 20
               },
               {
                 "id": 42007,
                 "type": 5,
                 "role": 0,
-                "lat_1e7": 481376739,
+                "lat_1e7": 481374487,
                 "lon_1e7": 115761240,
-                "speed_cmps": 1389,
+                "speed_cmps": 1000,
                 "heading_cdeg": 0,
                 "accel_cmps2": -650,
-                "dist_m": 57.8,
-                "age_ms": 11
+                "dist_m": 32.8,
+                "age_ms": 20
               }
             ],
             "hazards": [
@@ -456,15 +456,15 @@
                 "seq": 8,
                 "cause": 99,
                 "sub_cause": 1,
-                "lat_1e7": 481376739,
+                "lat_1e7": 481374487,
                 "lon_1e7": 115761240,
-                "dist_m": 57.8
+                "dist_m": 32.8
               }
             ]
           },
           "metrics": {
-            "tick_count": 391,
-            "ingest_accepted": 129,
+            "tick_count": 3783,
+            "ingest_accepted": 2269,
             "ingest_rate_limited": 0,
             "rejected_length": 0,
             "rejected_crc": 0,
@@ -486,33 +486,33 @@
       },
       "scenario": "EEBL",
       "maneuver": "EMERGENCY_BRAKING",
-      "ego_yaw_rad": 0.0,
-      "pcap_count": 62,
+      "ego_yaw_rad": 0,
+      "pcap_count": 256,
       "sim_frame": {
-        "ego_east": 0.0,
-        "ego_speed": 24.73,
-        "ego_yaw": 0.0,
+        "ego_east": 0,
+        "ego_speed": 10.2,
+        "ego_yaw": 0,
         "cars": [
           {
             "id": 41001,
             "role": 0,
-            "z": 68.18,
+            "z": 142.41,
             "x": 3.7,
             "spd": 20.5
           },
           {
             "id": 41002,
             "role": 0,
-            "z": -35.17,
+            "z": 181.23,
             "x": -3.7,
             "spd": 29.5
           },
           {
             "id": 42007,
             "role": 3,
-            "z": 57.63,
-            "x": 0.0,
-            "spd": 13.78
+            "z": 32.75,
+            "x": 0,
+            "spd": 10
           }
         ]
       },
@@ -527,12 +527,12 @@
       },
       "traces": [
         {
-          "ts": "15:25:07",
+          "ts": "22:18:00",
           "proto": "ETSI DENM",
           "ethertype": "0x8947",
           "btp_port": 2002,
           "station_id": 42007,
-          "summary": "EEBL hard-braking lead vehicle spawned 58m ahead in Ego lane",
+          "summary": "EEBL hard-braking lead vehicle spawned 44m ahead in Ego lane",
           "severity": "danger",
           "fields": {
             "ActiveCombo": "EEBL",
@@ -541,12 +541,12 @@
           }
         },
         {
-          "ts": "15:25:07",
+          "ts": "22:18:00",
           "proto": "ETSI DENM",
           "ethertype": "0x8947",
           "btp_port": 2002,
           "station_id": 42007,
-          "summary": "Cleared all hazards \u2014 returning to multi-car Autobahn cruise",
+          "summary": "Cleared all hazards — returning to multi-car Autobahn cruise",
           "severity": "ok",
           "fields": {
             "Scenario": "nominal",
@@ -555,12 +555,12 @@
           }
         },
         {
-          "ts": "15:25:06",
+          "ts": "22:17:17",
           "proto": "ETSI CAM",
           "ethertype": "0x8947",
           "btp_port": 2001,
           "station_id": 41001,
-          "summary": "C++20 60 Hz Workbench online \u00b7 Direct Vanetza + QNX OS 8.0 closed-loop",
+          "summary": "C++20 60 Hz Workbench online · Direct Vanetza + QNX OS 8.0 closed-loop",
           "severity": "ok",
           "fields": {
             "Engine": "C++20 -O3",
@@ -570,18 +570,18 @@
         }
       ],
       "slog2": [
-        "Dec 09 13:24:57.286            cits_advisor.372757                 main*     1  cits-advisor starting gen=1 secpol=1 policy_id=0xd0c05808 uid=2003",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/state id=0 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/stations id=1 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/metrics id=2 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/ingest id=3 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/ctl id=4 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/ego id=5 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      4  cits-advisor entering 50Hz dispatch reactor uid=2003",
-        "Dec 09 13:24:57.307         cits_supervisor.360467                 main*    22  cits-advisor ready pid=372757 gen=1",
-        "Dec 09 13:24:57.312         cits_supervisor.360467                 main     24  spawned cits-parser pid=372759 epoch=1 crashes=0 spawn_dispatch_us=0",
-        "Dec 09 13:24:57.316          cits_telemetry.372758                 main*    40  cits-telemetry listening port=9100 uid=2004",
-        "Dec 09 13:24:57.320             cits_parser.372759                 main*    10  cits-parser online epoch=1 port=8947 uid=2002 fault_inject=1"
+        "Dec 10 20:16:32.662             cits_parser.372759                 main*    10  cits-parser online epoch=1 port=8947 uid=2002 fault_inject=1",
+        "Dec 10 20:16:32.653          cits_telemetry.372758                 main*    40  cits-telemetry listening port=9100 uid=2004",
+        "Dec 10 20:16:32.642         cits_supervisor.360467                 main     24  spawned cits-parser pid=372759 epoch=1 crashes=0 spawn_dispatch_us=0",
+        "Dec 10 20:16:32.633         cits_supervisor.360467                 main*    22  cits-advisor ready pid=372757 gen=1",
+        "Dec 10 20:16:32.622            cits_advisor.372757                 main      4  cits-advisor entering 50Hz dispatch reactor uid=2003",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/ego id=5 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/ctl id=4 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/ingest id=3 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/metrics id=2 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/stations id=1 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/state id=0 perms_set=1",
+        "Dec 10 20:16:32.620            cits_advisor.372757                 main*     1  cits-advisor starting gen=1 secpol=1 policy_id=0xd0c05808 uid=2003"
       ]
     },
     "ambulance": {
@@ -600,29 +600,29 @@
             "advisor_gen": 1,
             "policy_id": 3502266376,
             "parser_pid": 372759,
-            "tick_count": 796,
-            "data_age_ms": 26,
+            "tick_count": 4998,
+            "data_age_ms": 0,
             "trigger_station_id": 91101,
             "trigger_cause": 95,
             "trigger_sub_cause": 0,
-            "trigger_distance_m": 21.6,
-            "trigger_ttc_s": 1.39,
-            "trigger_closing_mps": 15.6,
-            "ego_stopping_m": 34.7,
+            "trigger_distance_m": 60.9,
+            "trigger_ttc_s": 2.89,
+            "trigger_closing_mps": 21.1,
+            "ego_stopping_m": 36.4,
             "ego_valid": true,
             "ego_lat_1e7": 481371540,
             "ego_lon_1e7": 115761738,
-            "ego_speed_cmps": 1329,
+            "ego_speed_cmps": 1376,
             "ego_heading_cdeg": 0,
             "left_lane_clear": true,
             "right_lane_clear": true,
-            "nearest_station_id": 91101,
-            "nearest_distance_m": 21.6,
-            "nearest_ttc_s": 1.39,
-            "nearest_closing_mps": 15.6,
+            "nearest_station_id": 41002,
+            "nearest_distance_m": 55.6,
+            "nearest_ttc_s": null,
+            "nearest_closing_mps": -15.6,
             "stations_count": 3,
             "hazards_count": 0,
-            "now_mono_ms": 19949
+            "now_mono_ms": 103392
           },
           "tracked": {
             "stations": [
@@ -630,44 +630,44 @@
                 "id": 41001,
                 "type": 5,
                 "role": 0,
-                "lat_1e7": 481380410,
+                "lat_1e7": 481386469,
                 "lon_1e7": 115761738,
                 "speed_cmps": 2050,
                 "heading_cdeg": 0,
                 "accel_cmps2": 0,
-                "dist_m": 98.6,
-                "age_ms": 26
+                "dist_m": 166,
+                "age_ms": 0
               },
               {
                 "id": 41002,
                 "type": 5,
                 "role": 0,
-                "lat_1e7": 481375913,
+                "lat_1e7": 481376494,
                 "lon_1e7": 115760742,
                 "speed_cmps": 2950,
                 "heading_cdeg": 0,
                 "accel_cmps2": 0,
-                "dist_m": 49.2,
-                "age_ms": 26
+                "dist_m": 55.6,
+                "age_ms": 0
               },
               {
                 "id": 91101,
                 "type": 10,
                 "role": 1,
-                "lat_1e7": 481369719,
-                "lon_1e7": 115760742,
-                "speed_cmps": 2985,
+                "lat_1e7": 481366072,
+                "lon_1e7": 115761240,
+                "speed_cmps": 3485,
                 "heading_cdeg": 0,
                 "accel_cmps2": 100,
-                "dist_m": 21.6,
-                "age_ms": 26
+                "dist_m": 60.9,
+                "age_ms": 0
               }
             ],
             "hazards": []
           },
           "metrics": {
-            "tick_count": 796,
-            "ingest_accepted": 566,
+            "tick_count": 4998,
+            "ingest_accepted": 3346,
             "ingest_rate_limited": 0,
             "rejected_length": 0,
             "rejected_crc": 0,
@@ -682,7 +682,7 @@
             "parser_crashes": 0,
             "last_parser_signal": 0,
             "last_recovery_us": 0,
-            "max_tick_jitter_us": 2868,
+            "max_tick_jitter_us": 3094,
             "missed_deadlines": 0
           }
         }
@@ -700,29 +700,29 @@
             "advisor_gen": 1,
             "policy_id": 0,
             "parser_pid": 376856,
-            "tick_count": 629,
-            "data_age_ms": 22,
+            "tick_count": 4214,
+            "data_age_ms": 0,
             "trigger_station_id": 91101,
             "trigger_cause": 95,
             "trigger_sub_cause": 0,
-            "trigger_distance_m": 20.6,
-            "trigger_ttc_s": 4.31,
-            "trigger_closing_mps": 4.8,
+            "trigger_distance_m": 60.8,
+            "trigger_ttc_s": 6.17,
+            "trigger_closing_mps": 9.9,
             "ego_stopping_m": 89.6,
             "ego_valid": true,
             "ego_lat_1e7": 481371540,
             "ego_lon_1e7": 115761240,
             "ego_speed_cmps": 2500,
             "ego_heading_cdeg": 0,
-            "left_lane_clear": false,
+            "left_lane_clear": true,
             "right_lane_clear": true,
-            "nearest_station_id": 91101,
-            "nearest_distance_m": 20.6,
-            "nearest_ttc_s": 4.31,
-            "nearest_closing_mps": 4.8,
+            "nearest_station_id": 41002,
+            "nearest_distance_m": 55.2,
+            "nearest_ttc_s": null,
+            "nearest_closing_mps": -4.5,
             "stations_count": 3,
             "hazards_count": 0,
-            "now_mono_ms": 19956
+            "now_mono_ms": 103397
           },
           "tracked": {
             "stations": [
@@ -730,44 +730,44 @@
                 "id": 41001,
                 "type": 5,
                 "role": 0,
-                "lat_1e7": 481380410,
+                "lat_1e7": 481386469,
                 "lon_1e7": 115761738,
                 "speed_cmps": 2050,
                 "heading_cdeg": 0,
                 "accel_cmps2": 0,
-                "dist_m": 98.7,
-                "age_ms": 33
+                "dist_m": 166,
+                "age_ms": 5
               },
               {
                 "id": 41002,
                 "type": 5,
                 "role": 0,
-                "lat_1e7": 481375913,
+                "lat_1e7": 481376494,
                 "lon_1e7": 115760742,
                 "speed_cmps": 2950,
                 "heading_cdeg": 0,
                 "accel_cmps2": 0,
-                "dist_m": 48.8,
-                "age_ms": 33
+                "dist_m": 55.2,
+                "age_ms": 5
               },
               {
                 "id": 91101,
                 "type": 10,
                 "role": 1,
-                "lat_1e7": 481369719,
-                "lon_1e7": 115760742,
-                "speed_cmps": 2985,
+                "lat_1e7": 481366072,
+                "lon_1e7": 115761240,
+                "speed_cmps": 3485,
                 "heading_cdeg": 0,
                 "accel_cmps2": 100,
-                "dist_m": 20.6,
-                "age_ms": 32
+                "dist_m": 60.8,
+                "age_ms": 5
               }
             ],
             "hazards": []
           },
           "metrics": {
-            "tick_count": 629,
-            "ingest_accepted": 481,
+            "tick_count": 4214,
+            "ingest_accepted": 2772,
             "ingest_rate_limited": 0,
             "rejected_length": 0,
             "rejected_crc": 0,
@@ -789,33 +789,33 @@
       },
       "scenario": "AMB",
       "maneuver": "YIELD_RIGHT_LANE",
-      "ego_yaw_rad": -0.0,
+      "ego_yaw_rad": 0,
       "pcap_count": 256,
       "sim_frame": {
         "ego_east": 3.7,
-        "ego_speed": 13.29,
-        "ego_yaw": -0.0,
+        "ego_speed": 13.76,
+        "ego_yaw": 0,
         "cars": [
           {
             "id": 41001,
             "role": 0,
-            "z": 98.99,
+            "z": 166.12,
             "x": 3.7,
             "spd": 20.5
           },
           {
             "id": 41002,
             "role": 0,
-            "z": 49.44,
+            "z": 55.35,
             "x": -3.7,
             "spd": 29.5
           },
           {
             "id": 91101,
             "role": 1,
-            "z": -19.41,
-            "x": -3.7,
-            "spd": 29.85
+            "z": -60.45,
+            "x": 0,
+            "spd": 34.86
           }
         ]
       },
@@ -830,12 +830,12 @@
       },
       "traces": [
         {
-          "ts": "15:25:07",
+          "ts": "22:18:09",
           "proto": "ETSI CAM",
           "ethertype": "0x8947",
           "btp_port": 2001,
           "station_id": 91101,
-          "summary": "Emergency Ambulance rushing left express lane (131 km/h)",
+          "summary": "Emergency Ambulance rushing center lane (131 km/h)",
           "severity": "info",
           "fields": {
             "ActiveCombo": "AMB",
@@ -844,12 +844,12 @@
           }
         },
         {
-          "ts": "15:25:07",
+          "ts": "22:18:02",
           "proto": "ETSI DENM",
           "ethertype": "0x8947",
           "btp_port": 2002,
           "station_id": 42007,
-          "summary": "Cleared all hazards \u2014 returning to multi-car Autobahn cruise",
+          "summary": "Cleared all hazards — returning to multi-car Autobahn cruise",
           "severity": "ok",
           "fields": {
             "Scenario": "nominal",
@@ -858,12 +858,12 @@
           }
         },
         {
-          "ts": "15:25:07",
+          "ts": "22:18:00",
           "proto": "ETSI DENM",
           "ethertype": "0x8947",
           "btp_port": 2002,
           "station_id": 42007,
-          "summary": "EEBL hard-braking lead vehicle spawned 58m ahead in Ego lane",
+          "summary": "EEBL hard-braking lead vehicle spawned 44m ahead in Ego lane",
           "severity": "danger",
           "fields": {
             "ActiveCombo": "EEBL",
@@ -872,12 +872,12 @@
           }
         },
         {
-          "ts": "15:25:07",
+          "ts": "22:18:00",
           "proto": "ETSI DENM",
           "ethertype": "0x8947",
           "btp_port": 2002,
           "station_id": 42007,
-          "summary": "Cleared all hazards \u2014 returning to multi-car Autobahn cruise",
+          "summary": "Cleared all hazards — returning to multi-car Autobahn cruise",
           "severity": "ok",
           "fields": {
             "Scenario": "nominal",
@@ -886,12 +886,12 @@
           }
         },
         {
-          "ts": "15:25:06",
+          "ts": "22:17:17",
           "proto": "ETSI CAM",
           "ethertype": "0x8947",
           "btp_port": 2001,
           "station_id": 41001,
-          "summary": "C++20 60 Hz Workbench online \u00b7 Direct Vanetza + QNX OS 8.0 closed-loop",
+          "summary": "C++20 60 Hz Workbench online · Direct Vanetza + QNX OS 8.0 closed-loop",
           "severity": "ok",
           "fields": {
             "Engine": "C++20 -O3",
@@ -901,18 +901,18 @@
         }
       ],
       "slog2": [
-        "Dec 09 13:24:57.286            cits_advisor.372757                 main*     1  cits-advisor starting gen=1 secpol=1 policy_id=0xd0c05808 uid=2003",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/state id=0 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/stations id=1 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/metrics id=2 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/ingest id=3 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/ctl id=4 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/ego id=5 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      4  cits-advisor entering 50Hz dispatch reactor uid=2003",
-        "Dec 09 13:24:57.307         cits_supervisor.360467                 main*    22  cits-advisor ready pid=372757 gen=1",
-        "Dec 09 13:24:57.312         cits_supervisor.360467                 main     24  spawned cits-parser pid=372759 epoch=1 crashes=0 spawn_dispatch_us=0",
-        "Dec 09 13:24:57.316          cits_telemetry.372758                 main*    40  cits-telemetry listening port=9100 uid=2004",
-        "Dec 09 13:24:57.320             cits_parser.372759                 main*    10  cits-parser online epoch=1 port=8947 uid=2002 fault_inject=1"
+        "Dec 10 20:16:32.662             cits_parser.372759                 main*    10  cits-parser online epoch=1 port=8947 uid=2002 fault_inject=1",
+        "Dec 10 20:16:32.653          cits_telemetry.372758                 main*    40  cits-telemetry listening port=9100 uid=2004",
+        "Dec 10 20:16:32.642         cits_supervisor.360467                 main     24  spawned cits-parser pid=372759 epoch=1 crashes=0 spawn_dispatch_us=0",
+        "Dec 10 20:16:32.633         cits_supervisor.360467                 main*    22  cits-advisor ready pid=372757 gen=1",
+        "Dec 10 20:16:32.622            cits_advisor.372757                 main      4  cits-advisor entering 50Hz dispatch reactor uid=2003",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/ego id=5 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/ctl id=4 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/ingest id=3 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/metrics id=2 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/stations id=1 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/state id=0 perms_set=1",
+        "Dec 10 20:16:32.620            cits_advisor.372757                 main*     1  cits-advisor starting gen=1 secpol=1 policy_id=0xd0c05808 uid=2003"
       ]
     },
     "roadworks": {
@@ -931,29 +931,29 @@
             "advisor_gen": 1,
             "policy_id": 3502266376,
             "parser_pid": 372759,
-            "tick_count": 1213,
-            "data_age_ms": 35,
+            "tick_count": 5518,
+            "data_age_ms": 37,
             "trigger_station_id": 43005,
             "trigger_cause": 3,
             "trigger_sub_cause": 0,
-            "trigger_distance_m": 174.2,
-            "trigger_ttc_s": 7.24,
-            "trigger_closing_mps": 24.1,
-            "ego_stopping_m": 84.3,
+            "trigger_distance_m": 132.4,
+            "trigger_ttc_s": 5.96,
+            "trigger_closing_mps": 22.2,
+            "ego_stopping_m": 74.5,
             "ego_valid": true,
             "ego_lat_1e7": 481371540,
-            "ego_lon_1e7": 115761240,
-            "ego_speed_cmps": 2406,
+            "ego_lon_1e7": 115761230,
+            "ego_speed_cmps": 2222,
             "ego_heading_cdeg": 0,
             "left_lane_clear": true,
             "right_lane_clear": true,
-            "nearest_station_id": 41001,
-            "nearest_distance_m": 115.9,
-            "nearest_ttc_s": 32.59,
-            "nearest_closing_mps": 3.6,
+            "nearest_station_id": 43005,
+            "nearest_distance_m": 132.4,
+            "nearest_ttc_s": 5.96,
+            "nearest_closing_mps": 22.2,
             "stations_count": 2,
             "hazards_count": 1,
-            "now_mono_ms": 28290
+            "now_mono_ms": 113790
           },
           "tracked": {
             "stations": [
@@ -961,25 +961,25 @@
                 "id": 41001,
                 "type": 5,
                 "role": 0,
-                "lat_1e7": 481381962,
+                "lat_1e7": 481387146,
                 "lon_1e7": 115761738,
                 "speed_cmps": 2050,
                 "heading_cdeg": 0,
                 "accel_cmps2": 0,
-                "dist_m": 115.9,
-                "age_ms": 35
+                "dist_m": 173.6,
+                "age_ms": 38
               },
               {
                 "id": 41002,
                 "type": 5,
                 "role": 0,
-                "lat_1e7": 481384150,
+                "lat_1e7": 481385568,
                 "lon_1e7": 115760742,
                 "speed_cmps": 2950,
                 "heading_cdeg": 0,
                 "accel_cmps2": 0,
-                "dist_m": 140.3,
-                "age_ms": 35
+                "dist_m": 156,
+                "age_ms": 38
               }
             ],
             "hazards": [
@@ -988,15 +988,15 @@
                 "seq": 9,
                 "cause": 3,
                 "sub_cause": 0,
-                "lat_1e7": 481387205,
+                "lat_1e7": 481383444,
                 "lon_1e7": 115761240,
-                "dist_m": 174.2
+                "dist_m": 132.4
               }
             ]
           },
           "metrics": {
-            "tick_count": 1213,
-            "ingest_accepted": 978,
+            "tick_count": 5518,
+            "ingest_accepted": 3891,
             "ingest_rate_limited": 0,
             "rejected_length": 0,
             "rejected_crc": 0,
@@ -1011,7 +1011,7 @@
             "parser_crashes": 0,
             "last_parser_signal": 0,
             "last_recovery_us": 0,
-            "max_tick_jitter_us": 2868,
+            "max_tick_jitter_us": 3094,
             "missed_deadlines": 0
           }
         }
@@ -1029,14 +1029,14 @@
             "advisor_gen": 1,
             "policy_id": 0,
             "parser_pid": 376856,
-            "tick_count": 958,
-            "data_age_ms": 22,
+            "tick_count": 4626,
+            "data_age_ms": 41,
             "trigger_station_id": 43005,
             "trigger_cause": 3,
             "trigger_sub_cause": 0,
-            "trigger_distance_m": 174.2,
-            "trigger_ttc_s": 6.97,
-            "trigger_closing_mps": 25.0,
+            "trigger_distance_m": 132.4,
+            "trigger_ttc_s": 5.29,
+            "trigger_closing_mps": 25,
             "ego_stopping_m": 89.6,
             "ego_valid": true,
             "ego_lat_1e7": 481371540,
@@ -1045,13 +1045,13 @@
             "ego_heading_cdeg": 0,
             "left_lane_clear": true,
             "right_lane_clear": true,
-            "nearest_station_id": 41001,
-            "nearest_distance_m": 115.9,
-            "nearest_ttc_s": 25.78,
-            "nearest_closing_mps": 4.5,
+            "nearest_station_id": 43005,
+            "nearest_distance_m": 132.4,
+            "nearest_ttc_s": 5.29,
+            "nearest_closing_mps": 25,
             "stations_count": 2,
             "hazards_count": 1,
-            "now_mono_ms": 28299
+            "now_mono_ms": 113795
           },
           "tracked": {
             "stations": [
@@ -1059,24 +1059,24 @@
                 "id": 41001,
                 "type": 5,
                 "role": 0,
-                "lat_1e7": 481381962,
+                "lat_1e7": 481387146,
                 "lon_1e7": 115761738,
                 "speed_cmps": 2050,
                 "heading_cdeg": 0,
                 "accel_cmps2": 0,
-                "dist_m": 115.9,
-                "age_ms": 44
+                "dist_m": 173.6,
+                "age_ms": 43
               },
               {
                 "id": 41002,
                 "type": 5,
                 "role": 0,
-                "lat_1e7": 481384150,
+                "lat_1e7": 481385568,
                 "lon_1e7": 115760742,
                 "speed_cmps": 2950,
                 "heading_cdeg": 0,
                 "accel_cmps2": 0,
-                "dist_m": 140.3,
+                "dist_m": 156,
                 "age_ms": 43
               }
             ],
@@ -1086,15 +1086,15 @@
                 "seq": 9,
                 "cause": 3,
                 "sub_cause": 0,
-                "lat_1e7": 481387205,
+                "lat_1e7": 481383444,
                 "lon_1e7": 115761240,
-                "dist_m": 174.2
+                "dist_m": 132.4
               }
             ]
           },
           "metrics": {
-            "tick_count": 958,
-            "ingest_accepted": 811,
+            "tick_count": 4626,
+            "ingest_accepted": 3215,
             "ingest_rate_limited": 0,
             "rejected_length": 0,
             "rejected_crc": 0,
@@ -1115,34 +1115,34 @@
         }
       },
       "scenario": "RW",
-      "maneuver": "CRUISE_CENTER",
-      "ego_yaw_rad": 0.0,
+      "maneuver": "PASSING_LEFT",
+      "ego_yaw_rad": 0.0247,
       "pcap_count": 256,
       "sim_frame": {
-        "ego_east": 0.0,
-        "ego_speed": 24.07,
-        "ego_yaw": 0.0,
+        "ego_east": -0.109,
+        "ego_speed": 21.98,
+        "ego_yaw": 0.0247,
         "cars": [
           {
             "id": 41001,
             "role": 0,
-            "z": 115.76,
+            "z": 173.45,
             "x": 3.7,
             "spd": 20.5
           },
           {
             "id": 41002,
             "role": 0,
-            "z": 140.4,
+            "z": 156.37,
             "x": -3.7,
             "spd": 29.5
           },
           {
             "id": 43005,
             "role": 2,
-            "z": 173.38,
-            "x": 0.0,
-            "spd": 0.0
+            "z": 131.24,
+            "x": 0,
+            "spd": 0
           }
         ]
       },
@@ -1157,7 +1157,7 @@
       },
       "traces": [
         {
-          "ts": "15:25:24",
+          "ts": "22:18:22",
           "proto": "ETSI DENM",
           "ethertype": "0x8947",
           "btp_port": 2002,
@@ -1171,12 +1171,12 @@
           }
         },
         {
-          "ts": "15:25:13",
+          "ts": "22:18:13",
           "proto": "ETSI DENM",
           "ethertype": "0x8947",
           "btp_port": 2002,
           "station_id": 42007,
-          "summary": "Cleared all hazards \u2014 returning to multi-car Autobahn cruise",
+          "summary": "Cleared all hazards — returning to multi-car Autobahn cruise",
           "severity": "ok",
           "fields": {
             "Scenario": "nominal",
@@ -1185,12 +1185,12 @@
           }
         },
         {
-          "ts": "15:25:07",
+          "ts": "22:18:09",
           "proto": "ETSI CAM",
           "ethertype": "0x8947",
           "btp_port": 2001,
           "station_id": 91101,
-          "summary": "Emergency Ambulance rushing left express lane (131 km/h)",
+          "summary": "Emergency Ambulance rushing center lane (131 km/h)",
           "severity": "info",
           "fields": {
             "ActiveCombo": "AMB",
@@ -1199,12 +1199,12 @@
           }
         },
         {
-          "ts": "15:25:07",
+          "ts": "22:18:02",
           "proto": "ETSI DENM",
           "ethertype": "0x8947",
           "btp_port": 2002,
           "station_id": 42007,
-          "summary": "Cleared all hazards \u2014 returning to multi-car Autobahn cruise",
+          "summary": "Cleared all hazards — returning to multi-car Autobahn cruise",
           "severity": "ok",
           "fields": {
             "Scenario": "nominal",
@@ -1213,12 +1213,12 @@
           }
         },
         {
-          "ts": "15:25:07",
+          "ts": "22:18:00",
           "proto": "ETSI DENM",
           "ethertype": "0x8947",
           "btp_port": 2002,
           "station_id": 42007,
-          "summary": "EEBL hard-braking lead vehicle spawned 58m ahead in Ego lane",
+          "summary": "EEBL hard-braking lead vehicle spawned 44m ahead in Ego lane",
           "severity": "danger",
           "fields": {
             "ActiveCombo": "EEBL",
@@ -1227,12 +1227,12 @@
           }
         },
         {
-          "ts": "15:25:07",
+          "ts": "22:18:00",
           "proto": "ETSI DENM",
           "ethertype": "0x8947",
           "btp_port": 2002,
           "station_id": 42007,
-          "summary": "Cleared all hazards \u2014 returning to multi-car Autobahn cruise",
+          "summary": "Cleared all hazards — returning to multi-car Autobahn cruise",
           "severity": "ok",
           "fields": {
             "Scenario": "nominal",
@@ -1241,12 +1241,12 @@
           }
         },
         {
-          "ts": "15:25:06",
+          "ts": "22:17:17",
           "proto": "ETSI CAM",
           "ethertype": "0x8947",
           "btp_port": 2001,
           "station_id": 41001,
-          "summary": "C++20 60 Hz Workbench online \u00b7 Direct Vanetza + QNX OS 8.0 closed-loop",
+          "summary": "C++20 60 Hz Workbench online · Direct Vanetza + QNX OS 8.0 closed-loop",
           "severity": "ok",
           "fields": {
             "Engine": "C++20 -O3",
@@ -1256,18 +1256,18 @@
         }
       ],
       "slog2": [
-        "Dec 09 13:24:57.286            cits_advisor.372757                 main*     1  cits-advisor starting gen=1 secpol=1 policy_id=0xd0c05808 uid=2003",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/state id=0 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/stations id=1 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/metrics id=2 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/ingest id=3 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/ctl id=4 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/ego id=5 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      4  cits-advisor entering 50Hz dispatch reactor uid=2003",
-        "Dec 09 13:24:57.307         cits_supervisor.360467                 main*    22  cits-advisor ready pid=372757 gen=1",
-        "Dec 09 13:24:57.312         cits_supervisor.360467                 main     24  spawned cits-parser pid=372759 epoch=1 crashes=0 spawn_dispatch_us=0",
-        "Dec 09 13:24:57.316          cits_telemetry.372758                 main*    40  cits-telemetry listening port=9100 uid=2004",
-        "Dec 09 13:24:57.320             cits_parser.372759                 main*    10  cits-parser online epoch=1 port=8947 uid=2002 fault_inject=1"
+        "Dec 10 20:16:32.662             cits_parser.372759                 main*    10  cits-parser online epoch=1 port=8947 uid=2002 fault_inject=1",
+        "Dec 10 20:16:32.653          cits_telemetry.372758                 main*    40  cits-telemetry listening port=9100 uid=2004",
+        "Dec 10 20:16:32.642         cits_supervisor.360467                 main     24  spawned cits-parser pid=372759 epoch=1 crashes=0 spawn_dispatch_us=0",
+        "Dec 10 20:16:32.633         cits_supervisor.360467                 main*    22  cits-advisor ready pid=372757 gen=1",
+        "Dec 10 20:16:32.622            cits_advisor.372757                 main      4  cits-advisor entering 50Hz dispatch reactor uid=2003",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/ego id=5 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/ctl id=4 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/ingest id=3 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/metrics id=2 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/stations id=1 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/state id=0 perms_set=1",
+        "Dec 10 20:16:32.620            cits_advisor.372757                 main*     1  cits-advisor starting gen=1 secpol=1 policy_id=0xd0c05808 uid=2003"
       ]
     },
     "sybil_flood": {
@@ -1286,29 +1286,29 @@
             "advisor_gen": 1,
             "policy_id": 3502266376,
             "parser_pid": 372759,
-            "tick_count": 1296,
-            "data_age_ms": 28,
+            "tick_count": 6050,
+            "data_age_ms": 11,
             "trigger_station_id": 42007,
             "trigger_cause": 99,
             "trigger_sub_cause": 1,
-            "trigger_distance_m": 60.0,
-            "trigger_ttc_s": 2.45,
-            "trigger_closing_mps": 24.5,
-            "ego_stopping_m": 86.7,
+            "trigger_distance_m": 34.6,
+            "trigger_ttc_s": 9.71,
+            "trigger_closing_mps": 3.6,
+            "ego_stopping_m": 35.7,
             "ego_valid": true,
             "ego_lat_1e7": 481371540,
             "ego_lon_1e7": 115761240,
-            "ego_speed_cmps": 2449,
+            "ego_speed_cmps": 1357,
             "ego_heading_cdeg": 0,
-            "left_lane_clear": true,
+            "left_lane_clear": false,
             "right_lane_clear": true,
-            "nearest_station_id": 42007,
-            "nearest_distance_m": 60.0,
-            "nearest_ttc_s": 2.45,
-            "nearest_closing_mps": 24.5,
-            "stations_count": 32,
+            "nearest_station_id": 41002,
+            "nearest_distance_m": 4.7,
+            "nearest_ttc_s": 0.48,
+            "nearest_closing_mps": 9.9,
+            "stations_count": 3,
             "hazards_count": 1,
-            "now_mono_ms": 29949
+            "now_mono_ms": 124430
           },
           "tracked": {
             "stations": [
@@ -1316,403 +1316,55 @@
                 "id": 41001,
                 "type": 5,
                 "role": 0,
-                "lat_1e7": 481381381,
+                "lat_1e7": 481386447,
                 "lon_1e7": 115761738,
                 "speed_cmps": 2050,
                 "heading_cdeg": 0,
                 "accel_cmps2": 0,
-                "dist_m": 109.5,
-                "age_ms": 29
+                "dist_m": 165.8,
+                "age_ms": 12
               },
               {
                 "id": 41002,
                 "type": 5,
                 "role": 0,
-                "lat_1e7": 481384915,
+                "lat_1e7": 481371276,
                 "lon_1e7": 115760742,
                 "speed_cmps": 2950,
                 "heading_cdeg": 0,
                 "accel_cmps2": 0,
-                "dist_m": 148.8,
-                "age_ms": 29
+                "dist_m": 4.7,
+                "age_ms": 12
               },
               {
-                "id": 30033,
+                "id": 42007,
                 "type": 5,
                 "role": 0,
-                "lat_1e7": 481820000,
+                "lat_1e7": 481374656,
                 "lon_1e7": 115761240,
-                "speed_cmps": 1500,
+                "speed_cmps": 1000,
                 "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 154
-              },
-              {
-                "id": 30032,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 161
-              },
-              {
-                "id": 30031,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 167
-              },
-              {
-                "id": 30030,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 173
-              },
-              {
-                "id": 30004,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 336
-              },
-              {
-                "id": 30005,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 330
-              },
-              {
-                "id": 30006,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 323
-              },
-              {
-                "id": 30007,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 317
-              },
-              {
-                "id": 30008,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 310
-              },
-              {
-                "id": 30009,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 304
-              },
-              {
-                "id": 30010,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 298
-              },
-              {
-                "id": 30011,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 292
-              },
-              {
-                "id": 30012,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 286
-              },
-              {
-                "id": 30013,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 279
-              },
-              {
-                "id": 30014,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 273
-              },
-              {
-                "id": 30015,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 267
-              },
-              {
-                "id": 30017,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 254
-              },
-              {
-                "id": 30018,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 248
-              },
-              {
-                "id": 30019,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 242
-              },
-              {
-                "id": 30020,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 236
-              },
-              {
-                "id": 30021,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 229
-              },
-              {
-                "id": 30022,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 223
-              },
-              {
-                "id": 30023,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 217
-              },
-              {
-                "id": 30024,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 210
-              },
-              {
-                "id": 30025,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 204
-              },
-              {
-                "id": 30026,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 198
-              },
-              {
-                "id": 30027,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 192
-              },
-              {
-                "id": 30028,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 186
-              },
-              {
-                "id": 30029,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 180
-              },
-              {
-                "id": 30016,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 261
+                "accel_cmps2": -650,
+                "dist_m": 34.6,
+                "age_ms": 11
               }
             ],
             "hazards": [
               {
                 "origin_id": 42007,
-                "seq": 99,
+                "seq": 10,
                 "cause": 99,
                 "sub_cause": 1,
-                "lat_1e7": 481376940,
+                "lat_1e7": 481374656,
                 "lon_1e7": 115761240,
-                "dist_m": 60.0
+                "dist_m": 34.6
               }
             ]
           },
           "metrics": {
-            "tick_count": 1296,
-            "ingest_accepted": 1131,
-            "ingest_rate_limited": 22,
+            "tick_count": 6050,
+            "ingest_accepted": 4502,
+            "ingest_rate_limited": 70,
             "rejected_length": 0,
             "rejected_crc": 0,
             "rejected_epoch": 0,
@@ -1720,14 +1372,14 @@
             "rejected_bounds": 0,
             "rejected_sig": 0,
             "rejected_other": 0,
-            "stations_evicted": 5,
+            "stations_evicted": 0,
             "hazards_cancelled": 2,
             "hazards_expired": 0,
             "parser_crashes": 0,
             "last_parser_signal": 0,
             "last_recovery_us": 0,
-            "max_tick_jitter_us": 2868,
-            "missed_deadlines": 0
+            "max_tick_jitter_us": 5366,
+            "missed_deadlines": 2
           }
         }
       },
@@ -1744,29 +1396,29 @@
             "advisor_gen": 1,
             "policy_id": 0,
             "parser_pid": 376856,
-            "tick_count": 1023,
-            "data_age_ms": 22,
+            "tick_count": 5046,
+            "data_age_ms": 20,
             "trigger_station_id": 42007,
             "trigger_cause": 99,
             "trigger_sub_cause": 1,
-            "trigger_distance_m": 60.0,
-            "trigger_ttc_s": 2.4,
-            "trigger_closing_mps": 25.0,
+            "trigger_distance_m": 34.6,
+            "trigger_ttc_s": 2.31,
+            "trigger_closing_mps": 15,
             "ego_stopping_m": 89.6,
             "ego_valid": true,
             "ego_lat_1e7": 481371540,
             "ego_lon_1e7": 115761240,
             "ego_speed_cmps": 2500,
             "ego_heading_cdeg": 0,
-            "left_lane_clear": true,
+            "left_lane_clear": false,
             "right_lane_clear": true,
-            "nearest_station_id": 42007,
-            "nearest_distance_m": 60.0,
-            "nearest_ttc_s": 2.4,
-            "nearest_closing_mps": 25.0,
-            "stations_count": 32,
+            "nearest_station_id": 41002,
+            "nearest_distance_m": 4.7,
+            "nearest_ttc_s": 1.69,
+            "nearest_closing_mps": 2.8,
+            "stations_count": 3,
             "hazards_count": 1,
-            "now_mono_ms": 29956
+            "now_mono_ms": 124451
           },
           "tracked": {
             "stations": [
@@ -1774,402 +1426,54 @@
                 "id": 41001,
                 "type": 5,
                 "role": 0,
-                "lat_1e7": 481381381,
+                "lat_1e7": 481386447,
                 "lon_1e7": 115761738,
                 "speed_cmps": 2050,
                 "heading_cdeg": 0,
                 "accel_cmps2": 0,
-                "dist_m": 109.5,
-                "age_ms": 35
+                "dist_m": 165.8,
+                "age_ms": 33
               },
               {
                 "id": 41002,
                 "type": 5,
                 "role": 0,
-                "lat_1e7": 481384915,
+                "lat_1e7": 481371276,
                 "lon_1e7": 115760742,
                 "speed_cmps": 2950,
                 "heading_cdeg": 0,
                 "accel_cmps2": 0,
-                "dist_m": 148.8,
-                "age_ms": 35
+                "dist_m": 4.7,
+                "age_ms": 33
               },
               {
-                "id": 30000,
+                "id": 42007,
                 "type": 5,
                 "role": 0,
-                "lat_1e7": 481820000,
+                "lat_1e7": 481374656,
                 "lon_1e7": 115761240,
-                "speed_cmps": 1500,
+                "speed_cmps": 1000,
                 "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 368
-              },
-              {
-                "id": 30001,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 362
-              },
-              {
-                "id": 30002,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 355
-              },
-              {
-                "id": 30003,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 349
-              },
-              {
-                "id": 30004,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 342
-              },
-              {
-                "id": 30005,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 336
-              },
-              {
-                "id": 30006,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 330
-              },
-              {
-                "id": 30007,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 324
-              },
-              {
-                "id": 30008,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 317
-              },
-              {
-                "id": 30009,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 310
-              },
-              {
-                "id": 30010,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 305
-              },
-              {
-                "id": 30011,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 298
-              },
-              {
-                "id": 30012,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 292
-              },
-              {
-                "id": 30013,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 286
-              },
-              {
-                "id": 30014,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 279
-              },
-              {
-                "id": 30015,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 273
-              },
-              {
-                "id": 30016,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 267
-              },
-              {
-                "id": 30017,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 261
-              },
-              {
-                "id": 30018,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 254
-              },
-              {
-                "id": 30019,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 248
-              },
-              {
-                "id": 30020,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 242
-              },
-              {
-                "id": 30021,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 236
-              },
-              {
-                "id": 30022,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 229
-              },
-              {
-                "id": 30023,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 223
-              },
-              {
-                "id": 30024,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 216
-              },
-              {
-                "id": 30025,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 211
-              },
-              {
-                "id": 30026,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 204
-              },
-              {
-                "id": 30027,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 198
-              },
-              {
-                "id": 30028,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 192
-              },
-              {
-                "id": 30029,
-                "type": 5,
-                "role": 0,
-                "lat_1e7": 481820000,
-                "lon_1e7": 115761240,
-                "speed_cmps": 1500,
-                "heading_cdeg": 0,
-                "accel_cmps2": 0,
-                "dist_m": 4986.6,
-                "age_ms": 186
+                "accel_cmps2": -650,
+                "dist_m": 34.6,
+                "age_ms": 32
               }
             ],
             "hazards": [
               {
                 "origin_id": 42007,
-                "seq": 99,
+                "seq": 10,
                 "cause": 99,
                 "sub_cause": 1,
-                "lat_1e7": 481376940,
+                "lat_1e7": 481374656,
                 "lon_1e7": 115761240,
-                "dist_m": 60.0
+                "dist_m": 34.6
               }
             ]
           },
           "metrics": {
-            "tick_count": 1023,
-            "ingest_accepted": 919,
+            "tick_count": 5046,
+            "ingest_accepted": 3691,
             "ingest_rate_limited": 0,
             "rejected_length": 0,
             "rejected_crc": 0,
@@ -2189,28 +1493,35 @@
           }
         }
       },
-      "scenario": "nominal",
+      "scenario": "EEBL",
       "maneuver": "EMERGENCY_BRAKING",
-      "ego_yaw_rad": 0.0,
+      "ego_yaw_rad": 0,
       "pcap_count": 256,
       "sim_frame": {
-        "ego_east": 0.0,
-        "ego_speed": 23.95,
-        "ego_yaw": 0.0,
+        "ego_east": 0,
+        "ego_speed": 13.29,
+        "ego_yaw": 0,
         "cars": [
           {
             "id": 41001,
             "role": 0,
-            "z": 109.18,
+            "z": 166,
             "x": 3.7,
             "spd": 20.5
           },
           {
             "id": 41002,
             "role": 0,
-            "z": 149.08,
+            "z": -2.38,
             "x": -3.7,
             "spd": 29.5
+          },
+          {
+            "id": 42007,
+            "role": 3,
+            "z": 34.53,
+            "x": 0,
+            "spd": 10
           }
         ]
       },
@@ -2225,7 +1536,21 @@
       },
       "traces": [
         {
-          "ts": "15:25:26",
+          "ts": "22:18:33",
+          "proto": "ETSI DENM",
+          "ethertype": "0x8947",
+          "btp_port": 2002,
+          "station_id": 42007,
+          "summary": "EEBL hard-braking lead vehicle spawned 44m ahead in Ego lane",
+          "severity": "danger",
+          "fields": {
+            "ActiveCombo": "EEBL",
+            "Cause": "dangerousSituation(99)/EEBL(1)",
+            "ClosedLoop": "QNX BRAKE_ADVISORY -> Ego brakes 90 -> 7 km/h"
+          }
+        },
+        {
+          "ts": "22:18:32",
           "proto": "FLOOD",
           "ethertype": "0x8947",
           "btp_port": 2001,
@@ -2237,12 +1562,24 @@
           }
         },
         {
-          "ts": "15:25:24",
+          "ts": "22:18:32",
+          "proto": "FLOOD",
+          "ethertype": "0x8947",
+          "btp_port": 2001,
+          "station_id": 30000,
+          "summary": "2x Malformed ASN.1 + 50x Distant Sybil CAMs (5 km away)",
+          "severity": "warn",
+          "fields": {
+            "Defense": "16/tick cap + FixedStationTable<32> + 350m bounded emergency quota"
+          }
+        },
+        {
+          "ts": "22:18:23",
           "proto": "ETSI DENM",
           "ethertype": "0x8947",
           "btp_port": 2002,
           "station_id": 42007,
-          "summary": "Cleared all hazards \u2014 returning to multi-car Autobahn cruise",
+          "summary": "Cleared all hazards — returning to multi-car Autobahn cruise",
           "severity": "ok",
           "fields": {
             "Scenario": "nominal",
@@ -2251,7 +1588,7 @@
           }
         },
         {
-          "ts": "15:25:24",
+          "ts": "22:18:22",
           "proto": "ETSI DENM",
           "ethertype": "0x8947",
           "btp_port": 2002,
@@ -2265,12 +1602,12 @@
           }
         },
         {
-          "ts": "15:25:13",
+          "ts": "22:18:13",
           "proto": "ETSI DENM",
           "ethertype": "0x8947",
           "btp_port": 2002,
           "station_id": 42007,
-          "summary": "Cleared all hazards \u2014 returning to multi-car Autobahn cruise",
+          "summary": "Cleared all hazards — returning to multi-car Autobahn cruise",
           "severity": "ok",
           "fields": {
             "Scenario": "nominal",
@@ -2279,12 +1616,12 @@
           }
         },
         {
-          "ts": "15:25:07",
+          "ts": "22:18:09",
           "proto": "ETSI CAM",
           "ethertype": "0x8947",
           "btp_port": 2001,
           "station_id": 91101,
-          "summary": "Emergency Ambulance rushing left express lane (131 km/h)",
+          "summary": "Emergency Ambulance rushing center lane (131 km/h)",
           "severity": "info",
           "fields": {
             "ActiveCombo": "AMB",
@@ -2293,12 +1630,12 @@
           }
         },
         {
-          "ts": "15:25:07",
+          "ts": "22:18:02",
           "proto": "ETSI DENM",
           "ethertype": "0x8947",
           "btp_port": 2002,
           "station_id": 42007,
-          "summary": "Cleared all hazards \u2014 returning to multi-car Autobahn cruise",
+          "summary": "Cleared all hazards — returning to multi-car Autobahn cruise",
           "severity": "ok",
           "fields": {
             "Scenario": "nominal",
@@ -2307,12 +1644,12 @@
           }
         },
         {
-          "ts": "15:25:07",
+          "ts": "22:18:00",
           "proto": "ETSI DENM",
           "ethertype": "0x8947",
           "btp_port": 2002,
           "station_id": 42007,
-          "summary": "EEBL hard-braking lead vehicle spawned 58m ahead in Ego lane",
+          "summary": "EEBL hard-braking lead vehicle spawned 44m ahead in Ego lane",
           "severity": "danger",
           "fields": {
             "ActiveCombo": "EEBL",
@@ -2321,12 +1658,12 @@
           }
         },
         {
-          "ts": "15:25:07",
+          "ts": "22:18:00",
           "proto": "ETSI DENM",
           "ethertype": "0x8947",
           "btp_port": 2002,
           "station_id": 42007,
-          "summary": "Cleared all hazards \u2014 returning to multi-car Autobahn cruise",
+          "summary": "Cleared all hazards — returning to multi-car Autobahn cruise",
           "severity": "ok",
           "fields": {
             "Scenario": "nominal",
@@ -2335,12 +1672,12 @@
           }
         },
         {
-          "ts": "15:25:06",
+          "ts": "22:17:17",
           "proto": "ETSI CAM",
           "ethertype": "0x8947",
           "btp_port": 2001,
           "station_id": 41001,
-          "summary": "C++20 60 Hz Workbench online \u00b7 Direct Vanetza + QNX OS 8.0 closed-loop",
+          "summary": "C++20 60 Hz Workbench online · Direct Vanetza + QNX OS 8.0 closed-loop",
           "severity": "ok",
           "fields": {
             "Engine": "C++20 -O3",
@@ -2350,18 +1687,18 @@
         }
       ],
       "slog2": [
-        "Dec 09 13:24:57.286            cits_advisor.372757                 main*     1  cits-advisor starting gen=1 secpol=1 policy_id=0xd0c05808 uid=2003",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/state id=0 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/stations id=1 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/metrics id=2 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/ingest id=3 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/ctl id=4 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/ego id=5 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      4  cits-advisor entering 50Hz dispatch reactor uid=2003",
-        "Dec 09 13:24:57.307         cits_supervisor.360467                 main*    22  cits-advisor ready pid=372757 gen=1",
-        "Dec 09 13:24:57.312         cits_supervisor.360467                 main     24  spawned cits-parser pid=372759 epoch=1 crashes=0 spawn_dispatch_us=0",
-        "Dec 09 13:24:57.316          cits_telemetry.372758                 main*    40  cits-telemetry listening port=9100 uid=2004",
-        "Dec 09 13:24:57.320             cits_parser.372759                 main*    10  cits-parser online epoch=1 port=8947 uid=2002 fault_inject=1"
+        "Dec 10 20:16:32.662             cits_parser.372759                 main*    10  cits-parser online epoch=1 port=8947 uid=2002 fault_inject=1",
+        "Dec 10 20:16:32.653          cits_telemetry.372758                 main*    40  cits-telemetry listening port=9100 uid=2004",
+        "Dec 10 20:16:32.642         cits_supervisor.360467                 main     24  spawned cits-parser pid=372759 epoch=1 crashes=0 spawn_dispatch_us=0",
+        "Dec 10 20:16:32.633         cits_supervisor.360467                 main*    22  cits-advisor ready pid=372757 gen=1",
+        "Dec 10 20:16:32.622            cits_advisor.372757                 main      4  cits-advisor entering 50Hz dispatch reactor uid=2003",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/ego id=5 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/ctl id=4 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/ingest id=3 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/metrics id=2 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/stations id=1 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/state id=0 perms_set=1",
+        "Dec 10 20:16:32.620            cits_advisor.372757                 main*     1  cits-advisor starting gen=1 secpol=1 policy_id=0xd0c05808 uid=2003"
       ]
     },
     "crash_ab": {
@@ -2379,30 +1716,30 @@
             "active_epoch": 3,
             "advisor_gen": 1,
             "policy_id": 3502266376,
-            "parser_pid": 1269783,
-            "tick_count": 1467,
-            "data_age_ms": 9,
+            "parser_pid": 2273303,
+            "tick_count": 6531,
+            "data_age_ms": 28,
             "trigger_station_id": 42007,
             "trigger_cause": 99,
             "trigger_sub_cause": 1,
-            "trigger_distance_m": 57.8,
-            "trigger_ttc_s": 5.57,
-            "trigger_closing_mps": 10.4,
-            "ego_stopping_m": 85.5,
+            "trigger_distance_m": 34.4,
+            "trigger_ttc_s": null,
+            "trigger_closing_mps": -0.4,
+            "ego_stopping_m": 21.9,
             "ego_valid": true,
             "ego_lat_1e7": 481371540,
             "ego_lon_1e7": 115761240,
-            "ego_speed_cmps": 2427,
+            "ego_speed_cmps": 955,
             "ego_heading_cdeg": 0,
             "left_lane_clear": true,
             "right_lane_clear": true,
             "nearest_station_id": 42007,
-            "nearest_distance_m": 57.8,
-            "nearest_ttc_s": 5.57,
-            "nearest_closing_mps": 10.4,
+            "nearest_distance_m": 34.4,
+            "nearest_ttc_s": null,
+            "nearest_closing_mps": -0.4,
             "stations_count": 3,
             "hazards_count": 1,
-            "now_mono_ms": 33369
+            "now_mono_ms": 134050
           },
           "tracked": {
             "stations": [
@@ -2410,55 +1747,55 @@
                 "id": 41001,
                 "type": 5,
                 "role": 0,
-                "lat_1e7": 481380183,
+                "lat_1e7": 481388623,
                 "lon_1e7": 115761738,
                 "speed_cmps": 2050,
                 "heading_cdeg": 0,
                 "accel_cmps2": 0,
-                "dist_m": 96.2,
-                "age_ms": 62
+                "dist_m": 190,
+                "age_ms": 30
               },
               {
                 "id": 41002,
                 "type": 5,
                 "role": 0,
-                "lat_1e7": 481386448,
+                "lat_1e7": 481381223,
                 "lon_1e7": 115760742,
                 "speed_cmps": 2950,
                 "heading_cdeg": 0,
                 "accel_cmps2": 0,
-                "dist_m": 165.8,
-                "age_ms": 61
+                "dist_m": 107.7,
+                "age_ms": 29
               },
               {
                 "id": 42007,
                 "type": 5,
                 "role": 0,
-                "lat_1e7": 481376740,
+                "lat_1e7": 481374633,
                 "lon_1e7": 115761240,
-                "speed_cmps": 1389,
+                "speed_cmps": 1000,
                 "heading_cdeg": 0,
                 "accel_cmps2": -650,
-                "dist_m": 57.8,
-                "age_ms": 61
+                "dist_m": 34.4,
+                "age_ms": 28
               }
             ],
             "hazards": [
               {
                 "origin_id": 42007,
-                "seq": 10,
+                "seq": 11,
                 "cause": 99,
                 "sub_cause": 1,
-                "lat_1e7": 481376740,
+                "lat_1e7": 481374633,
                 "lon_1e7": 115761240,
-                "dist_m": 57.8
+                "dist_m": 34.4
               }
             ]
           },
           "metrics": {
-            "tick_count": 1467,
-            "ingest_accepted": 1303,
-            "ingest_rate_limited": 22,
+            "tick_count": 6531,
+            "ingest_accepted": 5109,
+            "ingest_rate_limited": 70,
             "rejected_length": 0,
             "rejected_crc": 0,
             "rejected_epoch": 0,
@@ -2466,14 +1803,14 @@
             "rejected_bounds": 0,
             "rejected_sig": 0,
             "rejected_other": 0,
-            "stations_evicted": 5,
+            "stations_evicted": 0,
             "hazards_cancelled": 3,
             "hazards_expired": 0,
             "parser_crashes": 1,
             "last_parser_signal": 11,
-            "last_recovery_us": 14477,
-            "max_tick_jitter_us": 2868,
-            "missed_deadlines": 0
+            "last_recovery_us": 13764,
+            "max_tick_jitter_us": 5366,
+            "missed_deadlines": 2
           }
         }
       },
@@ -2483,33 +1820,33 @@
       },
       "scenario": "EEBL",
       "maneuver": "EMERGENCY_BRAKING",
-      "ego_yaw_rad": 0.0,
+      "ego_yaw_rad": 0,
       "pcap_count": 256,
       "sim_frame": {
-        "ego_east": 0.0,
-        "ego_speed": 24.01,
-        "ego_yaw": 0.0,
+        "ego_east": 0,
+        "ego_speed": 9.54,
+        "ego_yaw": 0,
         "cars": [
           {
             "id": 41001,
             "role": 0,
-            "z": 95.79,
+            "z": 190.51,
             "x": 3.7,
             "spd": 20.5
           },
           {
             "id": 41002,
             "role": 0,
-            "z": 166.2,
+            "z": 108.68,
             "x": -3.7,
             "spd": 29.5
           },
           {
             "id": 42007,
             "role": 3,
-            "z": 56.92,
-            "x": 0.0,
-            "spd": 13.35
+            "z": 34.41,
+            "x": 0,
+            "spd": 10
           }
         ]
       },
@@ -2524,7 +1861,7 @@
       },
       "traces": [
         {
-          "ts": "15:25:29",
+          "ts": "22:18:42",
           "proto": "FAULT INJ",
           "ethertype": "0x8947",
           "btp_port": 8947,
@@ -2537,12 +1874,12 @@
           }
         },
         {
-          "ts": "15:25:29",
+          "ts": "22:18:40",
           "proto": "ETSI DENM",
           "ethertype": "0x8947",
           "btp_port": 2002,
           "station_id": 42007,
-          "summary": "EEBL hard-braking lead vehicle spawned 58m ahead in Ego lane",
+          "summary": "EEBL hard-braking lead vehicle spawned 44m ahead in Ego lane",
           "severity": "danger",
           "fields": {
             "ActiveCombo": "EEBL",
@@ -2551,12 +1888,12 @@
           }
         },
         {
-          "ts": "15:25:26",
+          "ts": "22:18:34",
           "proto": "ETSI DENM",
           "ethertype": "0x8947",
           "btp_port": 2002,
           "station_id": 42007,
-          "summary": "Cleared all hazards \u2014 returning to multi-car Autobahn cruise",
+          "summary": "Cleared all hazards — returning to multi-car Autobahn cruise",
           "severity": "ok",
           "fields": {
             "Scenario": "nominal",
@@ -2565,7 +1902,21 @@
           }
         },
         {
-          "ts": "15:25:26",
+          "ts": "22:18:33",
+          "proto": "ETSI DENM",
+          "ethertype": "0x8947",
+          "btp_port": 2002,
+          "station_id": 42007,
+          "summary": "EEBL hard-braking lead vehicle spawned 44m ahead in Ego lane",
+          "severity": "danger",
+          "fields": {
+            "ActiveCombo": "EEBL",
+            "Cause": "dangerousSituation(99)/EEBL(1)",
+            "ClosedLoop": "QNX BRAKE_ADVISORY -> Ego brakes 90 -> 7 km/h"
+          }
+        },
+        {
+          "ts": "22:18:32",
           "proto": "FLOOD",
           "ethertype": "0x8947",
           "btp_port": 2001,
@@ -2577,12 +1928,24 @@
           }
         },
         {
-          "ts": "15:25:24",
+          "ts": "22:18:32",
+          "proto": "FLOOD",
+          "ethertype": "0x8947",
+          "btp_port": 2001,
+          "station_id": 30000,
+          "summary": "2x Malformed ASN.1 + 50x Distant Sybil CAMs (5 km away)",
+          "severity": "warn",
+          "fields": {
+            "Defense": "16/tick cap + FixedStationTable<32> + 350m bounded emergency quota"
+          }
+        },
+        {
+          "ts": "22:18:23",
           "proto": "ETSI DENM",
           "ethertype": "0x8947",
           "btp_port": 2002,
           "station_id": 42007,
-          "summary": "Cleared all hazards \u2014 returning to multi-car Autobahn cruise",
+          "summary": "Cleared all hazards — returning to multi-car Autobahn cruise",
           "severity": "ok",
           "fields": {
             "Scenario": "nominal",
@@ -2591,7 +1954,7 @@
           }
         },
         {
-          "ts": "15:25:24",
+          "ts": "22:18:22",
           "proto": "ETSI DENM",
           "ethertype": "0x8947",
           "btp_port": 2002,
@@ -2605,12 +1968,12 @@
           }
         },
         {
-          "ts": "15:25:13",
+          "ts": "22:18:13",
           "proto": "ETSI DENM",
           "ethertype": "0x8947",
           "btp_port": 2002,
           "station_id": 42007,
-          "summary": "Cleared all hazards \u2014 returning to multi-car Autobahn cruise",
+          "summary": "Cleared all hazards — returning to multi-car Autobahn cruise",
           "severity": "ok",
           "fields": {
             "Scenario": "nominal",
@@ -2619,12 +1982,12 @@
           }
         },
         {
-          "ts": "15:25:07",
+          "ts": "22:18:09",
           "proto": "ETSI CAM",
           "ethertype": "0x8947",
           "btp_port": 2001,
           "station_id": 91101,
-          "summary": "Emergency Ambulance rushing left express lane (131 km/h)",
+          "summary": "Emergency Ambulance rushing center lane (131 km/h)",
           "severity": "info",
           "fields": {
             "ActiveCombo": "AMB",
@@ -2633,12 +1996,12 @@
           }
         },
         {
-          "ts": "15:25:07",
+          "ts": "22:18:02",
           "proto": "ETSI DENM",
           "ethertype": "0x8947",
           "btp_port": 2002,
           "station_id": 42007,
-          "summary": "Cleared all hazards \u2014 returning to multi-car Autobahn cruise",
+          "summary": "Cleared all hazards — returning to multi-car Autobahn cruise",
           "severity": "ok",
           "fields": {
             "Scenario": "nominal",
@@ -2647,12 +2010,12 @@
           }
         },
         {
-          "ts": "15:25:07",
+          "ts": "22:18:00",
           "proto": "ETSI DENM",
           "ethertype": "0x8947",
           "btp_port": 2002,
           "station_id": 42007,
-          "summary": "EEBL hard-braking lead vehicle spawned 58m ahead in Ego lane",
+          "summary": "EEBL hard-braking lead vehicle spawned 44m ahead in Ego lane",
           "severity": "danger",
           "fields": {
             "ActiveCombo": "EEBL",
@@ -2661,12 +2024,12 @@
           }
         },
         {
-          "ts": "15:25:07",
+          "ts": "22:18:00",
           "proto": "ETSI DENM",
           "ethertype": "0x8947",
           "btp_port": 2002,
           "station_id": 42007,
-          "summary": "Cleared all hazards \u2014 returning to multi-car Autobahn cruise",
+          "summary": "Cleared all hazards — returning to multi-car Autobahn cruise",
           "severity": "ok",
           "fields": {
             "Scenario": "nominal",
@@ -2675,12 +2038,12 @@
           }
         },
         {
-          "ts": "15:25:06",
+          "ts": "22:17:17",
           "proto": "ETSI CAM",
           "ethertype": "0x8947",
           "btp_port": 2001,
           "station_id": 41001,
-          "summary": "C++20 60 Hz Workbench online \u00b7 Direct Vanetza + QNX OS 8.0 closed-loop",
+          "summary": "C++20 60 Hz Workbench online · Direct Vanetza + QNX OS 8.0 closed-loop",
           "severity": "ok",
           "fields": {
             "Engine": "C++20 -O3",
@@ -2690,22 +2053,20 @@
         }
       ],
       "slog2": [
-        "Dec 09 13:24:57.286            cits_advisor.372757                 main*     1  cits-advisor starting gen=1 secpol=1 policy_id=0xd0c05808 uid=2003",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/state id=0 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/stations id=1 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/metrics id=2 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/ingest id=3 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/ctl id=4 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      2  attached /dev/cits/ego id=5 perms_set=1",
-        "Dec 09 13:24:57.287            cits_advisor.372757                 main      4  cits-advisor entering 50Hz dispatch reactor uid=2003",
-        "Dec 09 13:24:57.307         cits_supervisor.360467                 main*    22  cits-advisor ready pid=372757 gen=1",
-        "Dec 09 13:24:57.312         cits_supervisor.360467                 main     24  spawned cits-parser pid=372759 epoch=1 crashes=0 spawn_dispatch_us=0",
-        "Dec 09 13:24:57.316          cits_telemetry.372758                 main*    40  cits-telemetry listening port=9100 uid=2004",
-        "Dec 09 13:24:57.320             cits_parser.372759                 main*    10  cits-parser online epoch=1 port=8947 uid=2002 fault_inject=1",
-        "Dec 09 13:25:26.601             cits_parser.372759                 main     11  CRASH_INJECTION: triggering controlled SIGSEGV in epoch=1",
-        "Dec 09 13:25:26.605         cits_supervisor.360467                 main     26  parser exited sig=11 total_crashes=1 fence_epoch=2 backoff_ms=0",
-        "Dec 09 13:25:26.607         cits_supervisor.360467                 main     24  spawned cits-parser pid=1269783 epoch=3 crashes=1 spawn_dispatch_us=2744",
-        "Dec 09 13:25:26.619            cits_parser.1269783                 main*    10  cits-parser online epoch=3 port=8947 uid=2002 fault_inject=1"
+        "Dec 10 20:18:41.685            cits_parser.2273303                 main*    10  cits-parser online epoch=3 port=8947 uid=2002 fault_inject=1",
+        "Dec 10 20:18:41.675         cits_supervisor.360467                 main     24  spawned cits-parser pid=2273303 epoch=3 crashes=1 spawn_dispatch_us=3210",
+        "Dec 10 20:18:41.671         cits_supervisor.360467                 main     26  parser exited sig=11 total_crashes=1 fence_epoch=2 backoff_ms=0",
+        "Dec 10 20:18:41.669             cits_parser.372759                 main     11  CRASH_INJECTION: triggering controlled SIGSEGV in epoch=1",
+        "Dec 10 20:16:32.662             cits_parser.372759                 main*    10  cits-parser online epoch=1 port=8947 uid=2002 fault_inject=1",
+        "Dec 10 20:16:32.653          cits_telemetry.372758                 main*    40  cits-telemetry listening port=9100 uid=2004",
+        "Dec 10 20:16:32.642         cits_supervisor.360467                 main     24  spawned cits-parser pid=372759 epoch=1 crashes=0 spawn_dispatch_us=0",
+        "Dec 10 20:16:32.633         cits_supervisor.360467                 main*    22  cits-advisor ready pid=372757 gen=1",
+        "Dec 10 20:16:32.622            cits_advisor.372757                 main      4  cits-advisor entering 50Hz dispatch reactor uid=2003",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/ego id=5 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/ctl id=4 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/ingest id=3 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/metrics id=2 perms_set=1",
+        "Dec 10 20:16:32.621            cits_advisor.372757                 main      2  attached /dev/cits/stations id=1 perms_set=1"
       ]
     }
   }

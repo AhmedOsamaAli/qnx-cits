@@ -429,6 +429,46 @@ TEST_CASE("Stale ego GPS pose degrades safety authority; epoch rollback and lock
     REQUIRE(res.error() == Err::StaleEpoch);
 }
 
+TEST_CASE("UNVERIFIED_HOLD preserves closing speed and clears when nominal severity drops below EmergencyVehicle", "[advisor][hold][regression]") {
+    AdvisorEngine eng(1U);
+    std::uint64_t t = 70'000'000'000ULL;
+
+    REQUIRE(eng.on_supervisor_ctl(as_bytes(make_sup_req(SupervisorParserEvent::ParserStarting, 1U, 800U)), t).has_value());
+    REQUIRE(eng.on_ego_pose(as_bytes(make_ego(481371540, 115761240, 2500, 0, t)), t).has_value());
+
+    // 1) Active EEBL hard brake (60m ahead, 25 m/s closing) + Roadworks (280m ahead)
+    const auto eebl = make_denm(1U, 1U, 42007U, 7U, etsi_cause::kDangerousSituation,
+                                etsi_cause::kSubDangerousEebl, 481376940, 115761240, t, 700000ULL, 60U);
+    const auto rw = make_denm(1U, 2U, 43005U, 3U, etsi_cause::kRoadworks, 0U,
+                              481396740, 115761240, t, 700000ULL, 60U);
+    REQUIRE(eng.on_ingest(as_bytes(eebl), t).has_value());
+    REQUIRE(eng.on_ingest(as_bytes(rw), t).has_value());
+    REQUIRE(eng.snapshot().level == AdvisoryLevel::BrakeAdvisory);
+    REQUIRE(eng.snapshot().trigger_closing_mps > 20.0);
+
+    // 2) Parser crashes while EEBL is active -> UNVERIFIED_HOLD preserves BrakeAdvisory + closing speed!
+    t += 20'000'000ULL;
+    REQUIRE(eng.on_supervisor_ctl(as_bytes(make_sup_req(SupervisorParserEvent::ParserCrashed, 2U, 0U, 1U, 11)), t).has_value());
+    REQUIRE(eng.snapshot().unverified_hold);
+    REQUIRE(eng.snapshot().level == AdvisoryLevel::BrakeAdvisory);
+    REQUIRE(eng.snapshot().trigger_closing_mps > 20.0);
+
+    // 3) Parser recovers on epoch 3 and cancels EEBL -> nominal advisory drops to ROADWORKS (below EmergencyVehicle)
+    t += 10'000'000ULL;
+    REQUIRE(eng.on_supervisor_ctl(as_bytes(make_sup_req(SupervisorParserEvent::ParserStarting, 3U, 801U, 1U, 11)), t).has_value());
+    const auto cancel = make_denm(3U, 1U, 42007U, 7U, etsi_cause::kDangerousSituation,
+                                  etsi_cause::kSubDangerousEebl, 481376940, 115761240,
+                                  t, 700100ULL, 60U, DenmTermination::Cancellation);
+    REQUIRE(eng.on_ingest(as_bytes(cancel), t).has_value());
+    REQUIRE(eng.snapshot().level == AdvisoryLevel::Roadworks);
+
+    // 4) Second parser crash 40ms later MUST NOT resurrect stale BrakeAdvisory — must degrade cleanly!
+    t += 40'000'000ULL;
+    REQUIRE(eng.on_supervisor_ctl(as_bytes(make_sup_req(SupervisorParserEvent::ParserCrashed, 4U, 0U, 2U, 11)), t).has_value());
+    REQUIRE_FALSE(eng.snapshot().unverified_hold);
+    REQUIRE(eng.snapshot().level == AdvisoryLevel::UnknownDegraded);
+}
+
 TEST_CASE("C++20 core computes blind-spot lane clearance and prevents adjacent-lane false braking", "[advisor][lanes]") {
     AdvisorEngine eng(1U);
     std::uint64_t t = 70'000'000'000ULL;

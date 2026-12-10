@@ -10,7 +10,7 @@ All metrics, transcripts, and checksums below were captured directly from real t
 
 | Gate | Command / Scope | Verified Result |
 |---|---|---|
-| **L1 Unit + Recovery + 50k-Tick Multi-Hazard Sim (ASan + UBSan)** | `cits_unit_tests` (GCC 13.3 `-std=c++20 -Werror -fsanitize=address,undefined`; covers kinematics, plausibility, FSM, end-to-end recovery timing, and 50,000-tick simulated chaotic multi-hazard IDM traffic) | **22/22 test cases (202,042 assertions) PASSED** (0 collisions, 0 sanitizer errors) |
+| **L1 Unit + Recovery + 50k-Tick Multi-Hazard Sim (ASan + UBSan)** | `cits_unit_tests` (GCC 13.3 `-std=c++20 -Werror -fsanitize=address,undefined`; covers kinematics, plausibility, FSM, end-to-end recovery timing, `UNVERIFIED_HOLD` non-escalation, and 50,000-tick simulated chaotic multi-hazard IDM traffic) | **23/23 test cases (202,069 assertions) PASSED** (0 collisions, 0 sanitizer errors) |
 | **L2 Envelope Bit-Flip & Malformed Fuzzing (ASan + UBSan)** | `cits_fuzz_harness 100000` (host `AdvisorEngine`) | **100,000 / 100,000 iterations PASSED** (`0` bit-flipped envelopes accepted, `0` crashes/UB) |
 | **L2 Adversarial Vanetza ASN.1 Decoder Fuzzing (ASan + UBSan)** | `cits_decoder_tests` (5,000 malformed/truncated/adversarial GeoNetworking + BTP + CAM/DENM frames) | **5,000+ adversarial cases PASSED** (0 crashes/leaks/UB) |
 | **Zero-Heap-Allocation Tripwire** | `cits_zero_alloc_test` (host `AdvisorEngine` with global `operator new` + `-Wl,--wrap=malloc/calloc/realloc`) | **`ZERO_ALLOC_PASS ticks=1000 ingests=10000 violations=0`** (including 3,000 JSON snapshots) |
@@ -94,8 +94,16 @@ Raw proof: [`docs/evidence/aarch64le-crossbuild.txt`](evidence/aarch64le-crossbu
 - Cross-compiled Boost 1.83 (`date_time`, `system`), `riebl/vanetza` v26.09, and **all 6 native QNX-CITS binaries** with `cmake/qnx800-aarch64le.cmake` (`q++ -Vgcc_ntoaarch64le_gpp -std=c++20 -D_QNX_SOURCE`):
   - `cits-advisor`, `cits-parser`, `cits-supervisor`, `cits-telemetry`, `cits-egosim`, `cits-baseline-monolith` — all verified `ELF 64-bit LSB pie executable, ARM aarch64, interpreter /usr/lib/ldqnx-64.so.2`.
 
+### 5.5 Live 30-Fault Statistical Recovery Campaign (Policy `0xd0c05808`)
+Raw transcript: [`docs/evidence/fault-campaign-qnx8.txt`](evidence/fault-campaign-qnx8.txt) · Reproducible harness: [`host/scripts/fault_campaign.py`](../host/scripts/fault_campaign.py)
+- Executed **30 real fault injections** (`20×` isolated `SIGSEGV` crashes, `5×` isolated `250 ms` hang `SIGKILL` kills, and `1×` rapid-fire 5-crash storm lockout + 8 s automatic self-heal) directly on live QNX OS 8.0 (`policy id:d0c05808`) while holding an active ETSI DENM EEBL hazard (`BRAKE_ADVISORY`):
+  - **Advisor continuity:** **100% uptime** (`advisor_gen = 1 -> 1`, **`13,671` consecutive 50 Hz ticks** `560 -> 14,231`), **`missed_deadlines = 0`**, **`max_tick_jitter_ms = 4.93 ms`**, **`false_clear_advisory = 0`**.
+  - **Phase 1 (`20/20` isolated fast-path `SIGSEGV`, `0 ms` backoff):** `min = 10.93 ms`, `median = 16.44 ms`, `p95 = 25.10 ms`, `max = 29.54 ms`, `mean = 17.91 ms`.
+  - **Phase 2 (`5/5` isolated `250 ms` hang `SIGKILL=9`):** `min = 36.99 ms`, `median = 93.49 ms`, `max = 116.96 ms` post-detection recovery.
+  - **Phase 3 (`5`-crash rapid-fire storm):** Backoff ladder `11.58 ms -> 143.44 ms -> 280.99 ms -> 571.81 ms -> DEGRADED_LOCKED_OUT` (holding `BRAKE_ADVISORY` via `unverified_hold=true`, delivering `+404` uninterrupted 50 Hz ticks during lockout), followed by automatic self-heal back to `NOMINAL` after **`8.06 s`** cooldown.
+
 ---
 
 ## 6. Evidence & Artifact SHA-256 Checksums
 
-All 9 evidence artifacts from this unified commit are hash-locked in [`docs/evidence/sha256sums.txt`](evidence/sha256sums.txt) (`cd docs/evidence && sha256sum -c sha256sums.txt`).
+All 10 evidence artifacts from this unified commit are hash-locked in [`docs/evidence/sha256sums.txt`](evidence/sha256sums.txt) (`cd docs/evidence && sha256sum -c sha256sums.txt`).

@@ -113,6 +113,7 @@
   <header>
     <div class="brand">QNX<span>//</span>CITS · QNX OS 8.0 CODELAB</div>
     <div class="hdr-links">
+      <a class="pill-link" href="https://youtu.be/gYIdFPXP95w" target="_blank" rel="noopener">▶ Demo Video</a>
       <a class="pill-link primary" href="../">↗ Live 3D Replay Workbench</a>
       <a class="pill-link" href="../evidence/qnx-cits-etsi-capture.pcap" download>↓ ETSI .pcap</a>
     </div>
@@ -143,9 +144,9 @@
       <section class="step-panel active" data-step="0">
         <div class="kicker">Step 1 · Threat Model &amp; Microkernel Architecture</div>
         <h1>Why Wireless Car2X Parsing Must Never Share Memory With Driving Safety</h1>
-        <p>Every Car2X-equipped vehicle receives unauthenticated 5.9 GHz radio packets (ETSI EN 302 637 CAM/DENM) from strangers on the highway. Decoding ASN.1 UPER requires tens of thousands of lines of C/C++ parser code. In a traditional monolithic ECU, a single null dereference or memory corruption inside the ASN.1 parser kills the entire safety loop.</p>
+        <p>Over 2 million vehicles on European roads already exchange discrete wireless safety frames (ETSI EN 302 637-2 CAM beacons at 1–10 Hz and event-triggered DENM hazard alerts) over 5.9 GHz radio. Decoding ASN.1 UPER/OER requires tens of thousands of lines of C/C++ parser code. Real-world vulnerabilities (<code>CVE-2026-43988</code> &amp; <code>CVE-2026-44905</code> in Vanetza &le;26.02; <code>CVE-2026-45615</code> in <code>asn1c</code>) show that a single malformed packet can crash or corrupt a decoder. In a traditional single-process ECU, one crash inside the packet reader kills the entire safety loop.</p>
         <div class="callout ok">
-          <strong>What you will build &amp; verify on QNX OS 8.0:</strong> A 4-process, immutable-<code>secpol</code> isolated ETSI C-ITS safety stack (<code>cits-parser</code>, <code>cits-advisor</code>, <code>cits-supervisor</code>, <code>cits-telemetry</code>) that survives a live <code>SIGSEGV</code> with <strong>10.94 ms</strong> end-to-end fault-to-online recovery and <strong>0 missed 50 Hz deadlines</strong> while an identical single-process Monolith dies (<code>exit 139</code>).
+          <strong>What you will build &amp; verify on QNX OS 8.0:</strong> A 4-process, immutable-<code>secpol</code> isolated ETSI C-ITS safety stack (<code>cits-parser</code>, <code>cits-advisor</code>, <code>cits-supervisor</code>, <code>cits-telemetry</code>) verified with a 30-fault live QNX recovery campaign (<code>SIGSEGV</code> + 250 ms hang <code>SIGKILL</code> + 5-crash storm lockout) while an identical single-process Monolith dies permanently (<code>exit 139</code>).
         </div>
         <table>
           <thead><tr><th>Process</th><th>secpol Type</th><th>UID</th><th>Scheduler</th><th>Allowed Capabilities</th></tr></thead>
@@ -249,6 +250,15 @@ const unsigned ch_flags = _NTO_CHF_FIXED_PRIORITY
                         | _NTO_CHF_UNBLOCK;
 const int chid = ::ChannelCreate(ch_flags);</pre>
         </div>
+        <div class="quiz" id="epoch-quiz">
+          <strong>Quick Check:</strong> What happens if a persistent attacker crashes <code>cits-parser</code> 5 times within 10 seconds?
+          <div class="q-opts">
+            <button class="q-opt" data-ok="0"><code>cits-supervisor</code> respawns it in an infinite tight loop, starving the 50 Hz safety core.</button>
+            <button class="q-opt" data-ok="1"><code>cits-supervisor</code> enters <code>DEGRADED_LOCKED_OUT</code> for an 8 s cooldown (rejecting all parser ingests while <code>cits-advisor</code> keeps ticking at 50 Hz), then auto-heals cleanly.</button>
+            <button class="q-opt" data-ok="0"><code>cits-advisor</code> immediately reports <code>CLEAR_NOMINAL</code> so the dashboard stays green.</button>
+          </div>
+          <div class="q-feedback" id="epoch-quiz-fb"></div>
+        </div>
       </section>
 
       <section class="step-panel" data-step="5">
@@ -266,11 +276,12 @@ cmake --build build-host-noasan -j "$(nproc)"   # Builds unit/fuzz tests + cits_
 
 ./host/scripts/qnx_vm.sh build-image
 ./host/scripts/qnx_vm.sh up
-./host/scripts/qnx_vm.sh verify                 # L3/L4/L5 live assertions (writes /tmp/qnx-cits-verify-latest.txt)
+./host/scripts/qnx_vm.sh verify                 # L3/L4/L5 live assertions
+python3 host/scripts/fault_campaign.py          # 30-fault statistical campaign (20 SIGSEGV + 5 Hang + Storm Lockout)
 ./build-host-noasan/cits_workbench --port 8080 --repo .   # Open http://127.0.0.1:8080</pre>
         </div>
         <div class="callout ok">
-          <strong>Verified on QNX 8.0 KVM QEMU (Policy <code>0xd0c05808</code>):</strong> SSH <code>root</code> blocked from <code>cits_advisor_t</code>, <code>cits_supervisor_t</code>, and <code>/dev/cits/ingest</code> attach (<code>EPERM</code>); <code>chmod</code> blocked (<code>EROFS</code>); 3,125 kernel events captured via <code>tracelogger</code> (<code>docs/evidence/qnx-cits-fault-recovery.kev</code>); 30 s 4-vCPU <code>SCHED_RR(15)</code> soak delivered 1,621/1,621 50 Hz ticks across 31.27M hog iterations (<code>NOMINAL</code> throughout; transparent nested-KVM max jitter <code>15.55 ms</code> with 170 &gt;5 ms excursions under 100% saturation vs <code>0</code> missed deadlines / <code>1.47 ms</code> max jitter in normal traffic).
+          <strong>Verified on QNX 8.0 KVM QEMU (Policy <code>0xd0c05808</code>):</strong> SSH <code>root</code> blocked from <code>cits_advisor_t</code>, <code>cits_supervisor_t</code>, and <code>/dev/cits/ingest</code> attach (<code>EPERM</code>); <code>chmod</code> blocked (<code>EROFS</code>); <strong>30/30 live fault-campaign survival</strong> (20/20 <code>SIGSEGV</code> min <code>10.93</code> / median <code>16.44</code> / p95 <code>25.10</code> / max <code>29.54 ms</code>, 5/5 hang <code>SIGKILL</code>, 5-crash storm lockout + <code>8.06 s</code> auto-heal, <strong>0 missed deadlines across 13,671 ticks</strong>, <strong>0 false CLEAR</strong>); 3,125 kernel events captured via <code>tracelogger</code> (<code>qnx-cits-fault-recovery.kev</code>); 30 s 4-vCPU saturation soak delivered 1,621/1,621 50 Hz ticks (<code>NOMINAL</code> throughout).
         </div>
       </section>
 
@@ -288,6 +299,9 @@ cmake --build build-qnx-aarch64le -j "$(nproc)"
 file build-qnx-aarch64le/cits-*</pre>
         </div>
         <p>Download the live tapped single-Ethernet ETSI GeoNetworking capture (<a href="../evidence/qnx-cits-etsi-capture.pcap" download><code>qnx-cits-etsi-capture.pcap</code></a> — 256 frames / 29,501 bytes, EtherType <code>0x8947</code>) directly from the Workbench's <strong>ETSI ASN.1 Trace</strong> tab and open it in desktop Wireshark to inspect native GeoNetworking → BTP → ITS CAM/DENM dissection.</p>
+        <div class="callout ok">
+          <strong>Upstream PRs &amp; Transparent Engineering Scope:</strong> Review our live open-source PRs (<a href="https://github.com/riebl/vanetza/pull/342" target="_blank" rel="noopener"><code>riebl/vanetza#342</code></a> — 10/10 upstream CI green + SonarQube Quality Gate Passed, and <a href="https://github.com/qnx-ports/build-files/pull/365" target="_blank" rel="noopener"><code>qnx-ports/build-files#365</code></a>) and read our full boundaries and non-claims in <a href="https://github.com/AhmedOsamaAli/qnx-cits/blob/main/docs/LIMITATIONS.md" target="_blank" rel="noopener"><code>docs/LIMITATIONS.md</code></a>.
+        </div>
       </section>
 
       <div class="pager">
@@ -334,14 +348,24 @@ file build-qnx-aarch64le/cits-*</pre>
       });
     });
 
-    document.querySelectorAll('.q-opt').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        document.querySelectorAll('.q-opt').forEach((b) => b.classList.remove('correct', 'wrong'));
-        const ok = btn.dataset.ok === '1';
-        btn.classList.add(ok ? 'correct' : 'wrong');
-        document.getElementById('quiz-fb').textContent = ok
-          ? 'Correct! Verified live on QNX 8.0: both root (uid=0, user_root_t) and cits_parser_t return rc=-1 errno=1 (Operation not permitted).'
-          : 'Not quite — QNX 8.0 immutable secpol enforces allow_attach at the procnto kernel level even against UID 0.';
+    document.querySelectorAll('.quiz').forEach((box) => {
+      const fb = box.querySelector('.q-feedback');
+      const opts = box.querySelectorAll('.q-opt');
+      opts.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          opts.forEach((b) => b.classList.remove('correct', 'wrong'));
+          const ok = btn.dataset.ok === '1';
+          btn.classList.add(ok ? 'correct' : 'wrong');
+          if (box.id === 'epoch-quiz') {
+            fb.textContent = ok
+              ? 'Correct! Verified live in our 30-fault campaign: 5 rapid crashes trigger DEGRADED_LOCKED_OUT, advisor stays online at 50 Hz with 0 false CLEARs, and supervisor auto-heals after 8 s.'
+              : 'Not quite — QNX-CITS bounds crash storms via DEGRADED_LOCKED_OUT and never reports CLEAR without a live verified parser.';
+          } else {
+            fb.textContent = ok
+              ? 'Correct! Verified live on QNX 8.0: both root (uid=0, user_root_t) and cits_parser_t return rc=-1 errno=1 (Operation not permitted).'
+              : 'Not quite — QNX 8.0 immutable secpol enforces allow_attach at the procnto kernel level even against UID 0.';
+          }
+        });
       });
     });
   </script>
