@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>QNX-CITS // Interactive QNX OS 8.0 Codelab</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2308090c'/%3E%3Cpolygon points='16,4 27,10 16,16 5,10' fill='%2338bdf8'/%3E%3Cpolygon points='16,11 27,17 16,23 5,17' fill='%2322c55e'/%3E%3Cpolygon points='16,18 27,24 16,30 5,24' fill='%2394a3b8'/%3E%3C/svg%3E" />
   <style>
     :root {
       --bg: #08090c; --pane: #0e1117; --pane2: #141923; --line: #212734; --line2: #30384a;
@@ -58,7 +59,8 @@
 
     main { min-width: 0; }
     .step-panel { display: none; }
-    .step-panel.active { display: block; }
+    .step-panel.active { display: block; animation: stepIn 180ms ease-out; }
+    @keyframes stepIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
     .kicker { font-family: var(--mono); font-size: 11px; color: var(--info); letter-spacing: 0.08em; text-transform: uppercase; }
     h1 { margin: 6px 0 12px; font-size: 27px; letter-spacing: -0.02em; line-height: 1.22; }
     h2 { margin: 24px 0 10px; font-size: 16.5px; color: var(--text); }
@@ -125,6 +127,53 @@
     .byte-cell { background: var(--pane); border: 1px solid var(--line2); border-radius: 5px; padding: 8px 10px; }
     .byte-cell strong { display: block; font-family: var(--mono); font-size: 11.5px; color: var(--info); }
     .byte-cell span { font-size: 11.5px; color: var(--text2); }
+
+    /* Step 5 Microkernel Fault-Flow Visualizer + Step 6 Real 30-Fault Latency Chart */
+    .viz-box {
+      background: var(--pane); border: 1px solid rgba(56,189,248,0.4); border-radius: 8px;
+      padding: 16px; margin: 18px 0;
+    }
+    .viz-ctrl { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .viz-btn {
+      padding: 7px 12px; border-radius: 6px; border: 1px solid var(--line2); background: var(--pane2);
+      color: var(--text); font-family: var(--mono); font-size: 11.5px; font-weight: 700; cursor: pointer;
+    }
+    .viz-btn:hover { border-color: var(--info); }
+    .viz-btn.danger { border-color: rgba(239,68,68,0.55); color: #fecaca; }
+    .viz-btn.warn { border-color: rgba(245,158,11,0.55); color: #fde68a; }
+    .viz-btn.active { background: rgba(56,189,248,0.16); border-color: var(--info); color: #e0f2fe; }
+    .viz-svg-wrap { background: #070a10; border: 1px solid var(--line2); border-radius: 6px; padding: 10px; }
+    .viz-svg-wrap svg { width: 100%; height: auto; display: block; }
+    .viz-log {
+      margin-top: 10px; padding: 10px 12px; background: #06080d; border: 1px solid var(--line2);
+      border-radius: 6px; font-family: var(--mono); font-size: 11.5px; color: #cbd5e1; min-height: 54px;
+    }
+    .viz-log .hi-ok { color: #86efac; font-weight: 700; }
+    .viz-log .hi-warn { color: #fcd34d; font-weight: 700; }
+    .viz-log .hi-err { color: #fca5a5; font-weight: 700; }
+
+    .chart-pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
+    .cpill {
+      font-family: var(--mono); font-size: 11px; padding: 4px 10px; border-radius: 14px;
+      background: var(--pane2); border: 1px solid var(--line2); color: #e2e8f0;
+    }
+    .cpill strong { color: var(--ok); }
+    .chart-tip {
+      margin-top: 10px; padding: 9px 12px; background: #06080d; border: 1px solid var(--line2);
+      border-radius: 6px; font-family: var(--mono); font-size: 11.5px; color: #bae6fd;
+    }
+    .bar-rect { cursor: pointer; transition: opacity 120ms ease; }
+    .bar-rect:hover { opacity: 1 !important; stroke: #f8fafc; stroke-width: 1.5; }
+
+    .score-card {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px;
+      margin: 16px 0;
+    }
+    .sc-item {
+      background: var(--pane); border: 1px solid var(--line2); border-radius: 6px; padding: 11px 13px;
+    }
+    .sc-item span { display: block; font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+    .sc-item strong { font-family: var(--mono); font-size: 18px; color: var(--ok); }
 
     /* Quizzes */
     .quiz { padding: 15px; border-radius: 7px; background: var(--pane); border: 1px solid var(--line2); margin: 18px 0; }
@@ -481,6 +530,69 @@ const int chid = ::ChannelCreate(ch_flags);
 dispatch_t* dpp = ::dispatch_create_channel(chid, DISPATCH_FLAG_NOLOCK);</pre>
         </div>
 
+        <div class="viz-box" id="fault-viz">
+          <div class="pg-head">
+            <strong>Interactive QNX OS 8.0 Fault-Isolation &amp; Epoch-Fencing Visualizer</strong>
+            <span class="pg-badge" id="viz-status">NOMINAL · EPOCH 1 · 50 HZ</span>
+          </div>
+          <p style="font-size:12.5px;margin-bottom:10px;color:#a1a1aa;">Trigger any of the 3 verified QNX fault classes to watch the kernel pulse, synchronous epoch fence, fail-conservative hold, and Monolith A/B contrast step by step:</p>
+          <div class="viz-ctrl">
+            <button class="viz-btn danger" data-fsim="sigsegv">▶ Inject SIGSEGV (Fast Path)</button>
+            <button class="viz-btn warn" data-fsim="hang">▶ Inject 250 ms Hang (SIGKILL)</button>
+            <button class="viz-btn warn" data-fsim="storm">▶ 5× Crash Storm (Lockout + Auto-Heal)</button>
+            <button class="viz-btn" data-fsim="reset">↺ Reset</button>
+          </div>
+          <div class="viz-svg-wrap">
+            <svg viewBox="0 0 820 230" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Interactive QNX microkernel fault recovery visualizer">
+              <defs>
+                <marker id="vArrB" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#38bdf8"/></marker>
+                <marker id="vArrA" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0 1 L10 5 L0 9 z" fill="#f59e0b"/></marker>
+              </defs>
+              <!-- Parser -->
+              <rect id="v-parser-box" x="18" y="20" width="214" height="82" rx="8" fill="#0f1826" stroke="#38bdf8" stroke-width="2"/>
+              <text x="125" y="45" text-anchor="middle" fill="#f8fafc" font-family="ui-monospace, monospace" font-size="13" font-weight="700">cits-parser</text>
+              <text id="v-parser-sub" x="125" y="66" text-anchor="middle" fill="#7dd3fc" font-family="ui-monospace, monospace" font-size="11">ONLINE · Ep 1 · PID 372759</text>
+              <text x="125" y="86" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="10">uid 2002 · W^X Sandbox</text>
+
+              <!-- 96B IPC pipe -->
+              <line id="v-ipc-line" x1="232" y1="61" x2="338" y2="61" stroke="#38bdf8" stroke-width="2" marker-end="url(#vArrB)"/>
+              <text x="285" y="50" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="10">96B CRC-32C</text>
+
+              <!-- Advisor -->
+              <rect id="v-adv-box" x="342" y="20" width="230" height="82" rx="8" fill="#0b1e16" stroke="#22c55e" stroke-width="2"/>
+              <text x="457" y="45" text-anchor="middle" fill="#f8fafc" font-family="ui-monospace, monospace" font-size="13" font-weight="700">cits-advisor (50 Hz)</text>
+              <text id="v-adv-sub" x="457" y="66" text-anchor="middle" fill="#86efac" font-family="ui-monospace, monospace" font-size="11">BRAKE_ADVISORY · miss 0</text>
+              <text id="v-adv-meta" x="457" y="86" text-anchor="middle" fill="#4ade80" font-family="ui-monospace, monospace" font-size="10">gen 1 · 0 heap · NO NET</text>
+
+              <!-- A/B Monolith -->
+              <rect id="v-mono-box" x="602" y="20" width="200" height="82" rx="8" fill="#13161e" stroke="#22c55e" stroke-width="1.8"/>
+              <text x="702" y="45" text-anchor="middle" fill="#f8fafc" font-family="ui-monospace, monospace" font-size="12.5" font-weight="700">A/B Monolith (1 Proc)</text>
+              <text id="v-mono-sub" x="702" y="68" text-anchor="middle" fill="#86efac" font-family="ui-monospace, monospace" font-size="11">ALIVE · 50 Hz</text>
+              <text id="v-mono-meta" x="702" y="88" text-anchor="middle" fill="#94a3b8" font-family="ui-monospace, monospace" font-size="10">No microkernel boundary</text>
+
+              <!-- Supervisor -->
+              <rect id="v-sup-box" x="125" y="142" width="350" height="68" rx="8" fill="#17140e" stroke="#f59e0b" stroke-width="1.8"/>
+              <text x="300" y="167" text-anchor="middle" fill="#f8fafc" font-family="ui-monospace, monospace" font-size="12.5" font-weight="700">cits-supervisor (MsgReceivePulse)</text>
+              <text id="v-sup-sub" x="300" y="190" text-anchor="middle" fill="#fcd34d" font-family="ui-monospace, monospace" font-size="11">Watching PROCMGR_EVENT_PROCESS_DEATH + 100ms timer</text>
+
+              <!-- Supervisor <-> Parser & Advisor arrows -->
+              <line x1="170" y1="102" x2="170" y2="142" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="4 3"/>
+              <line x1="420" y1="142" x2="420" y2="102" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#vArrA)"/>
+              <text x="486" y="126" fill="#fcd34d" font-family="ui-monospace, monospace" font-size="10">/dev/cits/ctl</text>
+
+              <!-- Animated kernel pulse bead -->
+              <circle id="v-bead" cx="285" cy="61" r="6" fill="#38bdf8" opacity="0.95"/>
+              <text id="v-bead-lbl" x="285" y="126" text-anchor="middle" fill="#38bdf8" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700">Nominal 96B IPC</text>
+
+              <!-- Live heartbeat summary strip bottom-right -->
+              <rect x="510" y="142" width="292" height="68" rx="8" fill="#0b0e14" stroke="#262e3d"/>
+              <text x="524" y="164" fill="#22c55e" font-family="ui-monospace, monospace" font-size="11" font-weight="700" id="v-hb-qnx">CH1 QNX-CITS : 50 Hz PULSING (0 miss)</text>
+              <text x="524" y="191" fill="#38bdf8" font-family="ui-monospace, monospace" font-size="11" font-weight="700" id="v-hb-mono">CH2 MONOLITH : 50 Hz ALIVE</text>
+            </svg>
+          </div>
+          <div class="viz-log" id="viz-log">Ready. Click any fault button above to animate the exact QNX OS 8.0 recovery sequence.</div>
+        </div>
+
         <div class="quiz" id="epoch-quiz">
           <strong>Knowledge Check #3:</strong> What happens if a persistent attacker crashes <code>cits-parser</code> 5 times within 10 seconds?
           <div class="q-opts">
@@ -508,6 +620,23 @@ cmake --build build-qnx -j"$(nproc)"
 ./host/scripts/qnx_vm.sh verify                 # L3/L4/L5 live assertions
 python3 host/scripts/fault_campaign.py          # 30-fault statistical campaign
 ./build-host-noasan/cits_workbench --port 8080 --repo .   # Open http://127.0.0.1:8080</pre>
+        </div>
+
+        <div class="viz-box" id="campaign-chart">
+          <div class="pg-head">
+            <strong>Measured 30-Fault Live QNX OS 8.0 Recovery Distribution</strong>
+            <span class="pg-badge">SOURCE: docs/evidence/fault-campaign-qnx8.txt</span>
+          </div>
+          <div class="chart-pills">
+            <span class="cpill">20/20 SIGSEGV · <strong>16.44 ms</strong> median</span>
+            <span class="cpill">5/5 Hang SIGKILL · <strong>93.49 ms</strong> median</span>
+            <span class="cpill">5× Storm Lockout · <strong>8.06 s</strong> auto-heal</span>
+            <span class="cpill"><strong>0</strong> missed deadlines / 13,671 ticks</span>
+          </div>
+          <div class="viz-svg-wrap">
+            <svg id="sigsegv-svg" viewBox="0 0 820 220" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Bar chart of 20 live QNX OS 8.0 SIGSEGV recovery times"></svg>
+          </div>
+          <div class="chart-tip" id="chart-tip">Hover or click any of the 20 measured QNX OS 8.0 SIGSEGV bars above to inspect its exact PID transition, epoch fence, and recovery latency.</div>
         </div>
 
         <div class="code-label">Expected verified QNX OS 8.0 output (docs/evidence/fault-campaign-qnx8.txt)</div>
@@ -565,6 +694,14 @@ file build-qnx-aarch64le/cits-*</pre>
         <div class="callout ok">
           <strong>Upstream PRs &amp; Transparent Scope:</strong> Review <a href="https://github.com/riebl/vanetza/pull/342" target="_blank" rel="noopener"><code>riebl/vanetza#342</code></a> (10/10 upstream CI green + SonarQube Quality Gate Passed), <a href="https://github.com/qnx-ports/build-files/pull/365" target="_blank" rel="noopener"><code>qnx-ports/build-files#365</code></a>, and our full engineering boundaries in <a href="https://github.com/AhmedOsamaAli/qnx-cits/blob/main/docs/LIMITATIONS.md" target="_blank" rel="noopener"><code>docs/LIMITATIONS.md</code></a>.
         </div>
+
+        <h2>Your Lab Completion Summary</h2>
+        <div class="score-card" id="lab-score-card">
+          <div class="sc-item"><span>STEPS EXPLORED</span><strong id="sc-steps">1 / 7</strong></div>
+          <div class="sc-item"><span>KNOWLEDGE CHECKS</span><strong id="sc-quizzes">0 / 3</strong></div>
+          <div class="sc-item"><span>SECPOL PROBES TESTED</span><strong id="sc-probes">1 / 6</strong></div>
+          <div class="sc-item"><span>FAULT SIMS RUN</span><strong id="sc-faults">0 / 3</strong></div>
+        </div>
       </section>
 
       <div class="pager">
@@ -578,7 +715,21 @@ file build-qnx-aarch64le/cits-*</pre>
     const panels = [...document.querySelectorAll('.step-panel')];
     const navs = [...document.querySelectorAll('.snav')];
     const visited = new Set([0]);
+    const quizzesPassed = new Set();
+    const probesTested = new Set(['root_adv']);
+    const faultsSimulated = new Set();
     let cur = 0;
+
+    function refreshScorecard() {
+      const s = document.getElementById('sc-steps');
+      if (s) s.textContent = `${visited.size} / ${panels.length}`;
+      const q = document.getElementById('sc-quizzes');
+      if (q) q.textContent = `${quizzesPassed.size} / 3`;
+      const p = document.getElementById('sc-probes');
+      if (p) p.textContent = `${probesTested.size} / 6`;
+      const f = document.getElementById('sc-faults');
+      if (f) f.textContent = `${faultsSimulated.size} / 3`;
+    }
 
     function go(idx, updateHash = true) {
       cur = Math.max(0, Math.min(panels.length - 1, idx));
@@ -592,6 +743,7 @@ file build-qnx-aarch64le/cits-*</pre>
       document.getElementById('btn-next').textContent = cur === panels.length - 1 ? 'Launch 3D Workbench ↗' : 'Next Step →';
       document.getElementById('prog-text').textContent = `${visited.size} / ${panels.length}`;
       document.getElementById('prog-fill').style.width = `${(visited.size / panels.length) * 100}%`;
+      refreshScorecard();
       if (updateHash) history.replaceState(null, '', `#step-${cur + 1}`);
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -657,12 +809,207 @@ file build-qnx-aarch64le/cits-*</pre>
       btn.addEventListener('click', () => {
         document.querySelectorAll('.pg-btn').forEach((b) => b.classList.remove('active'));
         btn.classList.add('active');
+        probesTested.add(btn.dataset.probe);
+        refreshScorecard();
         const p = PROBES[btn.dataset.probe];
         document.getElementById('pg-cmd').textContent = p.cmd;
         document.getElementById('pg-err').textContent = p.err;
         document.getElementById('pg-why').innerHTML = p.why;
       });
     });
+
+    // Step 5: Interactive Microkernel Fault-Flow Visualizer (deterministic real QNX phases)
+    const vizTimers = [];
+    function clearVizTimers() { while (vizTimers.length) clearTimeout(vizTimers.pop()); }
+    function setVizState(s) {
+      const pBox = document.getElementById('v-parser-box');
+      const aBox = document.getElementById('v-adv-box');
+      const mBox = document.getElementById('v-mono-box');
+      const bead = document.getElementById('v-bead');
+      const bLbl = document.getElementById('v-bead-lbl');
+      pBox.setAttribute('stroke', s.pStroke);
+      document.getElementById('v-parser-sub').textContent = s.pSub;
+      aBox.setAttribute('stroke', s.aStroke);
+      document.getElementById('v-adv-sub').textContent = s.aSub;
+      mBox.setAttribute('stroke', s.mStroke);
+      document.getElementById('v-mono-sub').textContent = s.mSub;
+      document.getElementById('v-mono-sub').setAttribute('fill', s.mFill);
+      document.getElementById('v-sup-sub').textContent = s.supSub;
+      bead.setAttribute('cx', String(s.bx));
+      bead.setAttribute('cy', String(s.by));
+      bead.setAttribute('fill', s.bCol);
+      bLbl.textContent = s.bLbl;
+      bLbl.setAttribute('fill', s.bCol);
+      document.getElementById('viz-status').textContent = s.badge;
+      document.getElementById('v-hb-qnx').textContent = s.hbQnx;
+      document.getElementById('v-hb-mono').textContent = s.hbMono;
+      document.getElementById('v-hb-mono').setAttribute('fill', s.mFill);
+      document.getElementById('viz-log').innerHTML = s.log;
+    }
+
+    const VIZ_FLOWS = {
+      reset: [{
+        t: 0, pStroke: '#38bdf8', pSub: 'ONLINE · Ep 1 · PID 372759', aStroke: '#22c55e', aSub: 'BRAKE_ADVISORY · miss 0',
+        mStroke: '#22c55e', mSub: 'ALIVE · 50 Hz', mFill: '#86efac',
+        supSub: 'Watching PROCMGR_EVENT_PROCESS_DEATH + 100ms timer',
+        bx: 285, by: 61, bCol: '#38bdf8', bLbl: 'Nominal 96B IPC', badge: 'NOMINAL · EPOCH 1 · 50 HZ',
+        hbQnx: 'CH1 QNX-CITS : 50 Hz PULSING (0 miss)', hbMono: 'CH2 MONOLITH : 50 Hz ALIVE',
+        log: 'Ready. Click any fault button above to animate the exact QNX OS 8.0 recovery sequence.',
+      }],
+      sigsegv: [
+        {
+          t: 0, pStroke: '#ef4444', pSub: 'SIGSEGV (EXIT 139) · DEAD', aStroke: '#f59e0b', aSub: 'BRAKE_ADVISORY (UNVERIFIED_HOLD)',
+          mStroke: '#ef4444', mSub: 'DEAD · SIGSEGV (EXIT 139)', mFill: '#fca5a5',
+          supSub: 'Kernel pulse received: PROCMGR_EVENT_PROCESS_DEATH',
+          bx: 170, by: 122, bCol: '#ef4444', bLbl: 'Death Pulse', badge: 'DEGRADED · HOLDING BRAKE',
+          hbQnx: 'CH1 QNX-CITS : 50 Hz PULSING (0 miss)', hbMono: 'CH2 MONOLITH : FLATLINE · 0 HZ',
+          log: '<span class="hi-err">[t = 0.0 ms]</span> Identical SIGSEGV hits both stacks. Monolith dies permanently; QNX MMU traps cits-parser while cits-advisor holds BRAKE_ADVISORY.',
+        },
+        {
+          t: 900, pStroke: '#f59e0b', pSub: 'FENCING EPOCH 1 -> 2', aStroke: '#f59e0b', aSub: 'BRAKE_ADVISORY (UNVERIFIED_HOLD)',
+          mStroke: '#ef4444', mSub: 'DEAD · ABSENT FROM pidin', mFill: '#fca5a5',
+          supSub: 'Sync devctl(/dev/cits/ctl, EPOCH_ADVANCE) -> ACK',
+          bx: 420, by: 122, bCol: '#f59e0b', bLbl: 'Sync Epoch Fence', badge: 'FENCING EPOCH 2 · 0 MISS',
+          hbQnx: 'CH1 QNX-CITS : 50 Hz PULSING (0 miss)', hbMono: 'CH2 MONOLITH : FLATLINE · 0 HZ',
+          log: '<span class="hi-warn">[t = 2.9 ms]</span> Supervisor reaps parser via waitpid(WNOHANG) and advances advisor epoch synchronously before spawning — zero stale-frame race.',
+        },
+        {
+          t: 1900, pStroke: '#38bdf8', pSub: 'ONLINE · Ep 3 · PID 905218', aStroke: '#22c55e', aSub: 'BRAKE_ADVISORY · miss 0',
+          mStroke: '#ef4444', mSub: 'DEAD · FLATLINE (0 Hz)', mFill: '#fca5a5',
+          supSub: 'Spawned cits-parser under cits_parser_t (uid 2002)',
+          bx: 285, by: 61, bCol: '#22c55e', bLbl: 'Recovered 16.44 ms med', badge: 'NOMINAL · EPOCH 3 · RECOVERED',
+          hbQnx: 'CH1 QNX-CITS : 50 Hz PULSING (0 miss)', hbMono: 'CH2 MONOLITH : FLATLINE · 0 HZ',
+          log: '<span class="hi-ok">[t = 16.44 ms median]</span> Fresh sandboxed cits-parser online on Epoch 3. Advisor stayed at 50 Hz with 0 missed deadlines and 0 false CLEAR alerts.',
+        },
+      ],
+      hang: [
+        {
+          t: 0, pStroke: '#f59e0b', pSub: 'FROZEN · 0 HEARTBEATS', aStroke: '#f59e0b', aSub: 'BRAKE_ADVISORY (HOLD · HUNG)',
+          mStroke: '#f59e0b', mSub: 'FROZEN · NO ALERTS', mFill: '#fde68a',
+          supSub: 'Advisor 250 ms heartbeat watchdog sets parser_hung_flag=1',
+          bx: 420, by: 122, bCol: '#f59e0b', bLbl: '250ms Watchdog', badge: 'PARSER HUNG · 250 MS',
+          hbQnx: 'CH1 QNX-CITS : 50 Hz PULSING (0 miss)', hbMono: 'CH2 MONOLITH : WEDGED',
+          log: '<span class="hi-warn">[t = 250 ms]</span> cits-parser freezes in an infinite loop. Advisor watchdog flags parser_hung_flag=1 while holding BRAKE_ADVISORY.',
+        },
+        {
+          t: 950, pStroke: '#ef4444', pSub: 'KILLED (SIGKILL = 9)', aStroke: '#f59e0b', aSub: 'BRAKE_ADVISORY (UNVERIFIED_HOLD)',
+          mStroke: '#ef4444', mSub: 'STILL FROZEN (NO WATCHDOG)', mFill: '#fca5a5',
+          supSub: 'Supervisor issues SIGKILL(9), fences epoch, schedules respawn',
+          bx: 170, by: 122, bCol: '#ef4444', bLbl: 'SIGKILL (9)', badge: 'SIGKILL · FENCING EPOCH',
+          hbQnx: 'CH1 QNX-CITS : 50 Hz PULSING (0 miss)', hbMono: 'CH2 MONOLITH : WEDGED',
+          log: '<span class="hi-err">[t = 260 ms]</span> Supervisor polls /dev/cits/ctl, issues SIGKILL to the frozen parser, and fences the dead epoch.',
+        },
+        {
+          t: 1950, pStroke: '#38bdf8', pSub: 'ONLINE · Ep 43 · PID 1019906', aStroke: '#22c55e', aSub: 'BRAKE_ADVISORY · miss 0',
+          mStroke: '#ef4444', mSub: 'STILL FROZEN (NO RECOVERY)', mFill: '#fca5a5',
+          supSub: 'Clean parser online (5/5 Hang trials recovered cleanly)',
+          bx: 285, by: 61, bCol: '#22c55e', bLbl: '93.49 ms post-detect', badge: 'NOMINAL · HANG RECOVERED',
+          hbQnx: 'CH1 QNX-CITS : 50 Hz PULSING (0 miss)', hbMono: 'CH2 MONOLITH : WEDGED',
+          log: '<span class="hi-ok">[t = +93.49 ms median]</span> Clean cits-parser online on new epoch. Verified 5/5 in docs/evidence/fault-campaign-qnx8.txt.',
+        },
+      ],
+      storm: [
+        {
+          t: 0, pStroke: '#ef4444', pSub: '5 CRASHES IN < 10 s!', aStroke: '#f59e0b', aSub: 'BRAKE_ADVISORY (UNVERIFIED_HOLD)',
+          mStroke: '#ef4444', mSub: 'DEAD ON CRASH #1', mFill: '#fca5a5',
+          supSub: 'Backoff ladder breached (0/50/100/250/500 ms -> LOCKOUT)',
+          bx: 420, by: 122, bCol: '#ef4444', bLbl: 'Storm Lockout', badge: 'DEGRADED_LOCKED_OUT (8s)',
+          hbQnx: 'CH1 QNX-CITS : 50 Hz PULSING (+404 ticks)', hbMono: 'CH2 MONOLITH : FLATLINE · 0 HZ',
+          log: '<span class="hi-err">[CRASH #5/5]</span> Persistent fault storm hits 5 crashes in 10 s. Supervisor locks out respawns for 8 s so CPU is never fork-bombed; advisor keeps ticking (+404 ticks) and holds BRAKE_ADVISORY.',
+        },
+        {
+          t: 1600, pStroke: '#38bdf8', pSub: 'AUTO-HEALED · Ep 61 · PID 1056770', aStroke: '#22c55e', aSub: 'BRAKE_ADVISORY · miss 0',
+          mStroke: '#ef4444', mSub: 'DEAD · MANUAL REBOOT NEEDED', mFill: '#fca5a5',
+          supSub: '8.06 s cooldown expired -> crash window reset -> clean spawn',
+          bx: 285, by: 61, bCol: '#22c55e', bLbl: 'Auto-Healed (8.06 s)', badge: 'NOMINAL · AUTO-HEALED',
+          hbQnx: 'CH1 QNX-CITS : 50 Hz PULSING (0 miss)', hbMono: 'CH2 MONOLITH : FLATLINE · 0 HZ',
+          log: '<span class="hi-ok">[t = +8.06 s]</span> Cooldown elapsed — supervisor resets crash window and spawns a clean cits-parser automatically with 0 missed deadlines.',
+        },
+      ],
+    };
+
+    document.querySelectorAll('.viz-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        clearVizTimers();
+        const key = btn.dataset.fsim;
+        document.querySelectorAll('.viz-btn').forEach((b) => b.classList.toggle('active', b === btn && key !== 'reset'));
+        if (key !== 'reset') {
+          faultsSimulated.add(key);
+          refreshScorecard();
+        }
+        for (const step of VIZ_FLOWS[key]) {
+          vizTimers.push(setTimeout(() => setVizState(step), step.t));
+        }
+      });
+    });
+
+    // Step 6: Render Real 20-Trial Live QNX OS 8.0 SIGSEGV Latency Bar Chart (exact numbers from fault-campaign-qnx8.txt)
+    const CAMPAIGN_TRIALS = [
+      { n: 1, ms: 23.31, pid: '372759->905218', ep: '1->3' },
+      { n: 2, ms: 24.20, pid: '905218->938002', ep: '3->5' },
+      { n: 3, ms: 24.86, pid: '938002->946178', ep: '5->7' },
+      { n: 4, ms: 11.91, pid: '946178->946194', ep: '7->9' },
+      { n: 5, ms: 13.28, pid: '946194->954370', ep: '9->11' },
+      { n: 6, ms: 23.23, pid: '954370->954386', ep: '11->13' },
+      { n: 7, ms: 29.54, pid: '954386->958466', ep: '13->15' },
+      { n: 8, ms: 10.93, pid: '958466->966658', ep: '15->17' },
+      { n: 9, ms: 24.15, pid: '966658->970754', ep: '17->19' },
+      { n: 10, ms: 16.22, pid: '970754->970770', ep: '19->21' },
+      { n: 11, ms: 16.74, pid: '970770->978946', ep: '21->23' },
+      { n: 12, ms: 13.61, pid: '978946->978962', ep: '23->25' },
+      { n: 13, ms: 15.04, pid: '978962->987138', ep: '25->27' },
+      { n: 14, ms: 12.55, pid: '987138->991234', ep: '27->29' },
+      { n: 15, ms: 14.64, pid: '991234->995330', ep: '29->31' },
+      { n: 16, ms: 13.73, pid: '995330->995346', ep: '31->33' },
+      { n: 17, ms: 14.36, pid: '995346->999426', ep: '33->35' },
+      { n: 18, ms: 21.92, pid: '999426->1007618', ep: '35->37' },
+      { n: 19, ms: 16.66, pid: '1007618->1011714', ep: '37->39' },
+      { n: 20, ms: 17.25, pid: '1011714->1011730', ep: '39->41' },
+    ];
+    (function renderCampaignChart() {
+      const svg = document.getElementById('sigsegv-svg');
+      if (!svg) return;
+      const NS = 'http://www.w3.org/2000/svg';
+      const el = (tag, attrs, txt) => {
+        const node = document.createElementNS(NS, tag);
+        for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+        if (txt !== undefined) node.textContent = txt;
+        return node;
+      };
+      const maxVal = 35;
+      const baseY = 186, topY = 22, chartH = baseY - topY;
+      const yOf = (ms) => baseY - (ms / maxVal) * chartH;
+
+      // Grid lines (0, 10, 20, 30 ms)
+      for (const gv of [0, 10, 20, 30]) {
+        const gy = yOf(gv);
+        svg.appendChild(el('line', { x1: 48, y1: gy, x2: 796, y2: gy, stroke: '#1d2433', 'stroke-width': 1 }));
+        svg.appendChild(el('text', { x: 40, y: gy + 4, 'text-anchor': 'end', fill: '#71717a', 'font-family': 'ui-monospace, monospace', 'font-size': 10 }, `${gv}ms`));
+      }
+
+      // 20 measured SIGSEGV bars
+      const tip = document.getElementById('chart-tip');
+      CAMPAIGN_TRIALS.forEach((tr, i) => {
+        const bw = 27, gap = 9.5;
+        const bx = 58 + i * (bw + gap);
+        const by = yOf(tr.ms);
+        const bh = baseY - by;
+        const fill = tr.ms <= 16.5 ? '#22c55e' : (tr.ms <= 22 ? '#38bdf8' : '#f59e0b');
+        const rect = el('rect', { x: bx, y: by, width: bw, height: bh, rx: 3, fill, opacity: 0.88, class: 'bar-rect', 'data-trial': tr.n });
+        const showTip = () => {
+          tip.textContent = `Trial #${String(tr.n).padStart(2, '0')}/20 · SIGSEGV recovery = ${tr.ms.toFixed(2)} ms · PID ${tr.pid} · Epoch ${tr.ep} · BRAKE_ADVISORY held · missed_deadlines = 0`;
+        };
+        rect.addEventListener('mouseenter', showTip);
+        rect.addEventListener('click', showTip);
+        svg.appendChild(rect);
+        svg.appendChild(el('text', { x: bx + bw / 2, y: baseY + 15, 'text-anchor': 'middle', fill: '#71717a', 'font-family': 'ui-monospace, monospace', 'font-size': 9.5 }, `#${tr.n}`));
+      });
+
+      // Median reference line (16.44 ms)
+      const medY = yOf(16.44);
+      svg.appendChild(el('line', { x1: 48, y1: medY, x2: 796, y2: medY, stroke: '#22c55e', 'stroke-width': 1.6, 'stroke-dasharray': '5 4' }));
+      svg.appendChild(el('text', { x: 794, y: medY - 5, 'text-anchor': 'end', fill: '#86efac', 'font-family': 'ui-monospace, monospace', 'font-size': 10.5, 'font-weight': 700 }, 'MEDIAN 16.44 ms (0 miss across 13,671 ticks)'));
+    })();
 
     // All 3 Knowledge Check Quizzes
     const QUIZ_FEEDBACK = {
@@ -687,10 +1034,15 @@ file build-qnx-aarch64le/cits-*</pre>
           opts.forEach((b) => b.classList.remove('correct', 'wrong'));
           const ok = btn.dataset.ok === '1';
           btn.classList.add(ok ? 'correct' : 'wrong');
+          if (ok) {
+            quizzesPassed.add(box.id);
+            refreshScorecard();
+          }
           fb.textContent = ok ? QUIZ_FEEDBACK[box.id].ok : QUIZ_FEEDBACK[box.id].bad;
         });
       });
     });
+    refreshScorecard();
   </script>
 </body>
 </html>
