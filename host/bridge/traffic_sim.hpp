@@ -305,7 +305,7 @@ public:
             }
             denm_seq_counter = static_cast<std::uint16_t>((denm_seq_counter % 60000U) + 1U);
             const double lane_x = snap_lane(ego_east_x);
-            double spawn_z = 58.0;
+            double spawn_z = 44.0;
             // Guarantee >= 24m clearance from every vehicle in lane_x (never spawn overlapping!)
             for (int tries = 0; tries < 8; ++tries) {
                 bool clash = false;
@@ -317,7 +317,7 @@ public:
                 if (!clash) break;
                 spawn_z += 28.0;
             }
-            eebl = Vehicle{42007U, denm_seq_counter, spawn_z, lane_x, 14.0, 2.0, -6.5, 3, true};
+            eebl = Vehicle{42007U, denm_seq_counter, spawn_z, lane_x, 16.0, 10.0, -6.0, 3, true};
             refresh_scenario_label();
             return "EEBL hard-braking lead vehicle spawned " + std::to_string(static_cast<int>(spawn_z)) + "m ahead in Ego lane";
         }
@@ -325,9 +325,13 @@ public:
         if (name == "ambulance") {
             Vehicle* slot = nullptr;
             double rearmost_z = -60.0;
+            double convoy_lane = kLaneLeftX;
+            bool has_convoy = false;
             for (auto& a : ambulances) {
                 if (a.active) {
                     rearmost_z = std::min(rearmost_z, a.rel_z);
+                    convoy_lane = a.east_x;
+                    has_convoy = true;
                 } else if (slot == nullptr) {
                     slot = &a;
                 }
@@ -339,23 +343,30 @@ public:
                 }
                 slot->active = false;
             }
-            double spawn_z = (active_ambulance_count() == 0) ? -115.0 : std::min(-115.0, rearmost_z - 55.0);
+            // Spawn in Ego's own lane when clear of roadworks so Ego visibly yields the exact lane
+            // the rescue convoy rushes through (fall back to open Left express lane if roadworks blocks it).
+            double amb_lane = has_convoy ? convoy_lane : snap_lane(ego_east_x);
+            if (!has_convoy && (lane_has_roadworks_ahead(amb_lane, 280.0) || lane_has_eebl_ahead(amb_lane))) {
+                amb_lane = kLaneLeftX;
+            }
+            double spawn_z = (active_ambulance_count() == 0) ? -125.0 : std::min(-125.0, rearmost_z - 55.0);
             for (int tries = 0; tries < 8; ++tries) {
                 bool clash = false;
                 for_each_active_vehicle([&](const Vehicle& v) {
-                    if (std::abs(v.east_x - kLaneLeftX) < kLateralOverlapM && std::abs(v.rel_z - spawn_z) < 28.0) {
+                    if (std::abs(v.east_x - amb_lane) < kLateralOverlapM && std::abs(v.rel_z - spawn_z) < 28.0) {
                         clash = true;
                     }
                 });
                 if (!clash) break;
                 spawn_z -= 35.0;
             }
-            *slot = Vehicle{slot->id, 0U, spawn_z, kLaneLeftX, 36.5, 36.5, 0.5, 1, true};
+            *slot = Vehicle{slot->id, 0U, spawn_z, amb_lane, 36.5, 36.5, 0.5, 1, true};
             refresh_scenario_label();
             const auto cnt = active_ambulance_count();
+            const std::string lname = (amb_lane < -1.0) ? "left lane" : ((amb_lane > 1.0) ? "right lane" : "center lane");
             return (cnt > 1)
-                ? ("Emergency Convoy (" + std::to_string(cnt) + " Ambulances) rushing left express lane!")
-                : "Emergency Ambulance rushing left express lane (131 km/h)";
+                ? ("Emergency Convoy (" + std::to_string(cnt) + " Ambulances) rushing " + lname + "!")
+                : ("Emergency Ambulance rushing " + lname + " (131 km/h)");
         }
 
         if (name == "roadworks") {
@@ -403,7 +414,10 @@ public:
     // Unified 3-Lane Multi-Hazard Safety & Priority Arbitrator (handles EVERY combination logically!)
     void step(double dt, const QnxFeedback& qnx) noexcept {
         const double cur_lane = snap_lane(ego_east_x);
-        const bool emg_active = (qnx.advisory == "EMERGENCY_VEHICLE") || lane_has_emergency_corridor(kLaneLeftX);
+        const bool emg_active = (qnx.advisory == "EMERGENCY_VEHICLE") ||
+                                lane_has_emergency_corridor(kLaneLeftX) ||
+                                lane_has_emergency_corridor(kLaneCenterX) ||
+                                lane_has_emergency_corridor(kLaneRightX);
         const bool cur_has_rw = lane_has_roadworks_ahead(cur_lane, 140.0);
         const bool cur_has_eb = lane_has_eebl_ahead(cur_lane);
         const bool cur_has_emg = lane_has_emergency_corridor(cur_lane);
@@ -423,8 +437,8 @@ public:
             desired_speed = std::min(ego_speed_mps, 16.0);
             maneuver = "HOLD_DEGRADED";
         } else if (qnx.advisory == "BRAKE_ADVISORY" || cur_has_eb) {
-            // Highest longitudinal priority: brake hard for imminent collision ahead!
-            desired_speed = 2.0;
+            // Highest longitudinal priority: hard highway braking down to moving 38 km/h safety buffer
+            desired_speed = 10.5;
             maneuver = emg_active ? "BRAKE_HOLD_CORRIDOR" : "EMERGENCY_BRAKING";
         } else {
             // Score all 3 lanes {Left, Center, Right} for logical multi-hazard arbitration!
@@ -506,17 +520,19 @@ public:
 
         // 3. Step Ego longitudinal speed via IDM (never rear-ends any vehicle/truck!)
         const auto [ego_gap, ego_dv] = nearest_front_for_ego();
-        double a_ego = idm_accel(ego_speed_mps, desired_speed, ego_gap, ego_dv, 3.6, 5.5, 16.0, 1.3);
-        if (qnx.advisory == "BRAKE_ADVISORY") {
-            a_ego = std::min(a_ego, -6.5);
+        const double idm_s0 = (qnx.advisory == "BRAKE_ADVISORY" || cur_has_eb) ? 10.0 : 16.0;
+        const double idm_T  = (qnx.advisory == "BRAKE_ADVISORY" || cur_has_eb) ? 0.85 : 1.3;
+        double a_ego = idm_accel(ego_speed_mps, desired_speed, ego_gap, ego_dv, 3.6, 5.5, idm_s0, idm_T);
+        if (qnx.advisory == "BRAKE_ADVISORY" && (ego_speed_mps > desired_speed + 0.5 || ego_gap < 18.0)) {
+            a_ego = std::min(a_ego, -6.2);
         }
         ego_accel_mps2 = a_ego;
         ego_speed_mps = std::clamp(ego_speed_mps + a_ego * dt, 0.0, 34.0);
 
-        // 4. Advance EEBL lead car
+        // 4. Advance EEBL lead car (hard highway braking down to moving 36 km/h traffic shockwave)
         if (eebl.active) {
-            const double a_eb = (eebl.speed_mps > 2.0) ? -6.5 : 0.0;
-            eebl.speed_mps = std::max(2.0, eebl.speed_mps + a_eb * dt);
+            const double a_eb = (eebl.speed_mps > 10.0) ? -6.0 : 0.0;
+            eebl.speed_mps = std::max(10.0, eebl.speed_mps + a_eb * dt);
             eebl.rel_z += (eebl.speed_mps - ego_speed_mps) * dt;
             if (std::abs(eebl.east_x - ego_east_x) < kLateralOverlapM &&
                 eebl.rel_z > 0.0 && eebl.rel_z < kHardMinGapZ) {
@@ -549,6 +565,15 @@ public:
             const double aa = idm_accel(a.speed_mps, a.desired_mps, min_gap, rel_dv, 4.0, 6.0, 18.0, 1.0);
             a.speed_mps = std::clamp(a.speed_mps + aa * dt, 0.0, 42.0);
             a.rel_z += (a.speed_mps - ego_speed_mps) * dt;
+            if (std::abs(a.east_x - ego_east_x) < kLateralOverlapM) {
+                if (a.rel_z < 0.0 && a.rel_z > -kHardMinGapZ) {
+                    a.rel_z = -kHardMinGapZ;
+                    a.speed_mps = std::min(a.speed_mps, ego_speed_mps);
+                } else if (a.rel_z >= 0.0 && a.rel_z < kHardMinGapZ) {
+                    a.rel_z = kHardMinGapZ;
+                    ego_speed_mps = std::min(ego_speed_mps, a.speed_mps);
+                }
+            }
             if (a.rel_z > 155.0) {
                 a.active = false;
                 refresh_scenario_label();
