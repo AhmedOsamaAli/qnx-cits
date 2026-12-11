@@ -78,25 +78,25 @@
     /* Three-zone full-bleed technical field manual: Left Asphalt Rail + Centered Document + Right Reference Rail */
     .manual-shell {
       display: grid;
-      grid-template-columns: 272px minmax(0, 1fr) 288px;
+      grid-template-columns: 288px minmax(0, 1fr) 284px;
       min-height: 100vh;
     }
 
     /* Left Asphalt-Navy Navigation Rail */
     .rail {
-      position: sticky; top: 0; height: 100vh; overflow-y: auto;
+      position: sticky; top: 0; height: 100vh; overflow-y: auto; scrollbar-width: thin;
       background: var(--rail-bg); color: var(--rail-ink);
       border-right: 1px solid var(--rail-border);
       display: flex; flex-direction: column;
-      padding: 24px 20px 28px;
+      padding: 18px 16px 18px;
     }
     .rail-brand {
       display: flex; align-items: center; gap: 11px;
-      padding-bottom: 18px; border-bottom: 1px solid var(--rail-border);
-      margin-bottom: 18px;
+      padding-bottom: 14px; border-bottom: 1px solid var(--rail-border);
+      margin-bottom: 14px;
     }
     .rail-brand-title {
-      font-family: var(--display); font-size: 24px; font-weight: 700;
+      font-family: var(--display); font-size: 23px; font-weight: 700;
       letter-spacing: 0.03em; line-height: 1; color: #ffffff;
     }
     .rail-brand-sub {
@@ -105,23 +105,24 @@
 
     .rail-status {
       display: flex; justify-content: space-between; align-items: baseline;
-      font-size: 13px; color: var(--rail-muted); margin-bottom: 8px;
+      font-size: 13px; color: var(--rail-muted); margin-bottom: 6px;
     }
     .rail-status strong { color: #ffffff; font-family: var(--mono); font-size: 13px; }
     .rail-track {
-      height: 3px; background: #263143; margin-bottom: 20px; overflow: hidden;
+      height: 3px; background: #263143; margin-bottom: 14px; overflow: hidden; flex-shrink: 0;
     }
     .rail-fill { height: 100%; background: #4ea1f3; width: 14.3%; transition: width 240ms cubic-bezier(0.16, 1, 0.3, 1); }
 
-    .step-nav { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+    .step-nav { display: flex; flex-direction: column; gap: 2px; }
     .snav {
-      display: grid; grid-template-columns: 28px 1fr auto; align-items: baseline; gap: 8px;
-      padding: 10px 10px; border: none; border-radius: 4px;
+      display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 8px;
+      padding: 8px 10px; border: none; border-radius: 4px;
       background: transparent; color: var(--rail-muted);
-      font-family: var(--body); font-size: 14px; font-weight: 500;
+      font-family: var(--body); font-size: 13.5px; font-weight: 500; line-height: 1.3;
       text-align: left; cursor: pointer;
       transition: transform 140ms var(--ease-out);
     }
+    .snav > span:nth-child(2) { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .snav:active { transform: scale(0.985); }
     .snav:hover { background: rgba(255, 255, 255, 0.06); color: #ffffff; }
     .snav.active { background: var(--signal-blue); color: #ffffff; font-weight: 600; }
@@ -131,15 +132,16 @@
     .snav .dur { font-family: var(--mono); font-size: 13px; color: var(--rail-muted); }
 
     .rail-foot {
-      margin-top: 24px; padding-top: 16px; border-top: 1px solid var(--rail-border);
-      display: flex; flex-direction: column; gap: 9px; font-size: 13.5px;
+      margin-top: auto; padding-top: 14px; border-top: 1px solid var(--rail-border);
+      display: flex; flex-direction: column; gap: 7px; font-size: 13.5px; line-height: 1.35;
     }
     .rail-foot a {
       color: #cbd5e1; text-decoration: none; display: inline-flex; align-items: center; gap: 8px;
+      white-space: nowrap;
     }
     .rail-foot a:hover { color: #ffffff; text-decoration: underline; }
     .rail-foot a.primary-cta {
-      margin-bottom: 4px; padding: 9px 12px; border-radius: 4px;
+      margin-bottom: 4px; padding: 8px 12px; border-radius: 4px;
       background: #ffffff; color: var(--ink); font-weight: 600; justify-content: center;
     }
     .rail-foot a.primary-cta:hover { background: #e2e8f0; text-decoration: none; }
@@ -183,15 +185,16 @@
       top: 0;
       height: 100vh;
       overflow-y: auto;
+      scrollbar-width: thin;
       background: #f6f7f5;
       border-left: 1px solid var(--rule);
-      padding: 28px 20px 36px;
+      padding: 16px 16px 16px;
       display: flex;
       flex-direction: column;
-      gap: 22px;
+      gap: 12px;
     }
     .ref-group {
-      padding-top: 16px;
+      padding-top: 10px;
       border-top: 1px solid var(--rule);
     }
     .ref-group:first-child {
@@ -199,7 +202,7 @@
       border-top: none;
     }
     .ref-heading {
-      margin: 0 0 10px;
+      margin: 0 0 6px;
       font-family: var(--body);
       font-size: 13.5px;
       font-weight: 700;
@@ -208,15 +211,15 @@
     .toc-list {
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      gap: 4px;
     }
     .toc-link {
       font-size: 13.5px;
-      line-height: 1.4;
+      line-height: 1.32;
       color: var(--ink-muted);
       text-decoration: none;
       font-weight: 500;
-      padding: 2px 0 2px 10px;
+      padding: 1px 0 1px 10px;
       border-left: 2px solid transparent;
       transition: color 150ms ease, border-color 150ms ease;
     }
@@ -233,7 +236,7 @@
       margin: 0;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 5px;
     }
     .spec-row {
       display: flex;
@@ -241,7 +244,8 @@
       align-items: baseline;
       gap: 10px;
       font-size: 13.5px;
-      padding-bottom: 6px;
+      line-height: 1.3;
+      padding-bottom: 4px;
       border-bottom: 1px solid #e4e8ec;
     }
     .spec-row:last-child { border-bottom: none; padding-bottom: 0; }
@@ -256,11 +260,12 @@
     .ref-files {
       display: flex;
       flex-direction: column;
-      gap: 7px;
+      gap: 5px;
     }
     .ref-files a {
       font-family: var(--mono);
       font-size: 13px;
+      line-height: 1.32;
       color: var(--signal-blue);
       text-decoration: none;
       word-break: break-word;
@@ -516,19 +521,19 @@
       <div class="rail-track"><div class="rail-fill" id="prog-fill"></div></div>
 
       <nav class="step-nav" id="step-nav">
-        <button class="snav active" type="button" data-step="0" data-mins="5"><span class="idx">01</span><span>Overview and threat model</span><span class="dur">5m</span></button>
-        <button class="snav" type="button" data-step="1" data-mins="10"><span class="idx">02</span><span>Porting Vanetza to QNX 8.0</span><span class="dur">10m</span></button>
+        <button class="snav active" type="button" data-step="0" data-mins="5"><span class="idx">01</span><span>Overview &amp; threat model</span><span class="dur">5m</span></button>
+        <button class="snav" type="button" data-step="1" data-mins="10"><span class="idx">02</span><span>Port Vanetza to QNX 8.0</span><span class="dur">10m</span></button>
         <button class="snav" type="button" data-step="2" data-mins="6"><span class="idx">03</span><span>96-byte zero-alloc airlock</span><span class="dur">6m</span></button>
-        <button class="snav" type="button" data-step="3" data-mins="8"><span class="idx">04</span><span>Immutable secpol and probes</span><span class="dur">8m</span></button>
-        <button class="snav" type="button" data-step="4" data-mins="6"><span class="idx">05</span><span>Pulse supervision and fencing</span><span class="dur">6m</span></button>
-        <button class="snav" type="button" data-step="5" data-mins="7"><span class="idx">06</span><span>200-fault campaign and pitfalls</span><span class="dur">7m</span></button>
-        <button class="snav" type="button" data-step="6" data-mins="4"><span class="idx">07</span><span>ARM64 Pi 4/5 and Wireshark</span><span class="dur">4m</span></button>
+        <button class="snav" type="button" data-step="3" data-mins="8"><span class="idx">04</span><span>Immutable secpol &amp; probes</span><span class="dur">8m</span></button>
+        <button class="snav" type="button" data-step="4" data-mins="6"><span class="idx">05</span><span>Pulse supervision &amp; fencing</span><span class="dur">6m</span></button>
+        <button class="snav" type="button" data-step="5" data-mins="7"><span class="idx">06</span><span>200-fault campaign &amp; tips</span><span class="dur">7m</span></button>
+        <button class="snav" type="button" data-step="6" data-mins="4"><span class="idx">07</span><span>ARM64 Pi 4/5 &amp; Wireshark</span><span class="dur">4m</span></button>
       </nav>
 
       <div class="rail-foot">
         <a class="primary-cta" href="../">Open Live 3D Replay</a>
         <a href="https://youtu.be/gYIdFPXP95w" target="_blank" rel="noopener">Watch 2:40 Demo Video</a>
-        <a href="./qnx-cits-secpol-isolation.md" download>Download qnx/codelabs source (.md)</a>
+        <a href="./qnx-cits-secpol-isolation.md" download>Download qnx/codelabs (.md)</a>
         <a href="../evidence/qnx-cits-etsi-capture.pcap" download>Download ETSI capture (.pcap)</a>
         <a href="https://github.com/AhmedOsamaAli/qnx-cits/issues" target="_blank" rel="noopener">Report a mistake</a>
       </div>
