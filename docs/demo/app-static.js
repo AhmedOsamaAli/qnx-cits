@@ -10,12 +10,20 @@ const $ = (id) => document.getElementById(id);
 const road = new Road3DRenderer($('road-canvas'), $('callout-layer'));
 const scope = new HeartbeatScope($('scope-canvas'));
 
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 let chapters = {};
 let activeKey = 'eebl';
 let simTickOffset = 0;
 let packetDotX = 134;
 let lastTraceHash = '';
 let tourTimer = null;
+
+function syncUrlState(scnKey, camMode) {
+  const url = new URL(window.location.href);
+  if (scnKey) url.searchParams.set('scn', scnKey);
+  if (camMode) url.searchParams.set('cam', camMode);
+  history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
+}
 
 function syncCamButtons(mode) {
   document.querySelectorAll('.cseg[data-cam]').forEach((b) => {
@@ -24,7 +32,10 @@ function syncCamButtons(mode) {
 }
 road.onCamModeChange = syncCamButtons;
 document.querySelectorAll('.cseg[data-cam]').forEach((b) => {
-  b.addEventListener('click', () => road.setCameraMode(b.dataset.cam));
+  b.addEventListener('click', () => {
+    road.setCameraMode(b.dataset.cam);
+    syncUrlState(activeKey, b.dataset.cam);
+  });
 });
 
 function setViewMode(cockpit) {
@@ -233,6 +244,7 @@ document.querySelectorAll('button[data-scn]').forEach((btn) => {
   btn.addEventListener('click', () => {
     stopTour();
     applyChapter(btn.dataset.scn);
+    syncUrlState(btn.dataset.scn, null);
   });
 });
 $('btn-autotour').addEventListener('click', toggleTour);
@@ -290,10 +302,12 @@ async function boot() {
 function animate(nowMs) {
   road.render(nowMs);
   scope.render(nowMs);
-  packetDotX += 0.9;
-  if (packetDotX > 170) packetDotX = 132;
-  const dot = $('ipc-packet-dot');
-  if (dot) dot.setAttribute('cx', packetDotX.toFixed(1));
+  if (!reducedMotion.matches) {
+    packetDotX += 0.9;
+    if (packetDotX > 170) packetDotX = 132;
+    const dot = $('ipc-packet-dot');
+    if (dot) dot.setAttribute('cx', packetDotX.toFixed(1));
+  }
   requestAnimationFrame(animate);
 }
 
