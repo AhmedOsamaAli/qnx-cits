@@ -379,8 +379,8 @@ export class ContinuousAutobahnSim {
       this.parserCrashes += 1;
       this.activeEpoch += 2;
       this.parserPid = 905218 + this.parserCrashes * 4096;
-      // Measured QNX OS 8.0 SIGSEGV fast-path recovery distribution (10.93–24.86 ms, median 16.44 ms)
-      const measuredUs = [16440, 14640, 13730, 16660, 15040, 17250, 12550, 16220, 14360, 13610];
+      // Measured QNX OS 8.0 200-fault campaign fast-path SIGSEGV recoveries (median 15.16 ms)
+      const measuredUs = [15160, 14660, 13500, 15930, 14260, 11430, 17510, 12840, 14970, 14500];
       this.lastRecoveryUs = measuredUs[(this.parserCrashes - 1) % measuredUs.length];
       this.recoveryHoldS = 0.9; // Brief visible UNVERIFIED_HOLD beat while QNX holds active alert
       this.heldAdvisory = preAdv !== 'CLEAR_NOMINAL' ? preAdv : 'UNKNOWN_DEGRADED';

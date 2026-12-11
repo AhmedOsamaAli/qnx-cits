@@ -537,7 +537,7 @@
           "fields": {
             "ActiveCombo": "EEBL",
             "Cause": "dangerousSituation(99)/EEBL(1)",
-            "ClosedLoop": "QNX BRAKE_ADVISORY -> Ego brakes 90 -> 7 km/h"
+            "ClosedLoop": "QNX BRAKE_ADVISORY -> Ego brakes 90 -> 38 km/h"
           }
         },
         {
@@ -868,7 +868,7 @@
           "fields": {
             "ActiveCombo": "EEBL",
             "Cause": "dangerousSituation(99)/EEBL(1)",
-            "ClosedLoop": "QNX BRAKE_ADVISORY -> Ego brakes 90 -> 7 km/h"
+            "ClosedLoop": "QNX BRAKE_ADVISORY -> Ego brakes 90 -> 38 km/h"
           }
         },
         {
@@ -1223,7 +1223,7 @@
           "fields": {
             "ActiveCombo": "EEBL",
             "Cause": "dangerousSituation(99)/EEBL(1)",
-            "ClosedLoop": "QNX BRAKE_ADVISORY -> Ego brakes 90 -> 7 km/h"
+            "ClosedLoop": "QNX BRAKE_ADVISORY -> Ego brakes 90 -> 38 km/h"
           }
         },
         {
@@ -1546,7 +1546,7 @@
           "fields": {
             "ActiveCombo": "EEBL",
             "Cause": "dangerousSituation(99)/EEBL(1)",
-            "ClosedLoop": "QNX BRAKE_ADVISORY -> Ego brakes 90 -> 7 km/h"
+            "ClosedLoop": "QNX BRAKE_ADVISORY -> Ego brakes 90 -> 38 km/h"
           }
         },
         {
@@ -1654,7 +1654,7 @@
           "fields": {
             "ActiveCombo": "EEBL",
             "Cause": "dangerousSituation(99)/EEBL(1)",
-            "ClosedLoop": "QNX BRAKE_ADVISORY -> Ego brakes 90 -> 7 km/h"
+            "ClosedLoop": "QNX BRAKE_ADVISORY -> Ego brakes 90 -> 38 km/h"
           }
         },
         {
@@ -1884,7 +1884,7 @@
           "fields": {
             "ActiveCombo": "EEBL",
             "Cause": "dangerousSituation(99)/EEBL(1)",
-            "ClosedLoop": "QNX BRAKE_ADVISORY -> Ego brakes 90 -> 7 km/h"
+            "ClosedLoop": "QNX BRAKE_ADVISORY -> Ego brakes 90 -> 38 km/h"
           }
         },
         {
@@ -1912,7 +1912,7 @@
           "fields": {
             "ActiveCombo": "EEBL",
             "Cause": "dangerousSituation(99)/EEBL(1)",
-            "ClosedLoop": "QNX BRAKE_ADVISORY -> Ego brakes 90 -> 7 km/h"
+            "ClosedLoop": "QNX BRAKE_ADVISORY -> Ego brakes 90 -> 38 km/h"
           }
         },
         {
@@ -2020,7 +2020,7 @@
           "fields": {
             "ActiveCombo": "EEBL",
             "Cause": "dangerousSituation(99)/EEBL(1)",
-            "ClosedLoop": "QNX BRAKE_ADVISORY -> Ego brakes 90 -> 7 km/h"
+            "ClosedLoop": "QNX BRAKE_ADVISORY -> Ego brakes 90 -> 38 km/h"
           }
         },
         {

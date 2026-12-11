@@ -615,6 +615,7 @@ export class Road3DRenderer {
     this._desiredTarget = new THREE.Vector3();
     this.tmpProj = new THREE.Vector3();
     this._callouts = [];
+    this._placed = Array.from({ length: 16 }, () => ({ sx: 0, sy: 0, hw: 0 }));
     this._seenKeys = new Set();
 
     this._initWebGL();
@@ -896,14 +897,44 @@ export class Road3DRenderer {
 
   _renderCallouts(items) {
     if (!this.calloutLayer || !this.w || !this.h) return;
-    // Reuse persistent GPU-composited DOM nodes (ZERO innerHTML thrashing at 60 FPS!)
+    // Reuse persistent GPU-composited DOM nodes + zero-alloc 2D anti-overlap pass (ZERO layout reads!)
+    const minY = 94;
+    const maxY = this.h - 54;
+    const padX = 78;
+    const placed = this._placed;
     let used = 0;
-    for (const item of items) {
+
+    for (let idx = 0; idx < items.length; idx++) {
+      const item = items[idx];
       this.tmpProj.set(item.x, item.y, item.z).project(this.camera);
       if (this.tmpProj.z > 1 || this.tmpProj.z < -1) continue;
-      const sx = (this.tmpProj.x * 0.5 + 0.5) * this.w;
-      const sy = (-this.tmpProj.y * 0.5 + 0.5) * this.h;
-      if (sx < 16 || sx > this.w - 16 || sy < 86 || sy > this.h - 28) continue;
+      let sx = (this.tmpProj.x * 0.5 + 0.5) * this.w;
+      let sy = (-this.tmpProj.y * 0.5 + 0.5) * this.h;
+      if (sx < 16 || sx > this.w - 16 || sy < 72 || sy > this.h - 14) continue;
+
+      if (sx < padX) sx = padX;
+      else if (sx > this.w - padX) sx = this.w - padX;
+      if (sy < minY) sy = minY;
+      else if (sy > maxY) sy = maxY;
+
+      const hw = item.label.length * 3.3 + 16;
+      for (let pass = 0; pass < 3; pass++) {
+        let bumped = false;
+        for (let p = 0; p < used; p++) {
+          const o = placed[p];
+          if (Math.abs(sx - o.sx) < (hw + o.hw + 8) && Math.abs(sy - o.sy) < 25) {
+            if (sy - 26 >= minY) sy -= 26;
+            else if (sy + 26 <= maxY) sy += 26;
+            bumped = true;
+          }
+        }
+        if (!bumped) break;
+      }
+      if (used < placed.length) {
+        placed[used].sx = sx;
+        placed[used].sy = sy;
+        placed[used].hw = hw;
+      }
 
       let el = this.calloutPool[used];
       if (!el) {
@@ -916,7 +947,7 @@ export class Road3DRenderer {
       if (el.className !== cls) el.className = cls;
       const txtEl = el.lastChild;
       if (txtEl.textContent !== item.label) txtEl.textContent = item.label;
-      el.style.display = 'inline-flex';
+      if (el.style.display !== 'inline-flex') el.style.display = 'inline-flex';
       el.style.transform = `translate3d(${sx.toFixed(1)}px,${sy.toFixed(1)}px,0) translate(-50%,-100%)`;
       used++;
     }
@@ -947,17 +978,26 @@ export class Road3DRenderer {
     this.lastTs = nowMs;
     const tSec = nowMs * 0.001;
 
-    // Adaptive DPR governor: keeps integrated GPUs locked near 60 FPS under heavy load
+    // Adaptive DPR governor: skips first 90 warmup frames and requires 2 consecutive slow
+    // 60-frame windows (>24 ms avg) before resizing, preventing mid-session WebGL resize stutters.
     if (rawDeltaMs > 2 && rawDeltaMs < 250) {
-      this.avgFrameMs += (rawDeltaMs - this.avgFrameMs) * 0.08;
-      if (++this.dprCheckFrames >= 45) {
-        this.dprCheckFrames = 0;
-        if (this.avgFrameMs > 21.5 && this.currentDpr > 1.0) {
-          this.currentDpr = Math.max(1.0, +(this.currentDpr - 0.25).toFixed(2));
-          this._resize();
-        } else if (this.avgFrameMs < 14.5 && this.currentDpr < this.maxDpr) {
-          this.currentDpr = Math.min(this.maxDpr, +(this.currentDpr + 0.25).toFixed(2));
-          this._resize();
+      if (this._warmupFrames === undefined) this._warmupFrames = 0;
+      if (this._slowWindows === undefined) this._slowWindows = 0;
+      if (this._warmupFrames < 90) {
+        this._warmupFrames++;
+      } else {
+        this.avgFrameMs += (rawDeltaMs - this.avgFrameMs) * 0.08;
+        if (++this.dprCheckFrames >= 60) {
+          this.dprCheckFrames = 0;
+          if (this.avgFrameMs > 24.0 && this.currentDpr > 1.0) {
+            if (++this._slowWindows >= 2) {
+              this._slowWindows = 0;
+              this.currentDpr = Math.max(1.0, +(this.currentDpr - 0.25).toFixed(2));
+              this._resize();
+            }
+          } else {
+            this._slowWindows = 0;
+          }
         }
       }
     }
