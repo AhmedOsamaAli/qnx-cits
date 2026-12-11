@@ -147,9 +147,10 @@ public:
     static constexpr std::size_t   kMaxStations              = 32U;
     static constexpr std::size_t   kMaxHazards               = 16U;
     static constexpr std::size_t   kMaxCancelledDenms        = 32U;
-    static constexpr std::uint64_t kCancelledDenmTtlNs       = 60'000'000'000ULL;
-    static constexpr std::uint32_t kMaxIngestsPerTick        = 16U;
-    static constexpr std::uint64_t kParserHeartbeatTimeoutNs = 250'000'000ULL;
+    static constexpr std::uint64_t kCancelledDenmTtlNs          = 60'000'000'000ULL;
+    static constexpr std::uint32_t kMaxIngestsPerTick           = 16U;
+    static constexpr std::uint32_t kMaxValidationAttemptsPerTick = 64U;
+    static constexpr std::uint64_t kParserHeartbeatTimeoutNs    = 250'000'000ULL;
     static constexpr std::uint64_t kEgoPoseStaleTimeoutNs    = 2'000'000'000ULL;
     static constexpr std::uint64_t kStationStaleTimeoutNs    = 1'500'000'000ULL;
     static constexpr std::uint64_t kConservativeHoldNs       = 2'000'000'000ULL;
@@ -202,6 +203,7 @@ private:
     std::uint32_t active_epoch_{0U};
     std::uint32_t parser_pid_{0U};
     std::uint32_t ingests_this_tick_{0U};
+    std::uint32_t attempts_this_tick_{0U};
     std::uint32_t last_parser_seq_{0U};
 
     bool          parser_seen_in_epoch_{false};

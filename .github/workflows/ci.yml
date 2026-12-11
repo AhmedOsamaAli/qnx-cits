@@ -87,6 +87,7 @@ jobs:
         run: |
           node tests/web/test_demo_regression.mjs
 
-      - name: Verify SHA-256 checksums of all QNX 8.0 evidence artifacts
+      - name: Verify SHA-256 checksums & automated Judge Claims Verifier
         run: |
           cd docs/evidence && sha256sum -c sha256sums.txt
+          cd "$GITHUB_WORKSPACE" && python3 host/scripts/verify_claims.py

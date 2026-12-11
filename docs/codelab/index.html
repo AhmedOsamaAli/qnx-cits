@@ -521,7 +521,7 @@
         <button class="snav" type="button" data-step="2" data-mins="6"><span class="idx">03</span><span>96-byte zero-alloc airlock</span><span class="dur">6m</span></button>
         <button class="snav" type="button" data-step="3" data-mins="8"><span class="idx">04</span><span>Immutable secpol and probes</span><span class="dur">8m</span></button>
         <button class="snav" type="button" data-step="4" data-mins="6"><span class="idx">05</span><span>Pulse supervision and fencing</span><span class="dur">6m</span></button>
-        <button class="snav" type="button" data-step="5" data-mins="7"><span class="idx">06</span><span>30-fault campaign and pitfalls</span><span class="dur">7m</span></button>
+        <button class="snav" type="button" data-step="5" data-mins="7"><span class="idx">06</span><span>200-fault campaign and pitfalls</span><span class="dur">7m</span></button>
         <button class="snav" type="button" data-step="6" data-mins="4"><span class="idx">07</span><span>ARM64 Pi 4/5 and Wireshark</span><span class="dur">4m</span></button>
       </nav>
 
@@ -556,7 +556,7 @@
           <p>Real vulnerabilities disclosed in 2026 (CVE-2026-43988 and CVE-2026-44905 in Vanetza, and CVE-2026-45615 in asn1c) showed that one malformed V2X packet can terminate or corrupt a decoder. In a single-process stack, that one crash takes down the driver's entire safety warning loop.</p>
 
           <div class="note-block ok">
-            <strong>Goal of this lab:</strong> Port <code>riebl/vanetza</code> v26.09 natively to QNX OS 8.0, lock untrusted radio parsing inside an immutable compiled <code>secpol</code> sandbox, and verify live that your 50 Hz safety core survives 30 consecutive kernel faults with zero missed deadlines while an identical single-process baseline dies on the first crash.
+            <strong>Goal of this lab:</strong> Port <code>riebl/vanetza</code> v26.09 natively to QNX OS 8.0, lock untrusted radio parsing inside an immutable compiled <code>secpol</code> sandbox, and verify live that your 50 Hz safety core survives 200 consecutive kernel faults with 100% advisor uptime while an identical single-process baseline dies on the first crash.
           </div>
 
           <figure>
@@ -949,6 +949,10 @@ mount_point 2003:2003 { u::rw g::r o::0 u:2005:w u:0:rw }   /dev/cits/ego;</pre>
             <div class="probe-why" id="pg-why"><strong>Enforcing rule:</strong> Because <code>cits-supervisor</code> starts at boot from <code>post_start.custom</code>, SSH <code>user_root_t</code> was stripped of <code>settypeid:cits_advisor_t</code>. Even UID 0 cannot enter the safety domain.</div>
           </div>
 
+          <div class="note-block">
+            <strong>Control-arm necessity proof (<code>docs/evidence/secpol-control-arm.txt</code>):</strong> Running the exact same stripped QNX 8.0 binaries on a <code>--secpol=no</code> (<code>policy id:0</code>) image lets SSH <code>root</code> hijack <code>/dev/cits/ingest</code> (<code>rc=0</code>) and lets both <code>cits-advisor</code> and <code>cits-egosim</code> open <code>AF_INET</code> UDP sockets (<code>rc=3</code>). Enabling immutable <code>0xd0c05808</code> blocks all three inside <code>procnto</code> with <code>EPERM</code>.
+          </div>
+
           <div class="quiz" id="secpol-quiz">
             <div class="quiz-title">Check your understanding: What happens if a compromised parser (or an SSH root shell) calls <code>resmgr_attach("/dev/cits/ingest")</code>?</div>
             <div class="q-opts">
@@ -1063,9 +1067,9 @@ dispatch_t* dpp = ::dispatch_create_channel(chid, DISPATCH_FLAG_NOLOCK);</pre>
 
         <!-- STEP 6 -->
         <section class="step-panel" data-step="5">
-          <h1>Run live proofs and the 30-fault campaign</h1>
+          <h1>Run live proofs and the 200-fault campaign</h1>
 
-          <p>Cross-compile the QNX 8.0 binaries, build the immutable-<code>secpol</code> QEMU image, boot, and run both the L3/L4/L5 verification script and our reproducible 30-fault statistical campaign:</p>
+          <p>Cross-compile the QNX 8.0 binaries, build the immutable-<code>secpol</code> QEMU image, boot, and run both the L3/L4/L5 verification script and our reproducible 200-fault statistical campaign:</p>
 
           <div class="code-head"><span>Build, boot, verify, and launch the live 60 Hz Workbench</span><span class="code-meta"><span class="lang">bash</span><button class="copy-btn" type="button">Copy</button></span></div>
           <div class="code-wrap">
@@ -1079,32 +1083,35 @@ cmake --build build-qnx -j"$(nproc)"
 ./host/scripts/qnx_vm.sh up
 ./host/scripts/qnx_vm.sh verify
 python3 host/scripts/fault_campaign.py
+python3 host/scripts/verify_claims.py
 
 # Launch live 60 Hz 3D Workbench at http://127.0.0.1:8080
 ./build-host-noasan/cits_workbench --port 8080 --repo .</pre>
           </div>
 
-          <h2>Measured 30-fault recovery distribution on QNX OS 8.0</h2>
-          <p>Every number below comes directly from <code>docs/evidence/fault-campaign-qnx8.txt</code> under immutable policy <code>0xd0c05808</code>:</p>
+          <h2>Measured 200-fault recovery distribution on QNX OS 8.0</h2>
+          <p>Every number below comes directly from <code>docs/evidence/fault-campaign-qnx8.txt</code> under immutable policy <code>0xd0c05808</code> across 36,997 consecutive 50 Hz ticks:</p>
 
           <div class="metric-row" id="campaign-chart">
-            <div class="m-cell"><span>SIGSEGV median (20/20)</span><strong>16.44 ms</strong></div>
-            <div class="m-cell"><span>Hang SIGKILL (5/5)</span><strong>93.49 ms</strong></div>
-            <div class="m-cell"><span>Storm auto-heal</span><strong>8.06 s</strong></div>
-            <div class="m-cell"><span>Missed deadlines</span><strong>0 / 13,671</strong></div>
+            <div class="m-cell"><span>SIGSEGV median (30/30)</span><strong>15.16 ms</strong></div>
+            <div class="m-cell"><span>Hang SIGKILL (10/10)</span><strong>99.40 ms</strong></div>
+            <div class="m-cell"><span>Storm auto-heals</span><strong>32 / 32</strong></div>
+            <div class="m-cell"><span>Advisor uptime</span><strong>100%</strong></div>
           </div>
 
           <div class="diagram-block">
-            <svg id="sigsegv-svg" viewBox="0 0 760 236" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Bar chart of 20 measured QNX OS 8.0 SIGSEGV recovery times"></svg>
-            <div class="chart-readout" id="chart-tip">Select or hover any of the 20 measured SIGSEGV trials above to inspect its QNX PID transition and epoch fence.</div>
+            <svg id="sigsegv-svg" viewBox="0 0 760 236" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Bar chart of 30 measured QNX OS 8.0 SIGSEGV recovery times"></svg>
+            <div class="chart-readout" id="chart-tip">Select or hover any of the 30 measured SIGSEGV trials above to inspect its QNX PID transition and epoch fence.</div>
           </div>
 
           <div class="code-head"><span>Expected campaign verdict</span><span class="lang">stdout</span></div>
-          <pre class="expected">TOTAL_FAULTS_INJECTED = 30 (20 SIGSEGV + 5 Hang SIGKILL + 5 Storm Lockout)
-ADVISOR_UPTIME        = 100% (advisor_gen=1-&gt;1, gen_changes=0, ticks=560-&gt;14231)
+          <pre class="expected">TOTAL_FAULTS_INJECTED = 200 (30 Isolated SIGSEGV + 10 Hang SIGKILL + 160 Storm-Cycle SIGSEGV across 32 Lockouts)
+ADVISOR_UPTIME        = 100% (advisor_gen=1-&gt;1, gen_changes=0, ticks=496-&gt;37493)
 FALSE_CLEAR_ADVISORY  = 0 (fail-conservative hold invariant)
-SIGSEGV_FAST_RECOVERY = min 10.93 ms | median 16.44 ms | p95 25.10 ms | max 29.54 ms
-QNX_50HZ_METRICS      = missed_deadlines=0 (delta=0) | max_tick_jitter_ms=4.93
+SIGSEGV_FAST_RECOVERY = min 10.73 ms | median 15.16 ms | p95 26.75 ms | p99 32.90 ms | max 34.09 ms
+HANG_SIGKILL_RECOVERY = min 55.48 ms | median 99.40 ms | max 133.27 ms
+STORM_AUTO_HEAL       = 32/32 cycles | median 7.91 s | max 8.24 s
+QNX_50HZ_METRICS      = missed_deadlines=2 (delta=2) | max_tick_jitter_ms=11.15
 CAMPAIGN_PASS</pre>
 
           <figure>
@@ -1278,15 +1285,16 @@ file build-qnx-aarch64le/cits-*</pre>
       },
       {
         specs: [
-          ['Total faults', '30 / 30 survived'],
-          ['SIGSEGV med', '16.44 ms (20/20)'],
-          ['Hang SIGKILL', '93.49 ms (5/5)'],
-          ['Missed ticks', '0 / 13,671'],
+          ['Total faults', '200 / 200'],
+          ['SIGSEGV med', '15.16 ms (30/30)'],
+          ['Hang SIGKILL', '99.40 ms (10/10)'],
+          ['Storm heals', '32 / 32 (7.91 s)'],
         ],
         files: [
-          'host/scripts/qnx_vm.sh',
           'host/scripts/fault_campaign.py',
+          'host/scripts/verify_claims.py',
           'docs/evidence/fault-campaign-qnx8.txt',
+          'docs/CLAIMS_INDEX.md',
         ],
       },
       {
@@ -1644,28 +1652,38 @@ file build-qnx-aarch64le/cits-*</pre>
       });
     });
 
-    // Step 6: Flat Direct-on-Paper 20-Trial SIGSEGV Recovery Chart (all fonts >= 13px!)
+    // Step 6: Flat Direct-on-Paper 30-Trial SIGSEGV Recovery Chart (all fonts >= 15px!)
     const CAMPAIGN_TRIALS = [
-      { n: 1, ms: 23.31, pid: '372759->905218', ep: '1->3' },
-      { n: 2, ms: 24.20, pid: '905218->938002', ep: '3->5' },
-      { n: 3, ms: 24.86, pid: '938002->946178', ep: '5->7' },
-      { n: 4, ms: 11.91, pid: '946178->946194', ep: '7->9' },
-      { n: 5, ms: 13.28, pid: '946194->954370', ep: '9->11' },
-      { n: 6, ms: 23.23, pid: '954370->954386', ep: '11->13' },
-      { n: 7, ms: 29.54, pid: '954386->958466', ep: '13->15' },
-      { n: 8, ms: 10.93, pid: '958466->966658', ep: '15->17' },
-      { n: 9, ms: 24.15, pid: '966658->970754', ep: '17->19' },
-      { n: 10, ms: 16.22, pid: '970754->970770', ep: '19->21' },
-      { n: 11, ms: 16.74, pid: '970770->978946', ep: '21->23' },
-      { n: 12, ms: 13.61, pid: '978946->978962', ep: '23->25' },
-      { n: 13, ms: 15.04, pid: '978962->987138', ep: '25->27' },
-      { n: 14, ms: 12.55, pid: '987138->991234', ep: '27->29' },
-      { n: 15, ms: 14.64, pid: '991234->995330', ep: '29->31' },
-      { n: 16, ms: 13.73, pid: '995330->995346', ep: '31->33' },
-      { n: 17, ms: 14.36, pid: '995346->999426', ep: '33->35' },
-      { n: 18, ms: 21.92, pid: '999426->1007618', ep: '35->37' },
-      { n: 19, ms: 16.66, pid: '1007618->1011714', ep: '37->39' },
-      { n: 20, ms: 17.25, pid: '1011714->1011730', ep: '39->41' },
+      { n: 1, ms: 11.43, pid: '372759->884738', ep: '1->3' },
+      { n: 2, ms: 17.51, pid: '884738->933906', ep: '3->5' },
+      { n: 3, ms: 17.94, pid: '933906->937986', ep: '5->7' },
+      { n: 4, ms: 15.36, pid: '937986->946178', ep: '7->9' },
+      { n: 5, ms: 10.73, pid: '946178->946194', ep: '9->11' },
+      { n: 6, ms: 14.97, pid: '946194->954370', ep: '11->13' },
+      { n: 7, ms: 14.66, pid: '954370->958466', ep: '13->15' },
+      { n: 8, ms: 15.93, pid: '958466->962562', ep: '15->17' },
+      { n: 9, ms: 12.84, pid: '962562->966658', ep: '17->19' },
+      { n: 10, ms: 11.95, pid: '966658->970754', ep: '19->21' },
+      { n: 11, ms: 11.18, pid: '970754->974850', ep: '21->23' },
+      { n: 12, ms: 18.07, pid: '974850->978946', ep: '23->25' },
+      { n: 13, ms: 14.62, pid: '978946->978962', ep: '25->27' },
+      { n: 14, ms: 13.30, pid: '978962->983042', ep: '27->29' },
+      { n: 15, ms: 16.29, pid: '983042->991234', ep: '29->31' },
+      { n: 16, ms: 22.79, pid: '991234->991250', ep: '31->33' },
+      { n: 17, ms: 14.50, pid: '991250->999426', ep: '33->35' },
+      { n: 18, ms: 13.50, pid: '999426->1003522', ep: '35->37' },
+      { n: 19, ms: 20.21, pid: '1003522->1007618', ep: '37->39' },
+      { n: 20, ms: 13.50, pid: '1007618->1011714', ep: '39->41' },
+      { n: 21, ms: 15.92, pid: '1011714->1015810', ep: '41->43' },
+      { n: 22, ms: 29.99, pid: '1015810->1015826', ep: '43->45' },
+      { n: 23, ms: 14.26, pid: '1015826->1024002', ep: '45->47' },
+      { n: 24, ms: 14.82, pid: '1024002->1028098', ep: '47->49' },
+      { n: 25, ms: 17.43, pid: '1028098->1028114', ep: '49->51' },
+      { n: 26, ms: 15.34, pid: '1028114->1036290', ep: '51->53' },
+      { n: 27, ms: 20.18, pid: '1036290->1036306', ep: '53->55' },
+      { n: 28, ms: 34.09, pid: '1036306->1040386', ep: '55->57' },
+      { n: 29, ms: 14.30, pid: '1040386->1044498', ep: '57->59' },
+      { n: 30, ms: 17.10, pid: '1044498->1048578', ep: '59->61' },
     ];
     (function renderCampaignChart() {
       const svg = document.getElementById('sigsegv-svg');
@@ -1677,7 +1695,7 @@ file build-qnx-aarch64le/cits-*</pre>
         if (txt !== undefined) node.textContent = txt;
         return node;
       };
-      const maxVal = 35, baseY = 198, topY = 34, chartH = baseY - topY;
+      const maxVal = 38, baseY = 198, topY = 34, chartH = baseY - topY;
       const yOf = (ms) => baseY - (ms / maxVal) * chartH;
 
       for (const gv of [0, 10, 20, 30]) {
@@ -1688,14 +1706,14 @@ file build-qnx-aarch64le/cits-*</pre>
 
       const tip = document.getElementById('chart-tip');
       CAMPAIGN_TRIALS.forEach((tr, i) => {
-        const bw = 24, gap = 10.2;
-        const bx = 72 + i * (bw + gap);
+        const bw = 16.5, gap = 6.2;
+        const bx = 70 + i * (bw + gap);
         const by = yOf(tr.ms);
         const bh = baseY - by;
-        const fill = tr.ms <= 16.5 ? '#004B8D' : '#4a83b8';
+        const fill = tr.ms <= 15.2 ? '#004B8D' : '#4a83b8';
         const rect = el('rect', { x: bx, y: by, width: bw, height: bh, rx: 2, fill, opacity: 0.9, class: 'bar-rect', 'data-trial': tr.n });
         const show = () => {
-          tip.textContent = `Trial #${String(tr.n).padStart(2, '0')}/20 | SIGSEGV recovery ${tr.ms.toFixed(2)} ms | PID ${tr.pid} | Epoch ${tr.ep} | BRAKE_ADVISORY held | 0 missed deadlines`;
+          tip.textContent = `Trial #${String(tr.n).padStart(2, '0')}/30 | SIGSEGV recovery ${tr.ms.toFixed(2)} ms | PID ${tr.pid} | Epoch ${tr.ep} | BRAKE_ADVISORY held | 0 false CLEAR`;
         };
         rect.addEventListener('mouseenter', show);
         rect.addEventListener('click', show);
@@ -1705,9 +1723,9 @@ file build-qnx-aarch64le/cits-*</pre>
         }
       });
 
-      const medY = yOf(16.44);
+      const medY = yOf(15.16);
       svg.appendChild(el('line', { x1: 62, y1: medY, x2: 752, y2: medY, stroke: '#046C4E', 'stroke-width': 2, 'stroke-dasharray': '6 4' }));
-      svg.appendChild(el('text', { x: 752, y: 18, 'text-anchor': 'end', fill: '#046C4E', 'font-family': 'IBM Plex Mono, monospace', 'font-size': 15, 'font-weight': 600 }, 'Median 16.44 ms · 0 missed deadlines / 13,671 ticks'));
+      svg.appendChild(el('text', { x: 752, y: 18, 'text-anchor': 'end', fill: '#046C4E', 'font-family': 'IBM Plex Mono, monospace', 'font-size': 15, 'font-weight': 600 }, 'Median 15.16 ms · 200/200 faults survived · 0 false CLEAR'));
     })();
 
     // Knowledge Checks

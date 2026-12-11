@@ -65,7 +65,8 @@ Result<ipc::CitsEventEnvelope> validate_envelope(
     if (!is_valid_sig_status(env.sig_status)) {
         return Result<ipc::CitsEventEnvelope>::err(Err::InvalidSignature);
     }
-    if (env.sig_status == static_cast<std::uint8_t>(ipc::SigStatus::Invalid)) {
+    if (env.sig_status == static_cast<std::uint8_t>(ipc::SigStatus::Invalid) ||
+        env.sig_status == static_cast<std::uint8_t>(ipc::SigStatus::UnknownCert)) {
         return Result<ipc::CitsEventEnvelope>::err(Err::InvalidSignature);
     }
 

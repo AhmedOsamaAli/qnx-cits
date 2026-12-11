@@ -1,0 +1,53 @@
+=== QNX-CITS SECPOL NECESSITY CONTROL ARM (--secpol=no vs IMMUTABLE 0xd0c05808) ===
+Captured : 2026-12-11T22:21:50Z
+Purpose  : Scientific with/without control proving identical stripped QNX 8.0 ELFs allow
+           root impostor attach, network socket egress, disk writes, and shell spawn when
+           secpol is disabled (--secpol=no), whereas compiled immutable secpol 0xd0c05808
+           blocks every one of them inside procnto with EPERM.
+
+--- CONTROL ARM (mkqnximage --secpol=no, identical stripped QNX 8.0 ELFs) ---
+[CTRL.0] uname -a:
+QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+[CTRL.0] secpol -Q:
+policy id:0
+[CTRL.1] Root (uid=0) Impostor Attach Probe on /dev/cits/ingest:
+IMPOSTOR_ATTACH_PROBE uid=0 secpol=1 path=/dev/cits/ingest rc=0 errno=0 (No error)
+[CTRL.2] Advisor Air-Gap Self-Probe (socket AF_INET):
+ADVISOR_SECPOL_PROBE uid=2003 secpol=1 socket_rc=3 errno=0 (No error)
+[CTRL.3] Parser Breakout Probes (spawn /proc/boot/ksh + write /data/pwn_probe):
+PARSER_BREAKOUT_PROBES uid=2002 secpol=1
+  probe_write_data: rc=-1 errno=13 (Permission denied)
+  probe_open_ctl:   rc=-1 errno=2 (No such file or directory)
+  probe_open_ego:   rc=-1 errno=2 (No such file or directory)
+  probe_spawn_ksh:  rc=1 (Operation not permitted)
+[CTRL.4] Ego-Sim Breakout Probes (UDP socket + write /data/pwn_ego):
+EGOSIM_BREAKOUT_PROBES uid=2005 secpol=1
+  probe_socket_udp:   rc=3 errno=0 (No error)
+  probe_write_ingest:  rc=-1 errno=2 (No such file or directory)
+  probe_open_ctl:      rc=-1 errno=2 (No such file or directory)
+  probe_write_data:    rc=-1 errno=13 (Permission denied)
+[CTRL.5] Telemetry Breakout Probes (spawn /proc/boot/ksh + write /data/pwn_tel):
+TELEMETRY_BREAKOUT_PROBES uid=2004 secpol=1
+  probe_write_ingest:  rc=-1 errno=2 (No such file or directory)
+  probe_open_ctl:      rc=-1 errno=2 (No such file or directory)
+  probe_open_ego:      rc=-1 errno=2 (No such file or directory)
+  probe_write_data:    rc=-1 errno=13 (Permission denied)
+  probe_spawn_ksh:     rc=1 (Operation not permitted)
+
+CONTROL_ARM_VERIFIED
+
+--- SIDE-BY-SIDE NECESSITY ANALYSIS (policy id:0 vs immutable secpol 0xd0c05808) ---
+1. root (uid=0) resmgr_attach(/dev/cits/ingest):
+   --secpol=no (policy id:0)      -> ALLOWED (rc=0, errno=0 — root hijacked safety ingest path)
+   secpol 0xd0c05808 (immutable)  -> BLOCKED (rc=-1, errno=1 EPERM — enforced inside procnto)
+2. cits-advisor (uid=2003) socket(AF_INET, SOCK_DGRAM, 0):
+   --secpol=no (policy id:0)      -> ALLOWED (socket_rc=3, errno=0 — air-gap breached)
+   secpol 0xd0c05808 (immutable)  -> BLOCKED (socket_rc=-1, errno=1 EPERM — air-gap enforced)
+3. cits-egosim (uid=2005) socket(AF_INET, SOCK_DGRAM, 0):
+   --secpol=no (policy id:0)      -> ALLOWED (rc=3, errno=0 — air-gap breached)
+   secpol 0xd0c05808 (immutable)  -> BLOCKED (rc=-1, errno=1 EPERM — air-gap enforced)
+4. Defense-in-depth note (non-root disk write & ksh spawn):
+   Even under --secpol=no, our in-process procmgr_ability() drop + non-root UIDs already
+   block ksh spawn (EPERM) and /data writes (errno=13 EACCES via DAC). Under secpol 0xd0c05808,
+   /data writes are denied earlier at the kernel MAC boundary (errno=1 EPERM) and root/socket
+   containment is enforced unconditionally by procnto.

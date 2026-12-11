@@ -35,6 +35,11 @@ namespace {
     return cause == ipc::etsi_cause::kAccident || cause == ipc::etsi_cause::kVehicleBreakdown;
 }
 
+[[nodiscard]] bool is_urgent_denm(std::uint8_t cause, std::uint8_t sub_cause) noexcept {
+    return is_braking_denm(cause, sub_cause) ||
+           cause == ipc::etsi_cause::kEmergencyVehicle;
+}
+
 } // namespace
 
 AdvisorEngine::AdvisorEngine(std::uint32_t advisor_generation) noexcept
@@ -79,31 +84,48 @@ Result<bool> AdvisorEngine::on_ingest(std::span<const std::byte> raw_bytes,
         return Result<bool>::err(Err::StaleEpoch);
     }
 
-    // Peek kind cheaply via offsetof() so ParserHeartbeat has its own reserved slot and
-    // can NEVER be starved into a false 250ms hang kill by a UDP data flood!
-    const bool is_hb = (raw_bytes.size() == sizeof(ipc::CitsEventEnvelope)) &&
-                       (static_cast<std::uint8_t>(raw_bytes[offsetof(ipc::CitsEventEnvelope, kind)]) ==
-                        static_cast<std::uint8_t>(ipc::MsgKind::ParserHeartbeat));
-    if (!is_hb) {
-        if (ingests_this_tick_ >= kMaxIngestsPerTick) {
+    // Peek kind cheaply via offsetof() so a genuine ParserHeartbeat has its own non-starvable
+    // slot while malformed/rejected frames are capped at kMaxValidationAttemptsPerTick (64)
+    // without consuming the 16 accepted state-mutation slots per 20 ms tick.
+    const bool looks_like_hb =
+        (raw_bytes.size() == sizeof(ipc::CitsEventEnvelope)) &&
+        (static_cast<std::uint8_t>(raw_bytes[offsetof(ipc::CitsEventEnvelope, kind)]) ==
+         static_cast<std::uint8_t>(ipc::MsgKind::ParserHeartbeat));
+
+    if (!looks_like_hb) {
+        if (attempts_this_tick_ >= kMaxValidationAttemptsPerTick) {
             ++metrics_.ingest_rate_limited;
             return Result<bool>::err(Err::RateLimited);
         }
-        ++ingests_this_tick_;
+        ++attempts_this_tick_;
     }
 
     const auto parsed = plausibility::validate_envelope(raw_bytes, active_epoch_, now_mono_ns);
     if (!parsed) {
+        if (looks_like_hb) {
+            // Spoofed/corrupted heartbeat-tagged packet counts against attempt budget.
+            ++attempts_this_tick_;
+        }
         record_reject(parsed.error());
         return Result<bool>::err(parsed.error());
     }
 
     const ipc::CitsEventEnvelope& env = parsed.value();
+    const auto kind = static_cast<ipc::MsgKind>(env.kind);
+    if (kind != ipc::MsgKind::ParserHeartbeat && ingests_this_tick_ >= kMaxIngestsPerTick) {
+        ++metrics_.ingest_rate_limited;
+        return Result<bool>::err(Err::RateLimited);
+    }
+
     if (env.seq_no <= last_parser_seq_) {
         ++metrics_.rejected_stale;
         return Result<bool>::err(Err::StaleMessage);
     }
     last_parser_seq_ = env.seq_no;
+
+    if (kind != ipc::MsgKind::ParserHeartbeat) {
+        ++ingests_this_tick_;
+    }
 
     if (!parser_seen_in_epoch_ && fault_started_ns_ != 0ULL && now_mono_ns >= fault_started_ns_) {
         metrics_.last_recovery_us = (now_mono_ns - fault_started_ns_) / 1000ULL;
@@ -116,7 +138,6 @@ Result<bool> AdvisorEngine::on_ingest(std::span<const std::byte> raw_bytes,
     snap_.parser_hung_request = false;
     ++metrics_.ingest_accepted;
 
-    const auto kind = static_cast<ipc::MsgKind>(env.kind);
     if (kind == ipc::MsgKind::CamEvent) {
         upsert_cam(env);
     } else if (kind == ipc::MsgKind::DenmEvent) {
@@ -228,6 +249,7 @@ void AdvisorEngine::on_tick_50hz(std::uint64_t now_mono_ns,
                                  std::uint64_t tick_jitter_us) noexcept {
     ++metrics_.tick_count;
     ingests_this_tick_ = 0U;
+    attempts_this_tick_ = 0U;
     if (tick_jitter_us > metrics_.max_tick_jitter_us) {
         metrics_.max_tick_jitter_us = tick_jitter_us;
     }
@@ -285,6 +307,21 @@ void AdvisorEngine::upsert_cam(const ipc::CitsEventEnvelope& env) noexcept {
                                                        env.gen_delta_time_ms)) {
                 ++metrics_.rejected_stale;
                 return;
+            }
+            // Reject impossible-velocity GPS teleportation spoofs on an existing StationID.
+            if (env.rx_mono_ns >= st.last_rx_mono_ns) {
+                const double dt_s =
+                    static_cast<double>(env.rx_mono_ns - st.last_rx_mono_ns) * 1e-9;
+                if (dt_s <= 2.0) {
+                    const double jump_m = kinematics::haversine_meters(
+                        st.latitude_1e7, st.longitude_1e7,
+                        env.latitude_1e7, env.longitude_1e7);
+                    const double max_plausible_m = std::max(35.0, (110.0 * dt_s) + 25.0);
+                    if (jump_m > max_plausible_m) {
+                        ++metrics_.rejected_bounds;
+                        return;
+                    }
+                }
             }
             st.etsi_station_type = env.etsi_station_type;
             st.special_role = env.special_vehicle_role;
@@ -385,15 +422,35 @@ void AdvisorEngine::upsert_denm(const ipc::CitsEventEnvelope& env,
     }
 
     if (existing_idx < hazards_.size() &&
-        env.etsi_ref_time_ms != 0ULL &&
         hazards_[existing_idx].etsi_ref_time_ms != 0ULL &&
-        env.etsi_ref_time_ms < hazards_[existing_idx].etsi_ref_time_ms) {
+        (env.etsi_ref_time_ms == 0ULL ||
+         env.etsi_ref_time_ms < hazards_[existing_idx].etsi_ref_time_ms)) {
         ++metrics_.rejected_stale;
         return;
     }
 
     const auto term = static_cast<ipc::DenmTermination>(env.denm_termination);
     if (term == ipc::DenmTermination::Cancellation || term == ipc::DenmTermination::Negation) {
+        // ETSI EN 302 637-3 origin-ownership rule:
+        //  - Cancellation MUST come from originatingStationID (station_id == denm_origin_station_id).
+        //  - Unauthenticated 3rd-party Negation must not clear an active urgent hazard.
+        const bool is_origin_sender = (env.station_id == env.denm_origin_station_id);
+        if (term == ipc::DenmTermination::Cancellation && !is_origin_sender) {
+            ++metrics_.rejected_other;
+            return;
+        }
+        if (term == ipc::DenmTermination::Negation && !is_origin_sender &&
+            env.sig_status == static_cast<std::uint8_t>(ipc::SigStatus::UnsignedTestProfile)) {
+            const bool urgent_target =
+                (existing_idx < hazards_.size() &&
+                 is_urgent_denm(hazards_[existing_idx].cause_code, hazards_[existing_idx].sub_cause)) ||
+                is_urgent_denm(env.denm_cause_code, env.denm_sub_cause);
+            if (urgent_target) {
+                ++metrics_.rejected_other;
+                return;
+            }
+        }
+
         if (existing_idx < hazards_.size()) {
             hazards_.swap_erase(existing_idx);
             ++metrics_.hazards_cancelled;
@@ -417,7 +474,16 @@ void AdvisorEngine::upsert_denm(const ipc::CitsEventEnvelope& env,
         }
         if (!updated) {
             if (cancelled_denms_.full()) {
-                cancelled_denms_.swap_erase(0U);
+                // Evict soonest-expiring tombstone (FIFO aging) rather than always slot 0.
+                std::size_t oldest_idx = 0U;
+                std::uint64_t min_exp = cancelled_denms_[0U].expires_mono_ns;
+                for (std::size_t i = 1U; i < cancelled_denms_.size(); ++i) {
+                    if (cancelled_denms_[i].expires_mono_ns < min_exp) {
+                        min_exp = cancelled_denms_[i].expires_mono_ns;
+                        oldest_idx = i;
+                    }
+                }
+                cancelled_denms_.swap_erase(oldest_idx);
             }
             (void)cancelled_denms_.push_back(tomb);
         }
@@ -487,16 +553,39 @@ void AdvisorEngine::upsert_denm(const ipc::CitsEventEnvelope& env,
         return;
     }
 
-    std::size_t victim = hazards_.size();
-    double farthest_m = -1.0;
+    // Severity-aware + proximity eviction: an urgent braking/emergency DENM ALWAYS evicts
+    // the farthest non-urgent DENM first so benign close-range floods can never lock out EEBL.
+    const bool incoming_urgent = is_urgent_denm(h.cause_code, h.sub_cause);
+    std::size_t non_urgent_victim = hazards_.size();
+    double farthest_non_urgent_m = -1.0;
+    std::size_t urgent_victim = hazards_.size();
+    double farthest_urgent_m = -1.0;
+
     for (std::size_t i = 0; i < hazards_.size(); ++i) {
-        if (hazards_[i].last_distance_m > farthest_m) {
-            farthest_m = hazards_[i].last_distance_m;
-            victim = i;
+        const double d = ego_valid_
+                             ? kinematics::haversine_meters(
+                                   ego_.latitude_1e7, ego_.longitude_1e7,
+                                   hazards_[i].latitude_1e7, hazards_[i].longitude_1e7)
+                             : hazards_[i].last_distance_m;
+        if (is_urgent_denm(hazards_[i].cause_code, hazards_[i].sub_cause)) {
+            if (d > farthest_urgent_m) {
+                farthest_urgent_m = d;
+                urgent_victim = i;
+            }
+        } else if (d > farthest_non_urgent_m) {
+            farthest_non_urgent_m = d;
+            non_urgent_victim = i;
         }
     }
-    if (victim < hazards_.size() && h.last_distance_m < farthest_m) {
-        hazards_[victim] = h;
+
+    if (incoming_urgent) {
+        if (non_urgent_victim < hazards_.size()) {
+            hazards_[non_urgent_victim] = h;
+        } else if (urgent_victim < hazards_.size() && h.last_distance_m < farthest_urgent_m) {
+            hazards_[urgent_victim] = h;
+        }
+    } else if (non_urgent_victim < hazards_.size() && h.last_distance_m < farthest_non_urgent_m) {
+        hazards_[non_urgent_victim] = h;
     }
 }
 

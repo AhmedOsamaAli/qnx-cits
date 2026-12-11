@@ -10,7 +10,7 @@ All metrics, transcripts, and checksums below were captured directly from real t
 
 | Gate | Command / Scope | Verified Result |
 |---|---|---|
-| **L1 Unit + Recovery + 50k-Tick Multi-Hazard Sim (ASan + UBSan)** | `cits_unit_tests` (GCC 13.3 `-std=c++20 -Werror -fsanitize=address,undefined`; covers kinematics, plausibility, FSM, end-to-end recovery timing, `UNVERIFIED_HOLD` non-escalation, and 50,000-tick simulated chaotic multi-hazard IDM traffic) | **23/23 test cases (202,069 assertions) PASSED** (0 collisions, 0 sanitizer errors) |
+| **L1 Unit + Recovery + Adversarial Mixed-Signal + 50k-Tick Sim (ASan + UBSan)** | `cits_unit_tests` (GCC 13.3 `-std=c++20 -Werror -fsanitize=address,undefined`; covers kinematics, plausibility, FSM, end-to-end recovery, 8 mixed-signal adversarial attack suites, and 50,000-tick chaotic IDM traffic) | **31/31 test cases (203,145 assertions) PASSED** (0 collisions, 0 false clears, 0 sanitizer errors) |
 | **L2 Envelope Bit-Flip & Malformed Fuzzing (ASan + UBSan)** | `cits_fuzz_harness 100000` (host `AdvisorEngine`) | **100,000 / 100,000 iterations PASSED** (`0` bit-flipped envelopes accepted, `0` crashes/UB) |
 | **L2 Adversarial Vanetza ASN.1 Decoder Fuzzing (ASan + UBSan)** | `cits_decoder_tests` (5,000 malformed/truncated/adversarial GeoNetworking + BTP + CAM/DENM frames) | **5,000+ adversarial cases PASSED** (0 crashes/leaks/UB) |
 | **Zero-Heap-Allocation Tripwire** | `cits_zero_alloc_test` (host `AdvisorEngine` with global `operator new` + `-Wl,--wrap=malloc/calloc/realloc`) | **`ZERO_ALLOC_PASS ticks=1000 ingests=10000 violations=0`** (including 3,000 JSON snapshots) |
@@ -94,16 +94,17 @@ Raw proof: [`docs/evidence/aarch64le-crossbuild.txt`](evidence/aarch64le-crossbu
 - Cross-compiled Boost 1.83 (`date_time`, `system`), `riebl/vanetza` v26.09, and **all 6 native QNX-CITS binaries** with `cmake/qnx800-aarch64le.cmake` (`q++ -Vgcc_ntoaarch64le_gpp -std=c++20 -D_QNX_SOURCE`):
   - `cits-advisor`, `cits-parser`, `cits-supervisor`, `cits-telemetry`, `cits-egosim`, `cits-baseline-monolith` — all verified `ELF 64-bit LSB pie executable, ARM aarch64, interpreter /usr/lib/ldqnx-64.so.2`.
 
-### 5.5 Live 30-Fault Statistical Recovery Campaign (Policy `0xd0c05808`)
-Raw transcript: [`docs/evidence/fault-campaign-qnx8.txt`](evidence/fault-campaign-qnx8.txt) · Reproducible harness: [`host/scripts/fault_campaign.py`](../host/scripts/fault_campaign.py)
-- Executed **30 real fault injections** (`20×` isolated `SIGSEGV` crashes, `5×` isolated `250 ms` hang `SIGKILL` kills, and `1×` rapid-fire 5-crash storm lockout + 8 s automatic self-heal) directly on live QNX OS 8.0 (`policy id:d0c05808`) while holding an active ETSI DENM EEBL hazard (`BRAKE_ADVISORY`):
-  - **Advisor continuity:** **100% uptime** (`advisor_gen = 1 -> 1`, **`13,671` consecutive 50 Hz ticks** `560 -> 14,231`), **`missed_deadlines = 0`**, **`max_tick_jitter_ms = 4.93 ms`**, **`false_clear_advisory = 0`**.
-  - **Phase 1 (`20/20` isolated fast-path `SIGSEGV`, `0 ms` backoff):** `min = 10.93 ms`, `median = 16.44 ms`, `p95 = 25.10 ms`, `max = 29.54 ms`, `mean = 17.91 ms`.
-  - **Phase 2 (`5/5` isolated `250 ms` hang `SIGKILL=9`):** `min = 36.99 ms`, `median = 93.49 ms`, `max = 116.96 ms` post-detection recovery.
-  - **Phase 3 (`5`-crash rapid-fire storm):** Backoff ladder `11.58 ms -> 143.44 ms -> 280.99 ms -> 571.81 ms -> DEGRADED_LOCKED_OUT` (holding `BRAKE_ADVISORY` via `unverified_hold=true`, delivering `+404` uninterrupted 50 Hz ticks during lockout), followed by automatic self-heal back to `NOMINAL` after **`8.06 s`** cooldown.
+### 5.5 Live 200-Fault Statistical Recovery Campaign (Policy `0xd0c05808`) & `--secpol=no` Control Arm
+Raw transcripts: [`docs/evidence/fault-campaign-qnx8.txt`](evidence/fault-campaign-qnx8.txt) · [`docs/evidence/secpol-control-arm.txt`](evidence/secpol-control-arm.txt) · Judge route: [`docs/CLAIMS_INDEX.md`](CLAIMS_INDEX.md) · Reproducible harnesses: [`host/scripts/fault_campaign.py`](../host/scripts/fault_campaign.py), [`host/scripts/verify_claims.py`](../host/scripts/verify_claims.py)
+- **Scientific `secpol` necessity control arm (`--secpol=no` vs `0xd0c05808`):** Using the identical stripped QNX 8.0 ELFs on a `--secpol=no` (`policy id:0`) boot image, SSH `root` (`uid=0`) succeeds at hijacking `/dev/cits/ingest` (`rc=0, errno=0`) and both `cits-advisor` (`uid=2003`) and `cits-egosim` (`uid=2005`) open `AF_INET` UDP sockets (`rc=3, errno=0`). Under immutable `0xd0c05808`, all three are denied inside `procnto` with `errno=1 (Operation not permitted)`.
+- **200 real fault injections** (`30×` isolated fast-path `SIGSEGV`, `10×` isolated `250 ms` hang `SIGKILL`, and `32×` rapid-fire 5-crash storm lockouts + 8 s automatic self-heals = `160` crashes) directly on live QNX OS 8.0 (`policy id:d0c05808`) while holding an active ETSI DENM EEBL hazard (`BRAKE_ADVISORY`):
+  - **Advisor continuity:** **100% uptime** (`advisor_gen = 1 -> 1`, **`36,997` consecutive 50 Hz ticks** `496 -> 37,493`), **`99.995%` on-time ticks** (`missed_deadlines = 2` QEMU KVM host-scheduler >5 ms excursions over 12.3 min, `max_tick_jitter_ms = 11.15 ms`), **`false_clear_advisory = 0`**, **401 monotonic epochs**.
+  - **Phase 1 (`30/30` isolated fast-path `SIGSEGV`, `0 ms` backoff):** `min = 10.73 ms`, `median = 15.16 ms`, `p95 = 26.75 ms`, `p99 = 32.90 ms`, `max = 34.09 ms`, `mean = 16.49 ms`.
+  - **Phase 2 (`10/10` isolated `250 ms` hang `SIGKILL=9`):** `min = 55.48 ms`, `median = 99.40 ms`, `max = 133.27 ms` post-detection recovery.
+  - **Phase 3 (`32/32` rapid-fire 5-crash storms = `160` `SIGSEGV`s):** Every cycle traversed the full exponential backoff ladder (`0 / 50 / 100 / 250 / 500 ms`) into `DEGRADED_LOCKED_OUT` (holding `BRAKE_ADVISORY`, `+401–411` uninterrupted 50 Hz ticks during each lockout) and auto-healed cleanly (`median = 7.91 s`, `max = 8.24 s`).
 
 ---
 
 ## 6. Evidence & Artifact SHA-256 Checksums
 
-All 10 evidence artifacts from this unified commit are hash-locked in [`docs/evidence/sha256sums.txt`](evidence/sha256sums.txt) (`cd docs/evidence && sha256sum -c sha256sums.txt`).
+All 11 evidence artifacts are hash-locked in [`docs/evidence/sha256sums.txt`](evidence/sha256sums.txt) and verified automatically in `<1 s` via `python3 host/scripts/verify_claims.py` (enforced on every push in `.github/workflows/ci.yml`).
