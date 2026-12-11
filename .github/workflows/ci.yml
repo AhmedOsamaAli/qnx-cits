@@ -83,6 +83,10 @@ jobs:
         run: |
           python3 -m unittest discover -s tests/host -v
 
+      - name: Run Web 3D Simulator 5,000-action physics, smoothness & asset-sync regression suite
+        run: |
+          node tests/web/test_demo_regression.mjs
+
       - name: Verify SHA-256 checksums of all QNX 8.0 evidence artifacts
         run: |
           cd docs/evidence && sha256sum -c sha256sums.txt

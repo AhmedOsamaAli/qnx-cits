@@ -9,11 +9,73 @@ import { ContinuousAutobahnSim } from './traffic-sim.js';
 
 const $ = (id) => document.getElementById(id);
 
-const road = new Road3DRenderer($('road-canvas'), $('callout-layer'));
-const scope = new HeartbeatScope($('scope-canvas'));
+// Cached DOM handles + dirty-checked patcher (eliminates redundant DOM writes & style recalcs!)
+const dom = {
+  roadCanvas: $('road-canvas'),
+  calloutLayer: $('callout-layer'),
+  scopeCanvas: $('scope-canvas'),
+  btnLab: $('btn-view-lab'),
+  btnCockpit: $('btn-view-cockpit'),
+  btnTour: $('btn-autotour'),
+  cmdStatus: $('cmd-status'),
+  policyLabel: $('policy-label'),
+  jitterLabel: $('jitter-label'),
+  hudSpeed: $('hud-speed-val'),
+  hudStop: $('hud-stop-val'),
+  hudDist: $('hud-dist'),
+  hudTtc: $('hud-ttc'),
+  hudClosing: $('hud-closing'),
+  hudPeers: $('hud-peers'),
+  hudAlert: $('hud-alert'),
+  hudGlyph: $('hud-alert-glyph'),
+  hudKicker: $('hud-alert-kicker'),
+  hudAge: $('hud-alert-age'),
+  hudTitle: $('hud-alert-title'),
+  hudSub: $('hud-alert-sub'),
+  svgParserMeta: $('svg-parser-meta'),
+  svgParserPid: $('svg-parser-pid'),
+  svgAdvisorTick: $('svg-advisor-tick'),
+  svgSupStat: $('svg-sup-stat'),
+  boxMonolith: $('box-monolith'),
+  svgMonoStat: $('svg-mono-stat'),
+  scopeQnx: $('scope-qnx-readout'),
+  scopeMono: $('scope-mono-readout'),
+  metricsStrip: $('metrics-strip'),
+  traceList: $('trace-list'),
+  secpolList: $('secpol-list'),
+  slog2View: $('slog2-view'),
+  ipcDot: $('ipc-packet-dot'),
+  scnBtns: [...document.querySelectorAll('button[data-scn]')],
+  camBtns: [...document.querySelectorAll('.cseg[data-cam]')],
+  tabBtns: [...document.querySelectorAll('.itab')],
+  tabBodies: [...document.querySelectorAll('.itab-body')],
+};
+
+const _cache = new Map();
+function setText(key, el, val) {
+  if (!el) return;
+  const s = String(val);
+  if (_cache.get(key) === s) return;
+  _cache.set(key, s);
+  el.textContent = s;
+}
+function setClass(key, el, cls) {
+  if (!el || _cache.get(key) === cls) return;
+  _cache.set(key, cls);
+  el.className = cls;
+}
+function setAttr(key, el, attr, val) {
+  if (!el || _cache.get(key) === val) return;
+  _cache.set(key, val);
+  el.setAttribute(attr, val);
+}
+
+const road = new Road3DRenderer(dom.roadCanvas, dom.calloutLayer);
+const scope = new HeartbeatScope(dom.scopeCanvas);
 const sim = new ContinuousAutobahnSim();
 window.__qnxSim = sim;
 window.__qnxRoad = road;
+window.__qnxScope = scope;
 
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const ALLOWED_SEV = new Set(['ok', 'info', 'warn', 'danger']);
@@ -61,12 +123,12 @@ function syncUrlState(scnKey, camMode) {
 }
 
 function syncCamButtons(mode) {
-  document.querySelectorAll('.cseg[data-cam]').forEach((b) => {
+  dom.camBtns.forEach((b) => {
     b.classList.toggle('active', b.dataset.cam === mode);
   });
 }
 road.onCamModeChange = syncCamButtons;
-document.querySelectorAll('.cseg[data-cam]').forEach((b) => {
+dom.camBtns.forEach((b) => {
   b.addEventListener('click', () => {
     road.setCameraMode(b.dataset.cam);
     syncUrlState(null, b.dataset.cam);
@@ -76,17 +138,17 @@ document.querySelectorAll('.cseg[data-cam]').forEach((b) => {
 function setViewMode(cockpit) {
   document.body.classList.toggle('mode-cockpit', cockpit);
   document.body.classList.toggle('mode-lab', !cockpit);
-  $('btn-view-cockpit').classList.toggle('active', cockpit);
-  $('btn-view-lab').classList.toggle('active', !cockpit);
+  dom.btnCockpit.classList.toggle('active', cockpit);
+  dom.btnLab.classList.toggle('active', !cockpit);
   requestAnimationFrame(() => window.dispatchEvent(new Event('resize')));
 }
-$('btn-view-lab').addEventListener('click', () => setViewMode(false));
-$('btn-view-cockpit').addEventListener('click', () => setViewMode(true));
+dom.btnLab.addEventListener('click', () => setViewMode(false));
+dom.btnCockpit.addEventListener('click', () => setViewMode(true));
 
-document.querySelectorAll('.itab').forEach((btn) => {
+dom.tabBtns.forEach((btn) => {
   btn.addEventListener('click', () => {
-    document.querySelectorAll('.itab').forEach((b) => b.classList.remove('active'));
-    document.querySelectorAll('.itab-body').forEach((p) => p.classList.remove('active'));
+    dom.tabBtns.forEach((b) => b.classList.remove('active'));
+    dom.tabBodies.forEach((p) => p.classList.remove('active'));
     btn.classList.add('active');
     $(`itab-${btn.dataset.tab}`).classList.add('active');
   });
@@ -171,96 +233,89 @@ function triggerScenario(key, updateUrl = true) {
 }
 
 function updateHud(st) {
-  const active = new Set(sim.activeKeys());
-  document.querySelectorAll('button[data-scn]').forEach((b) => {
-    b.classList.toggle('active-scn', active.has(b.dataset.scn));
-  });
-
-  const activeLabel = [...active].map((k) => k.toUpperCase()).join(' + ');
-  $('cmd-status').textContent = `${activeLabel} · ${sim.maneuver}`;
-
-  if ($('policy-label')) {
-    $('policy-label').textContent = `secpol 0x${(st.policy_id >>> 0).toString(16).padStart(8, '0')}`;
-  }
-  if ($('jitter-label')) {
-    const jMs = ((baseMetrics.max_tick_jitter_us || 0) / 1000).toFixed(2);
-    $('jitter-label').textContent = `50 Hz · jitter ${jMs}ms · miss ${baseMetrics.missed_deadlines || 0}`;
+  const activeArr = sim.activeKeys();
+  const active = new Set(activeArr);
+  for (let i = 0; i < dom.scnBtns.length; i++) {
+    const b = dom.scnBtns[i];
+    const on = active.has(b.dataset.scn);
+    const k = `btn_${b.dataset.scn}`;
+    if (_cache.get(k) !== on) {
+      _cache.set(k, on);
+      b.classList.toggle('active-scn', on);
+    }
   }
 
-  $('hud-speed-val').textContent = Math.round((st.ego_speed_cmps || 0) * 0.036);
-  $('hud-stop-val').textContent = `STOP ${(st.ego_stopping_m || 0).toFixed(1)} m`;
+  setText('cmdStatus', dom.cmdStatus, `${activeArr.map((k) => k.toUpperCase()).join(' + ')} · ${sim.maneuver}`);
+  setText('policy', dom.policyLabel, `secpol 0x${(st.policy_id >>> 0).toString(16).padStart(8, '0')}`);
+  setText('jitter', dom.jitterLabel, `50 Hz · jitter ${((baseMetrics.max_tick_jitter_us || 0) / 1000).toFixed(2)}ms · miss ${baseMetrics.missed_deadlines || 0}`);
+
+  setText('speed', dom.hudSpeed, Math.round((st.ego_speed_cmps || 0) * 0.036));
+  setText('stop', dom.hudStop, `STOP ${(st.ego_stopping_m || 0).toFixed(1)} m`);
   const hasTrigger = Boolean(st.trigger_station_id && st.trigger_distance_m !== null);
   const hasNearest = Boolean(st.nearest_station_id && st.nearest_distance_m !== null);
   const dispDist = hasTrigger ? st.trigger_distance_m : (hasNearest ? st.nearest_distance_m : null);
   const dispTtc = hasTrigger ? st.trigger_ttc_s : (hasNearest ? st.nearest_ttc_s : null);
   const dispClose = hasTrigger ? (st.trigger_closing_mps || 0) : (hasNearest ? (st.nearest_closing_mps || 0) : 0);
-  $('hud-dist').textContent = dispDist !== null && dispDist !== undefined ? `${dispDist.toFixed(1)} m` : '-- m';
-  $('hud-ttc').textContent = dispTtc !== null && dispTtc !== undefined ? `${dispTtc.toFixed(2)} s` : '-- s';
-  $('hud-closing').textContent = `${dispClose.toFixed(1)} m/s`;
-  $('hud-peers').textContent = `${st.stations_count} / 32`;
+  setText('dist', dom.hudDist, dispDist !== null && dispDist !== undefined ? `${dispDist.toFixed(1)} m` : '-- m');
+  setText('ttc', dom.hudTtc, dispTtc !== null && dispTtc !== undefined ? `${dispTtc.toFixed(2)} s` : '-- s');
+  setText('close', dom.hudClosing, `${dispClose.toFixed(1)} m/s`);
+  setText('peers', dom.hudPeers, `${st.stations_count} / 32`);
 
-  // Alert pill
-  const box = $('hud-alert');
-  box.className = 'hud-alert';
-  $('hud-alert-kicker').textContent = `${st.health} · EPOCH ${st.active_epoch}`;
-  $('hud-alert-age').textContent = `${st.data_age_ms} ms`;
+  setText('kicker', dom.hudKicker, `${st.health} · EPOCH ${st.active_epoch}`);
+  setText('age', dom.hudAge, `${st.data_age_ms} ms`);
   if (st.advisory === 'BRAKE_ADVISORY') {
-    box.classList.add('state-brake');
-    $('hud-alert-glyph').textContent = '!';
+    setClass('alertCls', dom.hudAlert, 'hud-alert state-brake');
+    setText('glyph', dom.hudGlyph, '!');
     const dTxt = st.trigger_distance_m !== null ? `${st.trigger_distance_m.toFixed(1)} m` : 'HOLD';
-    $('hud-alert-title').textContent = `BRAKE ADVISORY · ${dTxt}`;
+    setText('title', dom.hudTitle, `BRAKE ADVISORY · ${dTxt}`);
     const ttcTxt = st.trigger_ttc_s !== null ? st.trigger_ttc_s.toFixed(2) : '--';
-    $('hud-alert-sub').textContent = `${causeName(st.trigger_cause, st.trigger_sub_cause)} · Station #${st.trigger_station_id || 42007} · TTC ${ttcTxt} s`;
+    setText('sub', dom.hudSub, `${causeName(st.trigger_cause, st.trigger_sub_cause)} · Station #${st.trigger_station_id || 42007} · TTC ${ttcTxt} s`);
   } else if (st.advisory === 'EMERGENCY_VEHICLE') {
-    box.classList.add('state-amb');
-    $('hud-alert-glyph').textContent = '+';
+    setClass('alertCls', dom.hudAlert, 'hud-alert state-amb');
+    setText('glyph', dom.hudGlyph, '+');
     const dTxt = st.trigger_distance_m !== null ? `${st.trigger_distance_m.toFixed(1)} m` : 'HOLD';
-    $('hud-alert-title').textContent = `EMERGENCY VEHICLE · ${dTxt}`;
-    $('hud-alert-sub').textContent = `Closing ${(st.trigger_closing_mps || 0).toFixed(1)} m/s · Station #${st.trigger_station_id || 91101} · Yield lane`;
+    setText('title', dom.hudTitle, `EMERGENCY VEHICLE · ${dTxt}`);
+    setText('sub', dom.hudSub, `Closing ${(st.trigger_closing_mps || 0).toFixed(1)} m/s · Station #${st.trigger_station_id || 91101} · Yield lane`);
   } else if (st.advisory === 'ROADWORKS' || st.advisory === 'CAUTION') {
-    box.classList.add('state-warn');
-    $('hud-alert-glyph').textContent = '▲';
+    setClass('alertCls', dom.hudAlert, 'hud-alert state-warn');
+    setText('glyph', dom.hudGlyph, '▲');
     const dTxt = st.trigger_distance_m !== null ? `${st.trigger_distance_m.toFixed(1)} m` : 'HOLD';
-    $('hud-alert-title').textContent = `${st.advisory} · ${dTxt}`;
-    $('hud-alert-sub').textContent = `${causeName(st.trigger_cause, st.trigger_sub_cause)} · Station #${st.trigger_station_id || 43005} · ${sim.maneuver}`;
+    setText('title', dom.hudTitle, `${st.advisory} · ${dTxt}`);
+    setText('sub', dom.hudSub, `${causeName(st.trigger_cause, st.trigger_sub_cause)} · Station #${st.trigger_station_id || 43005} · ${sim.maneuver}`);
   } else if (st.advisory === 'CLEAR_NOMINAL') {
-    box.classList.add('state-clear');
-    $('hud-alert-glyph').textContent = '✓';
-    $('hud-alert-title').textContent = 'CORRIDOR CLEAR';
-    $('hud-alert-sub').textContent = 'QNX 8.0 4-process secpol stack nominal · 0 active hazards';
+    setClass('alertCls', dom.hudAlert, 'hud-alert state-clear');
+    setText('glyph', dom.hudGlyph, '✓');
+    setText('title', dom.hudTitle, 'CORRIDOR CLEAR');
+    setText('sub', dom.hudSub, 'QNX 8.0 4-process secpol stack nominal · 0 active hazards');
   } else {
-    box.classList.add('state-degraded');
-    $('hud-alert-glyph').textContent = '?';
-    $('hud-alert-title').textContent = `DEGRADED · ${st.health}`;
-    $('hud-alert-sub').textContent = 'Fail-conservative: never displays CLEAR without live parser';
+    setClass('alertCls', dom.hudAlert, 'hud-alert state-degraded');
+    setText('glyph', dom.hudGlyph, '?');
+    setText('title', dom.hudTitle, `DEGRADED · ${st.health}`);
+    setText('sub', dom.hudSub, 'Fail-conservative: never displays CLEAR without live parser');
   }
 
-  // Airlock SVG
-  $('svg-parser-meta').textContent = `uid 2002 | Ep ${st.active_epoch}`;
-  $('svg-parser-pid').textContent = st.parser_pid ? `PID ${st.parser_pid}` : 'RESPAWNING…';
-  $('svg-advisor-tick').textContent = `tick #${st.tick_count} · NO NET`;
-  $('svg-sup-stat').textContent = `${sim.parserCrashes} faults · ${(sim.lastRecoveryUs / 1000).toFixed(1)} ms`;
+  setText('pMeta', dom.svgParserMeta, `uid 2002 | Ep ${st.active_epoch}`);
+  setText('pPid', dom.svgParserPid, st.parser_pid ? `PID ${st.parser_pid}` : 'RESPAWNING…');
+  setText('aTick', dom.svgAdvisorTick, `tick #${st.tick_count} · NO NET`);
+  setText('sStat', dom.svgSupStat, `${sim.parserCrashes} faults · ${(sim.lastRecoveryUs / 1000).toFixed(1)} ms`);
   if (sim.monolithAlive) {
-    $('box-monolith').setAttribute('stroke', '#22c55e');
-    $('svg-mono-stat').setAttribute('fill', '#22c55e');
-    $('svg-mono-stat').textContent = `ALIVE · PID ${sim.monolithPid}`;
-    $('scope-mono-readout').textContent = `ALIVE · tick ${sim.monoTickCount}`;
+    setAttr('mBox', dom.boxMonolith, 'stroke', '#22c55e');
+    setAttr('mFill', dom.svgMonoStat, 'fill', '#22c55e');
+    setText('mStat', dom.svgMonoStat, `ALIVE · PID ${sim.monolithPid}`);
+    setText('scMono', dom.scopeMono, `ALIVE · tick ${sim.monoTickCount}`);
   } else {
-    $('box-monolith').setAttribute('stroke', '#ef4444');
-    $('svg-mono-stat').setAttribute('fill', '#ef4444');
-    $('svg-mono-stat').textContent = 'DEAD · SIGSEGV (139)';
-    $('scope-mono-readout').textContent = 'DEAD · 0 Hz (SIGSEGV)';
+    setAttr('mBox', dom.boxMonolith, 'stroke', '#ef4444');
+    setAttr('mFill', dom.svgMonoStat, 'fill', '#ef4444');
+    setText('mStat', dom.svgMonoStat, 'DEAD · SIGSEGV (139)');
+    setText('scMono', dom.scopeMono, 'DEAD · 0 Hz (SIGSEGV)');
   }
-  $('scope-qnx-readout').textContent = `50 HZ · ${st.health} · tick ${st.tick_count}`;
+  setText('scQnx', dom.scopeQnx, `50 HZ · ${st.health} · tick ${st.tick_count}`);
 
-  const ms = $('metrics-strip');
-  if (ms) {
-    const acc = baseMetrics.ingest_accepted + Math.floor(sim.simTimeS * 20);
-    ms.textContent =
-      `accepted=${acc}  rate_limited=${baseMetrics.ingest_rate_limited}  evicted=${baseMetrics.stations_evicted}\n` +
-      `rej_crc=${baseMetrics.rejected_crc}  rej_epoch=${baseMetrics.rejected_epoch}  rej_stale=${baseMetrics.rejected_stale}  rej_bounds=${baseMetrics.rejected_bounds}\n` +
-      `denm_cancelled=${baseMetrics.hazards_cancelled}  parser_crashes=${sim.parserCrashes}  last_sig=${sim.parserCrashes ? 11 : 0}`;
-  }
+  const acc = baseMetrics.ingest_accepted + Math.floor(sim.simTimeS * 20);
+  setText('mStrip', dom.metricsStrip,
+    `accepted=${acc}  rate_limited=${baseMetrics.ingest_rate_limited}  evicted=${baseMetrics.stations_evicted}\n` +
+    `rej_crc=${baseMetrics.rejected_crc}  rej_epoch=${baseMetrics.rejected_epoch}  rej_stale=${baseMetrics.rejected_stale}  rej_bounds=${baseMetrics.rejected_bounds}\n` +
+    `denm_cancelled=${baseMetrics.hazards_cancelled}  parser_crashes=${sim.parserCrashes}  last_sig=${sim.parserCrashes ? 11 : 0}`);
 }
 
 function stopTour() {
@@ -280,13 +335,13 @@ function toggleTour() {
   $('btn-autotour').textContent = '■ Stop Tour';
 }
 
-document.querySelectorAll('button[data-scn]').forEach((btn) => {
+dom.scnBtns.forEach((btn) => {
   btn.addEventListener('click', () => {
     stopTour();
     triggerScenario(btn.dataset.scn, true);
   });
 });
-$('btn-autotour').addEventListener('click', toggleTour);
+dom.btnTour.addEventListener('click', toggleTour);
 
 window.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
@@ -380,7 +435,7 @@ function animate(nowMs) {
   road.render(nowMs);
   scope.render(nowMs);
 
-  if (nowMs - lastHudMs >= 66) {
+  if (nowMs - lastHudMs >= 83) {
     lastHudMs = nowMs;
     updateHud(st);
   }
@@ -394,11 +449,10 @@ function animate(nowMs) {
     scope.pushTelemetry(qnxFrame, sim.monolithAlive, monoFrame);
   }
 
-  if (!reducedMotion.matches) {
+  if (!reducedMotion.matches && dom.ipcDot) {
     packetDotX += 0.9;
     if (packetDotX > 170) packetDotX = 132;
-    const dot = $('ipc-packet-dot');
-    if (dot) dot.setAttribute('cx', packetDotX.toFixed(1));
+    dom.ipcDot.setAttribute('cx', packetDotX.toFixed(1));
   }
   requestAnimationFrame(animate);
 }

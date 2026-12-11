@@ -128,6 +128,20 @@ export class ContinuousAutobahnSim {
     this.qnxTickCount = 4452;
     this.monoTickCount = 3783;
     this.lastEventText = 'Autobahn cruise nominal · QNX 8.0 4-process secpol stack online';
+
+    // Pre-allocated scratch buffers (ZERO per-frame object/array allocations in 60 Hz hot loop!)
+    this._allBuf = [];
+    this._carsBuf = Array.from({ length: 12 }, () => ({ id: 0, x: 0, z: 0, spd: 0, role: 0 }));
+    this._simFrame = { ego_east: 0, ego_speed: 25, ego_yaw: 0, maneuver: 'CRUISE_CENTER', cars: this._carsBuf, count: 0 };
+    this._stateBuf = {
+      advisory: 'CLEAR_NOMINAL', health: 'NOMINAL', unverified_hold: false,
+      active_epoch: 1, parser_pid: 372759, data_age_ms: 8, tick_count: 4452,
+      ego_valid: true, ego_speed_cmps: 2500, ego_stopping_m: 66.8,
+      trigger_station_id: 0, trigger_distance_m: null, trigger_ttc_s: null,
+      trigger_closing_mps: 0, trigger_cause: 0, trigger_sub_cause: 0,
+      nearest_station_id: 0, nearest_distance_m: null, nearest_ttc_s: null,
+      nearest_closing_mps: 0, stations_count: 2, policy_id: 0xd0c05808,
+    };
   }
 
   forEachActive(fn) {
@@ -474,30 +488,28 @@ export class ContinuousAutobahnSim {
     this.forEachActive(() => { activeCount++; });
     const stationsCount = this.sybilActiveS > 0 ? 32 : Math.min(32, activeCount);
 
-    return {
-      advisory,
-      health: inRecovery ? 'DEGRADED_RECOVERY' : 'NOMINAL',
-      unverified_hold: inRecovery,
-      active_epoch: this.activeEpoch,
-      parser_pid: inRecovery ? 0 : this.parserPid,
-      data_age_ms: inRecovery ? 18 : 8,
-      tick_count: this.qnxTickCount,
-      ego_valid: true,
-      ego_speed_cmps: Math.round(v * 100),
-      ego_stopping_m: stoppingM,
-      trigger_station_id: triggerId,
-      trigger_distance_m: triggerDist,
-      trigger_ttc_s: triggerTtc,
-      trigger_closing_mps: triggerClosing,
-      trigger_cause: triggerCause,
-      trigger_sub_cause: triggerSub,
-      nearest_station_id: nearestId,
-      nearest_distance_m: nearestDist < 9000 ? nearestDist : null,
-      nearest_ttc_s: null,
-      nearest_closing_mps: nearestClosing,
-      stations_count: stationsCount,
-      policy_id: 0xd0c05808,
-    };
+    const st = this._stateBuf;
+    st.advisory = advisory;
+    st.health = inRecovery ? 'DEGRADED_RECOVERY' : 'NOMINAL';
+    st.unverified_hold = inRecovery;
+    st.active_epoch = this.activeEpoch;
+    st.parser_pid = inRecovery ? 0 : this.parserPid;
+    st.data_age_ms = inRecovery ? 18 : 8;
+    st.tick_count = this.qnxTickCount;
+    st.ego_speed_cmps = Math.round(v * 100);
+    st.ego_stopping_m = stoppingM;
+    st.trigger_station_id = triggerId;
+    st.trigger_distance_m = triggerDist;
+    st.trigger_ttc_s = triggerTtc;
+    st.trigger_closing_mps = triggerClosing;
+    st.trigger_cause = triggerCause;
+    st.trigger_sub_cause = triggerSub;
+    st.nearest_station_id = nearestId;
+    st.nearest_distance_m = nearestDist < 9000 ? nearestDist : null;
+    st.nearest_ttc_s = null;
+    st.nearest_closing_mps = nearestClosing;
+    st.stations_count = stationsCount;
+    return st;
   }
 
   activeKeys() {
@@ -746,11 +758,12 @@ export class ContinuousAutobahnSim {
   }
 
   enforceNonPenetration() {
-    const all = [];
-    for (const r of this.roadworks) if (r.active) all.push(r);
+    const all = this._allBuf;
+    all.length = 0;
+    for (let i = 0; i < this.roadworks.length; i++) if (this.roadworks[i].active) all.push(this.roadworks[i]);
     if (this.eebl.active) all.push(this.eebl);
-    for (const a of this.ambulances) if (a.active) all.push(a);
-    for (const c of this.bg) if (c.active) all.push(c);
+    for (let i = 0; i < this.ambulances.length; i++) if (this.ambulances[i].active) all.push(this.ambulances[i]);
+    for (let i = 0; i < this.bg.length; i++) if (this.bg[i].active) all.push(this.bg[i]);
 
     for (let pass = 0; pass < 2; pass++) {
       for (const v of all) {
@@ -803,16 +816,22 @@ export class ContinuousAutobahnSim {
   }
 
   toSimFrame() {
-    const cars = [];
-    this.forEachActive((v) => {
-      cars.push({ id: v.id, x: v.eastX, z: v.relZ, spd: v.speedMps, role: v.role });
-    });
-    return {
-      ego_east: this.egoEastX,
-      ego_speed: this.egoSpeedMps,
-      ego_yaw: this.egoYawRad,
-      maneuver: this.maneuver,
-      cars,
+    const buf = this._carsBuf;
+    let n = 0;
+    const pushV = (v) => {
+      const slot = buf[n++];
+      slot.id = v.id; slot.x = v.eastX; slot.z = v.relZ; slot.spd = v.speedMps; slot.role = v.role;
     };
+    for (let i = 0; i < this.bg.length; i++) if (this.bg[i].active) pushV(this.bg[i]);
+    for (let i = 0; i < this.ambulances.length; i++) if (this.ambulances[i].active) pushV(this.ambulances[i]);
+    for (let i = 0; i < this.roadworks.length; i++) if (this.roadworks[i].active) pushV(this.roadworks[i]);
+    if (this.eebl.active) pushV(this.eebl);
+    const sf = this._simFrame;
+    sf.ego_east = this.egoEastX;
+    sf.ego_speed = this.egoSpeedMps;
+    sf.ego_yaw = this.egoYawRad;
+    sf.maneuver = this.maneuver;
+    sf.count = n;
+    return sf;
   }
 }

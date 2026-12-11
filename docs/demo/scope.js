@@ -11,8 +11,11 @@ export class HeartbeatScope {
     this.monoBuf = new Float32Array(this.maxSamples);
     this.qnxStateBuf = new Uint8Array(this.maxSamples);  // 0=dead, 1=ok, 2=degraded
     this.monoStateBuf = new Uint8Array(this.maxSamples); // 0=dead, 1=alive
+    this.head = 0; // O(1) ring buffer write cursor (zero copyWithin shifts!)
     this.markers = [];
     this.phase = 0;
+    this.deadTxt = 'FLATLINE · 0 Hz · SIGSEGV (EXIT 139)';
+    this.deadTxtWidth = 0;
 
     this.qnxAlive = false;
     this.monoAlive = false;
@@ -30,7 +33,7 @@ export class HeartbeatScope {
   }
 
   _resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
     const rect = this.canvas.getBoundingClientRect();
     if (rect.width < 10 || rect.height < 10) return;
     this.w = rect.width;
@@ -38,6 +41,8 @@ export class HeartbeatScope {
     this.canvas.width = Math.round(rect.width * dpr);
     this.canvas.height = Math.round(rect.height * dpr);
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.ctx.font = '700 10px ui-monospace, monospace';
+    this.deadTxtWidth = this.ctx.measureText(this.deadTxt).width;
   }
 
   pushTelemetry(qnxData, monoAlive, monoData) {
@@ -113,20 +118,17 @@ export class HeartbeatScope {
   }
 
   _stepSample() {
-    this.qnxBuf.copyWithin(0, 1);
-    this.monoBuf.copyWithin(0, 1);
-    this.qnxStateBuf.copyWithin(0, 1);
-    this.monoStateBuf.copyWithin(0, 1);
-
     this.phase = (this.phase + 0.045) % 1.0;
     const pVal = this._pulseShape(this.phase);
 
-    this.qnxBuf[this.maxSamples - 1] = this.qnxAlive ? pVal : 0.0;
-    this.monoBuf[this.maxSamples - 1] = this.monoAlive ? pVal : 0.0;
-    this.qnxStateBuf[this.maxSamples - 1] = !this.qnxAlive ? 0 : (this.qnxDegraded ? 2 : 1);
-    this.monoStateBuf[this.maxSamples - 1] = this.monoAlive ? 1 : 0;
+    const idx = this.head;
+    this.qnxBuf[idx] = this.qnxAlive ? pVal : 0.0;
+    this.monoBuf[idx] = this.monoAlive ? pVal : 0.0;
+    this.qnxStateBuf[idx] = !this.qnxAlive ? 0 : (this.qnxDegraded ? 2 : 1);
+    this.monoStateBuf[idx] = this.monoAlive ? 1 : 0;
+    this.head = (idx + 1) % this.maxSamples;
 
-    for (const m of this.markers) m.ageSamples += 1;
+    for (let i = 0; i < this.markers.length; i++) this.markers[i].ageSamples += 1;
     while (this.markers.length > 0 && this.markers[0].ageSamples > this.maxSamples) {
       this.markers.shift();
     }
@@ -149,62 +151,72 @@ export class HeartbeatScope {
 
     ctx.clearRect(0, 0, w, h);
 
-    // Subtle oscilloscope graticule grid
+    // Single batched path for the entire vertical graticule grid (1 stroke instead of ~30!)
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.045)';
     ctx.lineWidth = 1;
+    ctx.beginPath();
     for (let x = 0; x < w; x += 48) {
-      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
     }
+    ctx.stroke();
+
     ctx.strokeStyle = '#1f232b';
-    ctx.beginPath(); ctx.moveTo(0, half); ctx.lineTo(w, half); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(0, half);
+    ctx.lineTo(w, half);
+    ctx.stroke();
 
-    // Vertical fault / crash markers — strictly separated into CH1 (top) and CH2 (bottom) lanes!
-    for (const m of this.markers) {
-      const mx = w - (m.ageSamples / this.maxSamples) * w;
-      const y0 = m.channel === 1 ? 0 : half;
-      const y1 = m.channel === 1 ? half : h;
-      ctx.strokeStyle = m.color;
-      ctx.lineWidth = 1.2;
-      ctx.setLineDash([3, 3]);
-      ctx.beginPath(); ctx.moveTo(mx, y0); ctx.lineTo(mx, y1); ctx.stroke();
-      ctx.setLineDash([]);
-
+    // Vertical fault / crash markers (cached label widths -> zero per-frame measureText!)
+    if (this.markers.length > 0) {
       ctx.font = '700 9.5px ui-monospace, monospace';
-      const tw = ctx.measureText(m.label).width;
-      const lx = Math.max(4, Math.min(w - tw - 14, mx + 5));
-      const ly = m.channel === 1 ? 4 : half + 4;
-      ctx.fillStyle = 'rgba(8, 9, 12, 0.88)';
-      ctx.fillRect(lx - 3, ly, tw + 8, 14);
-      ctx.strokeStyle = m.color;
-      ctx.lineWidth = 0.8;
-      ctx.strokeRect(lx - 3, ly, tw + 8, 14);
-      ctx.fillStyle = m.color;
-      ctx.fillText(m.label, lx + 1, ly + 10.5);
+      for (let i = 0; i < this.markers.length; i++) {
+        const m = this.markers[i];
+        const mx = w - (m.ageSamples / this.maxSamples) * w;
+        const y0 = m.channel === 1 ? 0 : half;
+        const y1 = m.channel === 1 ? half : h;
+        ctx.strokeStyle = m.color;
+        ctx.lineWidth = 1.2;
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(mx, y0); ctx.lineTo(mx, y1); ctx.stroke();
+        ctx.setLineDash([]);
+
+        if (m.tw === undefined) m.tw = ctx.measureText(m.label).width;
+        const tw = m.tw;
+        const lx = Math.max(4, Math.min(w - tw - 14, mx + 5));
+        const ly = m.channel === 1 ? 4 : half + 4;
+        ctx.fillStyle = 'rgba(8, 9, 12, 0.88)';
+        ctx.fillRect(lx - 3, ly, tw + 8, 14);
+        ctx.strokeStyle = m.color;
+        ctx.lineWidth = 0.8;
+        ctx.strokeRect(lx - 3, ly, tw + 8, 14);
+        ctx.fillStyle = m.color;
+        ctx.fillText(m.label, lx + 1, ly + 10.5);
+      }
     }
 
-    // Channel 1: QNX-CITS (per-sample color so emerald pulses transition smoothly across faults)
     this._drawSegmentedTrace(this.qnxBuf, this.qnxStateBuf, half * 0.68, half * 0.44,
       { 0: '#52525b', 1: '#22c55e', 2: '#f59e0b' });
 
-    // Channel 2: Monolith Baseline (cyan heartbeats turn into crimson flatline right at SIGSEGV!)
     this._drawSegmentedTrace(this.monoBuf, this.monoStateBuf, half + half * 0.68, half * 0.44,
       { 0: '#ef4444', 1: '#38bdf8' });
 
     if (!this.monoAlive) {
-      const deadTxt = 'FLATLINE · 0 Hz · SIGSEGV (EXIT 139)';
-      ctx.font = '700 10px ui-monospace, monospace';
-      const tw = ctx.measureText(deadTxt).width;
+      const tw = this.deadTxtWidth || 180;
       const badgeLeft = w - tw - 22;
-      const ch2MarkerNearRight = this.markers.some((m) => {
-        if (m.channel !== 2) return false;
+      let ch2MarkerNearRight = false;
+      for (let i = 0; i < this.markers.length; i++) {
+        const m = this.markers[i];
+        if (m.channel !== 2) continue;
         const mx = w - (m.ageSamples / this.maxSamples) * w;
-        return (mx + 185) > badgeLeft;
-      });
+        if ((mx + 185) > badgeLeft) { ch2MarkerNearRight = true; break; }
+      }
       if (!ch2MarkerNearRight) {
+        ctx.font = '700 10px ui-monospace, monospace';
         ctx.fillStyle = 'rgba(40, 8, 12, 0.88)';
         ctx.fillRect(w - tw - 18, half + 4, tw + 12, 15);
         ctx.fillStyle = '#fca5a5';
-        ctx.fillText(deadTxt, w - tw - 12, half + 15);
+        ctx.fillText(this.deadTxt, w - tw - 12, half + 15);
       }
     }
   }
@@ -212,18 +224,22 @@ export class HeartbeatScope {
   _drawSegmentedTrace(buf, stateBuf, baseY, amp, palette) {
     const ctx = this.ctx;
     const w = this.w;
+    const N = this.maxSamples;
+    const head = this.head;
+    const invN = w / (N - 1);
+
     let segStart = 0;
-    while (segStart < buf.length - 1) {
-      const st = stateBuf[segStart];
+    while (segStart < N - 1) {
+      const st = stateBuf[(head + segStart) % N];
       let segEnd = segStart + 1;
-      while (segEnd < buf.length && stateBuf[segEnd] === st) segEnd++;
+      while (segEnd < N && stateBuf[(head + segEnd) % N] === st) segEnd++;
       const color = palette[st] || '#71717a';
-      const endIdx = Math.min(buf.length - 1, segEnd);
-      // Fast dual-pass glow (eliminates expensive per-frame 2D canvas Gaussian shadowBlur!)
+      const endIdx = Math.min(N - 1, segEnd);
+
       ctx.beginPath();
       for (let i = segStart; i <= endIdx; i++) {
-        const x = (i / (buf.length - 1)) * w;
-        const y = baseY - buf[i] * amp;
+        const x = i * invN;
+        const y = baseY - buf[(head + i) % N] * amp;
         if (i === segStart) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
