@@ -8,7 +8,7 @@
 > - **Demo Video (1080p60):** **[Watch QNX-CITS Demo on YouTube](https://youtu.be/gYIdFPXP95w)**
 > - **Interactive Browser Experience (Zero Setup):** **[Live 3D Workbench Replay](https://ahmedosamaali.github.io/qnx-cits/)** · **[7-Step QNX OS 8.0 Codelab](https://ahmedosamaali.github.io/qnx-cits/codelab/)**
 > - **Architectures Verified:** `x86_64` (live QNX OS 8.0 KVM QEMU, immutable `secpol` `0xd0c05808`) + **`aarch64le`** (6/6 Raspberry Pi 4/5 ELFs cross-compiled with Boost 1.83 + Vanetza)
-> - **Upstream Open-Source PRs:** [`riebl/vanetza#342`](https://github.com/riebl/vanetza/pull/342) (3 minimal hunks, **10/10 upstream CI green + SonarQube Quality Gate Passed**, **116/117** native QNX GTests passing — 100% parity with Linux without GeographicLib) · [`qnx-ports/build-files#365`](https://github.com/qnx-ports/build-files/pull/365) (`ports/vanetza/` verified via `make install` on both `x86_64` and `aarch64le`)
+> - **Upstream Open-Source PRs:** [`riebl/vanetza#342`](https://github.com/riebl/vanetza/pull/342) (3 minimal hunks, **10/10 upstream CI green + SonarQube Quality Gate Passed**, **116/117** native QNX GTests passing — 100% parity with Linux without GeographicLib) · [`qnx-ports/build-files#365`](https://github.com/qnx-ports/build-files/pull/365) (`ports/vanetza/` reviewed by maintainer, `x86_64` + `aarch64le`) · [`qnx/codelabs#127`](https://github.com/qnx/codelabs/pull/127) (official QNX Codelabs PR)
 > - **Wireshark Capture:** [`docs/evidence/qnx-cits-etsi-capture.pcap`](docs/evidence/qnx-cits-etsi-capture.pcap) (256 real single-Ethernet `0x8947` frames, `29,501 bytes`)
 > - **License:** MIT (original QNX-CITS code; Vanetza is fetched and patched by URL at commit `12eb84d`, never forked)
 
