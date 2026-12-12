@@ -58,9 +58,9 @@
       padding: 10px 16px; border-radius: 4px;
       background: var(--signal-blue); color: #ffffff;
       font-weight: 600; font-size: 14px; text-decoration: none;
-      transition: top 160ms var(--ease-out);
     }
     .skip-link:focus { top: 12px; }
+    .skip-link:hover { color: #ffffff; text-decoration: underline; }
 
     button, a { touch-action: manipulation; }
 
@@ -111,7 +111,7 @@
     .rail-track {
       height: 3px; background: #263143; margin-bottom: 14px; overflow: hidden; flex-shrink: 0;
     }
-    .rail-fill { height: 100%; background: #4ea1f3; width: 14.3%; transition: width 240ms cubic-bezier(0.16, 1, 0.3, 1); }
+    .rail-fill { height: 100%; background: #4ea1f3; transform: scaleX(0.143); transform-origin: left; transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1); }
 
     .step-nav { display: flex; flex-direction: column; gap: 2px; }
     .snav {
@@ -372,7 +372,7 @@
     .ctrl-btn.active {
       background: var(--signal-blue); border-color: var(--signal-blue); color: #ffffff; font-weight: 600;
     }
-    #v-bead { transition: transform 340ms var(--ease-out), fill 180ms ease; }
+    #v-bead { transition: transform 280ms var(--ease-in-out), fill 180ms ease; }
     .packet-note {
       margin-top: 10px; font-size: 14px; color: var(--ink-muted); max-width: 63ch;
     }
@@ -475,7 +475,7 @@
       .metric-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (prefers-reduced-motion: reduce) {
-      .rail-fill, .snav, .ctrl-btn, .pbtn, .q-opt, .copy-btn, .toc-link, .skip-link, #v-bead {
+      .rail-fill, .snav, .ctrl-btn, .pbtn, .q-opt, .copy-btn, .toc-link, #v-bead {
         transition: none !important;
       }
       .snav:active, .ctrl-btn:active, .pbtn:active, .q-opt:active, .copy-btn:active {
@@ -1208,6 +1208,7 @@ file build-qnx-aarch64le/cits-*</pre>
     const probesTested = new Set(['root_adv']);
     const faultsSimulated = new Set();
     let cur = 0;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
     const REPO_BLOB = 'https://github.com/AhmedOsamaAli/qnx-cits/blob/main/';
     const STEP_META = [
@@ -1340,7 +1341,7 @@ file build-qnx-aarch64le/cits-*</pre>
           a.className = 'toc-link active';
           a.href = `#${h1.id}`;
           a.textContent = 'Overview';
-          a.addEventListener('click', (e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+          a.addEventListener('click', (e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: reducedMotion.matches ? 'auto' : 'smooth' }); });
           tocEl.appendChild(a);
         }
         panel.querySelectorAll('h2').forEach((h2, idx) => {
@@ -1352,7 +1353,7 @@ file build-qnx-aarch64le/cits-*</pre>
           a.textContent = h2.textContent;
           a.addEventListener('click', (e) => {
             e.preventDefault();
-            h2.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            h2.scrollIntoView({ behavior: reducedMotion.matches ? 'auto' : 'smooth', block: 'start' });
           });
           tocEl.appendChild(a);
         });
@@ -1404,12 +1405,12 @@ file build-qnx-aarch64le/cits-*</pre>
       document.getElementById('btn-prev').disabled = cur === 0;
       document.getElementById('btn-next').textContent = cur === panels.length - 1 ? 'Open Live 3D Replay' : 'Next step';
       document.getElementById('prog-text').textContent = `${visited.size} / ${panels.length}`;
-      document.getElementById('prog-fill').style.width = `${(visited.size / panels.length) * 100}%`;
+      document.getElementById('prog-fill').style.transform = `scaleX(${visited.size / panels.length})`;
       updateRemainingTime();
       refreshRightRail();
       refreshScorecard();
       if (updateHash) history.replaceState(null, '', `#step-${cur + 1}`);
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo(0, 0);
     }
 
     function syncFromHash() {
