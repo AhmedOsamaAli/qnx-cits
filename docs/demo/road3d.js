@@ -566,7 +566,6 @@ function buildRfRings(colorHex, assets) {
       color: colorHex,
       transparent: true,
       opacity: 0.5,
-      side: THREE.DoubleSide,
       depthWrite: false,
     });
     const mesh = new THREE.Mesh(assets.rfRingGeo, mat);

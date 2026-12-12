@@ -37,11 +37,12 @@ function runArchitectureChecks() {
   assert(demoRoad === cockpitRoad, 'docs/demo/road3d.js and host/cockpit/road3d.js have drifted out of sync');
   assert(demoScope === cockpitScope, 'docs/demo/scope.js and host/cockpit/scope.js have drifted out of sync');
   assert(!/new\s+THREE\.PointLight\b/.test(demoRoad), 'road3d.js reintroduced per-fragment PointLights (use additive glow decals)');
+  assert(!demoRoad.includes('THREE.DoubleSide'), 'road3d.js reintroduced THREE.DoubleSide (transparent double-sided meshes draw twice; flat decals need FrontSide)');
   assert(demoRoad.includes('THREE.InstancedMesh'), 'road3d.js must use InstancedMesh for highway posts and Sybil blips');
   assert(!/\.copyWithin\s*\(/.test(demoScope), 'scope.js reintroduced O(N) copyWithin instead of O(1) ring buffer');
   const updateHudBody = appStatic.slice(appStatic.indexOf('function updateHud('), appStatic.indexOf('function stopTour('));
   assert(updateHudBody.length > 50 && !updateHudBody.includes('querySelectorAll'), 'app-static.js updateHud must use cached DOM handles, not querySelectorAll');
-  console.log('[PASS] Architecture & sync checks (0 PointLights, InstancedMesh, O(1) ring buffer, cached DOM, cockpit parity)');
+  console.log('[PASS] Architecture & sync checks (0 PointLights, no DoubleSide, InstancedMesh, O(1) ring buffer, cached DOM, cockpit parity)');
 }
 
 // ---------------------------------------------------------------------------
