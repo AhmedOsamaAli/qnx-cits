@@ -219,8 +219,10 @@ int main(int argc, char** argv) {
     }
 
     // Transition to locked runtime secpol type cits_parser_t__run (sheds prot_exec, map_fixed -> W^X!).
-    if (is_secpol_enforced()) {
-        (void)::secpol_transition_type(nullptr, "run", 0);
+    if (is_secpol_enforced() && ::secpol_transition_type(nullptr, "run", 0) != 0) {
+        std::fprintf(stderr, "cits-parser: fatal secpol run-type transition failure: %s\n",
+                     std::strerror(errno));
+        return 5;
     }
 
     log.info(10, "cits-parser online epoch=%u port=%u uid=%u fault_inject=%d",

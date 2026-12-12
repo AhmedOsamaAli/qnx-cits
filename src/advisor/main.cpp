@@ -424,8 +424,9 @@ int main(int argc, char** argv) {
         g_rt.log.crit(3, "fatal: failed to drop privileges to uid=%u", static_cast<unsigned>(kUidAdvisor));
         return 8;
     }
-    if (g_rt.secpol_active) {
-        (void)::secpol_transition_type(nullptr, "run", 0);
+    if (g_rt.secpol_active && ::secpol_transition_type(nullptr, "run", 0) != 0) {
+        g_rt.log.crit(5, "fatal: secpol run-type transition failed: %s", std::strerror(errno));
+        return 9;
     }
 
     refresh_json_snapshots(monotonic_now_ns());

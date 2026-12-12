@@ -190,7 +190,8 @@ bool is_secpol_enforced(std::uint32_t* policy_id_out) noexcept {
     if (policy_id_out != nullptr) {
         *policy_id_out = (rc == 0) ? id : 0U;
     }
-    return rc == 0;
+    // The call succeeds without a policy too; secpol.h defines policy ID 0 as "no policy".
+    return (rc == 0) && (id != 0U);
 }
 
 #endif // __QNX__

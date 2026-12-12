@@ -90,8 +90,8 @@ def check_secpol_control_arm() -> None:
     adv = (EVIDENCE_DIR / "adversarial-full-audit.txt").read_text(encoding="utf-8")
     ctrl_required = [
         ("no-policy id:0", "policy id:0"),
-        ("root attach allowed without secpol", "IMPOSTOR_ATTACH_PROBE uid=0 secpol=1 path=/dev/cits/ingest rc=0 errno=0 (No error)"),
-        ("advisor socket allowed without secpol", "ADVISOR_SECPOL_PROBE uid=2003 secpol=1 socket_rc=3 errno=0 (No error)"),
+        ("root attach allowed without secpol", "IMPOSTOR_ATTACH_PROBE uid=0 secpol=0 path=/dev/cits/ingest rc=0 errno=0 (No error)"),
+        ("advisor socket allowed without secpol", "ADVISOR_SECPOL_PROBE uid=2003 secpol=0 socket_rc=3 errno=0 (No error)"),
         ("egosim socket allowed without secpol", "probe_socket_udp:   rc=3 errno=0 (No error)"),
         ("control arm marker", "CONTROL_ARM_VERIFIED"),
     ]

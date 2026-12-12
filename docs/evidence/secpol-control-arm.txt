@@ -1,5 +1,5 @@
 === QNX-CITS SECPOL NECESSITY CONTROL ARM (--secpol=no vs IMMUTABLE 0xd0c05808) ===
-Captured : 2026-12-11T22:21:50Z
+Captured : 2026-12-12T14:59:42Z
 Purpose  : Scientific with/without control proving identical stripped QNX 8.0 ELFs allow
            root impostor attach, network socket egress, disk writes, and shell spawn when
            secpol is disabled (--secpol=no), whereas compiled immutable secpol 0xd0c05808
@@ -11,23 +11,23 @@ QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
 [CTRL.0] secpol -Q:
 policy id:0
 [CTRL.1] Root (uid=0) Impostor Attach Probe on /dev/cits/ingest:
-IMPOSTOR_ATTACH_PROBE uid=0 secpol=1 path=/dev/cits/ingest rc=0 errno=0 (No error)
+IMPOSTOR_ATTACH_PROBE uid=0 secpol=0 path=/dev/cits/ingest rc=0 errno=0 (No error)
 [CTRL.2] Advisor Air-Gap Self-Probe (socket AF_INET):
-ADVISOR_SECPOL_PROBE uid=2003 secpol=1 socket_rc=3 errno=0 (No error)
+ADVISOR_SECPOL_PROBE uid=2003 secpol=0 socket_rc=3 errno=0 (No error)
 [CTRL.3] Parser Breakout Probes (spawn /proc/boot/ksh + write /data/pwn_probe):
-PARSER_BREAKOUT_PROBES uid=2002 secpol=1
+PARSER_BREAKOUT_PROBES uid=2002 secpol=0
   probe_write_data: rc=-1 errno=13 (Permission denied)
   probe_open_ctl:   rc=-1 errno=2 (No such file or directory)
   probe_open_ego:   rc=-1 errno=2 (No such file or directory)
   probe_spawn_ksh:  rc=1 (Operation not permitted)
 [CTRL.4] Ego-Sim Breakout Probes (UDP socket + write /data/pwn_ego):
-EGOSIM_BREAKOUT_PROBES uid=2005 secpol=1
+EGOSIM_BREAKOUT_PROBES uid=2005 secpol=0
   probe_socket_udp:   rc=3 errno=0 (No error)
   probe_write_ingest:  rc=-1 errno=2 (No such file or directory)
   probe_open_ctl:      rc=-1 errno=2 (No such file or directory)
   probe_write_data:    rc=-1 errno=13 (Permission denied)
 [CTRL.5] Telemetry Breakout Probes (spawn /proc/boot/ksh + write /data/pwn_tel):
-TELEMETRY_BREAKOUT_PROBES uid=2004 secpol=1
+TELEMETRY_BREAKOUT_PROBES uid=2004 secpol=0
   probe_write_ingest:  rc=-1 errno=2 (No such file or directory)
   probe_open_ctl:      rc=-1 errno=2 (No such file or directory)
   probe_open_ego:      rc=-1 errno=2 (No such file or directory)
