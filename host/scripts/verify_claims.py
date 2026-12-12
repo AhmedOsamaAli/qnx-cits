@@ -10,7 +10,7 @@ SHA-256-locked QNX OS 8.0 evidence artifacts and repository source tree:
   3. Scientific secpol necessity control arm (--secpol=no allows root hijack & sockets;
      immutable secpol 0xd0c05808 blocks them inside procnto with EPERM)
   4. Live QNX OS 8.0 multi-fault statistical campaign (100% advisor uptime,
-     0 missed deadlines, 0 false CLEAR_NOMINAL, CAMPAIGN_PASS)
+     >=99.5% on-time 50 Hz ticks, 0 false CLEAR_NOMINAL, CAMPAIGN_PASS)
   5. Native QNX OS 8.0 riebl/vanetza GTest results (116/117 PASS)
   6. 30-second 4-vCPU stress soak (1,621/1,621 ticks = 1.0000 ratio) & .kev trace
   7. Full 6/6 ARM64 (aarch64le) QNX PIE ELF cross-build records
