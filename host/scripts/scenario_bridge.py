@@ -33,6 +33,7 @@ PEER_BIN = REPO_DIR / "build-host-rel" / "cits_peer"
 VM_SCRIPT = REPO_DIR / "host" / "scripts" / "qnx_vm.sh"
 EVIDENCE_PCAP = REPO_DIR / "docs" / "evidence" / "qnx-cits-etsi-capture.pcap"
 PCAP_TAP_PORT = 8949
+MAX_BODY_BYTES = 4096
 
 # Munich Autobahn reference origin (North = +Z, East = +X)
 BASE_LAT_1E7 = 481371540
@@ -722,7 +723,15 @@ def make_handler(state: BridgeState):
             self.wfile.write(raw)
 
         def do_POST(self) -> None:
-            clen = int(self.headers.get("Content-Length", "0") or "0")
+            try:
+                clen = int(self.headers.get("Content-Length") or 0)
+            except ValueError:
+                clen = -1
+            if not 0 <= clen <= MAX_BODY_BYTES:
+                # No endpoint takes a body: refuse before reading so nothing is buffered unbounded.
+                self.send_json(413 if clen > 0 else 400, {"ok": False, "error": "bad_content_length"})
+                self.close_connection = True
+                return
             if clen > 0:
                 self.rfile.read(clen)
             # CSRF & DNS-rebinding defense: require custom non-simple header + localhost Origin/Host

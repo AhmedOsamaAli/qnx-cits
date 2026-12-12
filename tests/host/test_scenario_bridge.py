@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import http.client
 import json
+import os
 import socket
 import struct
+import subprocess
 import sys
+import tempfile
 import threading
 import time
 import unittest
@@ -17,6 +20,17 @@ REPO_DIR = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_DIR / "host" / "scripts"))
 
 import scenario_bridge as sb  # noqa: E402
+
+WORKBENCH_BIN = Path(os.environ.get("CITS_WORKBENCH_BIN", REPO_DIR / "build-host-rel" / "cits_workbench"))
+
+
+def _raw_post_status(port: int, path: str, content_length: str) -> int:
+    with socket.create_connection(("127.0.0.1", port), timeout=3) as s:
+        s.sendall(
+            f"POST {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nX-CITS-Action: 1\r\n"
+            f"Content-Length: {content_length}\r\n\r\n".encode()
+        )
+        return int(s.recv(64).split()[1])
 
 
 class ScenarioBridgeAdversarialTests(unittest.TestCase):
@@ -158,6 +172,38 @@ class ScenarioBridgeAdversarialTests(unittest.TestCase):
             self.assertEqual(len(st.trace_frames), 1)
         finally:
             st.shutdown()
+
+    def test_09_oversized_or_malformed_post_body_refused_unread(self) -> None:
+        for clen, expected in (("99999999999", 413), ("-5", 400), ("abc", 400)):
+            self.assertEqual(_raw_post_status(self.live_port, "/api/scenario/eebl", clen), expected, clen)
+
+
+@unittest.skipUnless(WORKBENCH_BIN.is_file(), "cits_workbench not built")
+class CppWorkbenchHardeningTests(unittest.TestCase):
+    def test_oversized_body_refused_and_restart_survives_space_in_repo_path(self) -> None:
+        with tempfile.TemporaryDirectory(prefix="cits repo ") as tmp:
+            script = Path(tmp) / "host" / "scripts" / "qnx_vm.sh"
+            script.parent.mkdir(parents=True)
+            marker = Path(tmp) / "restarted"
+            script.write_text(f'#!/bin/sh\necho "$1" > "{marker}"\n')
+            script.chmod(0o755)
+            with socket.socket() as probe:
+                probe.bind(("127.0.0.1", 0))
+                port = probe.getsockname()[1]
+            with subprocess.Popen([str(WORKBENCH_BIN), "--port", str(port), "--repo", tmp],
+                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True) as proc:
+                try:
+                    for line in proc.stdout:
+                        if "WORKBENCH_READY" in line:
+                            break
+                    self.assertEqual(_raw_post_status(port, "/api/scenario/eebl", "99999999999"), 413)
+                    self.assertEqual(_raw_post_status(port, "/api/scenario/restart_monolith", "0"), 200)
+                    deadline = time.monotonic() + 3
+                    while not marker.exists() and time.monotonic() < deadline:
+                        time.sleep(0.05)
+                    self.assertEqual(marker.read_text().strip(), "restart-monolith")
+                finally:
+                    proc.kill()
 
 
 if __name__ == "__main__":

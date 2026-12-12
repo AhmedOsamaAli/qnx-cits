@@ -25,8 +25,10 @@
 #include <boost/iostreams/stream.hpp>
 
 #include <arpa/inet.h>
+#include <fcntl.h>
 #include <netinet/in.h>
 #include <netinet/tcp.h>
+#include <spawn.h>
 #include <sys/socket.h>
 #include <sys/wait.h>
 #include <unistd.h>
@@ -569,10 +571,22 @@ struct ServerContext {
             return true;
         }
         if (name == "restart_monolith") {
-            std::thread([script = vm_script.string()]() {
-                std::string cmd = script + " restart-monolith >/dev/null 2>&1";
-                const int rc = std::system(cmd.c_str());
-                (void)rc;
+            std::thread([script = vm_script.string()]() mutable {
+                // posix_spawn, not std::system: no shell, so a repo path with spaces still works.
+                posix_spawn_file_actions_t fa;
+                ::posix_spawn_file_actions_init(&fa);
+                ::posix_spawn_file_actions_addopen(&fa, STDOUT_FILENO, "/dev/null", O_WRONLY, 0);
+                ::posix_spawn_file_actions_adddup2(&fa, STDOUT_FILENO, STDERR_FILENO);
+                char op[] = "restart-monolith";
+                char* argv[] = {script.data(), op, nullptr};
+                pid_t pid = -1;
+                const int rc = ::posix_spawn(&pid, script.c_str(), &fa, nullptr, argv, environ);
+                ::posix_spawn_file_actions_destroy(&fa);
+                if (rc == 0) {
+                    (void)::waitpid(pid, nullptr, 0);
+                } else {
+                    std::fprintf(stderr, "restart-monolith: posix_spawn(%s): %s\n", script.c_str(), std::strerror(rc));
+                }
             }).detach();
             return true;
         }
@@ -659,9 +673,15 @@ void handle_client(int fd, ServerContext* ctx) {
             return hdrs.substr(s, e == std::string::npos ? std::string::npos : e - s);
         };
 
-        // Drain optional POST body
+        // Drain optional POST body. No endpoint takes one, so refuse a large one unread.
+        constexpr std::size_t kMaxBodyBytes = 4096;
         const std::string cl_s = get_hdr("content-length");
         const std::size_t cl = cl_s.empty() ? 0U : static_cast<std::size_t>(std::strtoull(cl_s.c_str(), nullptr, 10));
+        if (cl > kMaxBodyBytes) {
+            const std::string e = "{\"ok\":false,\"error\":\"payload_too_large\"}";
+            send_http(fd, 413, "Payload Too Large", "application/json", e.data(), e.size());
+            break;
+        }
         while (buf.size() < cl) {
             const ssize_t n = ::recv(fd, chunk, sizeof(chunk), 0);
             if (n <= 0) { ::close(fd); return; }
