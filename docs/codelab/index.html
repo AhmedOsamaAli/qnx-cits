@@ -354,19 +354,6 @@
     td { color: var(--ink-body); }
     td strong { color: var(--ink); }
 
-    /* Flat 96-Byte Wire Spec Table */
-    .wire-spec {
-      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
-      border-top: 2px solid var(--ink); border-bottom: 1px solid var(--rule);
-      margin: 20px 0 26px;
-    }
-    .wire-col { padding: 12px 12px 14px 0; border-right: 1px solid var(--rule); padding-left: 10px; }
-    .wire-col:first-child { padding-left: 0; }
-    .wire-col:last-child { border-right: none; }
-    .wire-col strong { display: block; font-family: var(--mono); font-size: 13.5px; color: var(--signal-blue); margin-bottom: 4px; }
-    .wire-col.crc strong { color: var(--ok); }
-    .wire-col span { font-size: 13.5px; color: var(--ink-muted); line-height: 1.4; display: block; }
-
     /* Interactive Sections — FLATTENED directly on the page (ZERO nested cards!) */
     .interactive-section { margin: 26px 0 30px; }
     .ctrl-strip {
@@ -485,7 +472,7 @@
     @media (max-width: 860px) {
       .manual-shell { grid-template-columns: 1fr; }
       .rail { position: static; height: auto; }
-      .wire-spec, .metric-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .metric-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     }
     @media (prefers-reduced-motion: reduce) {
       .rail-fill, .snav, .ctrl-btn, .pbtn, .q-opt, .copy-btn, .toc-link, .skip-link, #v-bead {
