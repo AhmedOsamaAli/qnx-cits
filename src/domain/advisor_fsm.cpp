@@ -84,9 +84,10 @@ Result<bool> AdvisorEngine::on_ingest(std::span<const std::byte> raw_bytes,
         return Result<bool>::err(Err::StaleEpoch);
     }
 
-    // Peek kind cheaply via offsetof() so a genuine ParserHeartbeat has its own non-starvable
-    // slot while malformed/rejected frames are capped at kMaxValidationAttemptsPerTick (64)
-    // without consuming the 16 accepted state-mutation slots per 20 ms tick.
+    // Peek kind cheaply via offsetof(). Heartbeat-tagged frames are deliberately never capped, so a
+    // genuine ParserHeartbeat cannot be starved into a false 250 ms hang kill (Adversarial #8); a
+    // corrupted one still burns one of the 64 validation slots. All other frames stop at
+    // kMaxValidationAttemptsPerTick (64) without consuming the 16 accepted slots per 20 ms tick.
     const bool looks_like_hb =
         (raw_bytes.size() == sizeof(ipc::CitsEventEnvelope)) &&
         (static_cast<std::uint8_t>(raw_bytes[offsetof(ipc::CitsEventEnvelope, kind)]) ==
