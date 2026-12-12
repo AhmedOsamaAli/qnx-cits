@@ -543,7 +543,7 @@ struct ServerContext {
                            "{\"Scenario\":\"nominal\",\"Termination\":\"isCancellation(0)\",\"ReplayDefense\":\"60s tombstone\"}", "ok");
             } else if (name == "eebl") {
                 push_trace("ETSI DENM", 2002, 42007, desc,
-                           "{\"ActiveCombo\":\"" + json_escape(active_lbl) + "\",\"Cause\":\"dangerousSituation(99)/EEBL(1)\",\"ClosedLoop\":\"QNX BRAKE_ADVISORY -> Ego brakes 90 -> 7 km/h\"}", "danger");
+                           "{\"ActiveCombo\":\"" + json_escape(active_lbl) + "\",\"Cause\":\"dangerousSituation(99)/EEBL(1)\",\"ClosedLoop\":\"QNX BRAKE_ADVISORY -> Ego brakes 90 -> 38 km/h\"}", "danger");
             } else if (name == "ambulance") {
                 push_trace("ETSI CAM", 2001, 91101, desc,
                            "{\"ActiveCombo\":\"" + json_escape(active_lbl) + "\",\"Ambulances\":" + std::to_string(n_amb) + ",\"ClosedLoop\":\"Emergency corridor left; Ego yields right / holds safe gap\"}", "info");
