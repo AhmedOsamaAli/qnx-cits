@@ -25,12 +25,23 @@ WORKBENCH_BIN = Path(os.environ.get("CITS_WORKBENCH_BIN", REPO_DIR / "build-host
 
 
 def _raw_post_status(port: int, path: str, content_length: str) -> int:
-    with socket.create_connection(("127.0.0.1", port), timeout=3) as s:
-        s.sendall(
-            f"POST {path} HTTP/1.1\r\nHost: 127.0.0.1\r\nX-CITS-Action: 1\r\n"
-            f"Content-Length: {content_length}\r\n\r\n".encode()
-        )
-        return int(s.recv(64).split()[1])
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
+    try:
+        conn.putrequest("POST", path)
+        conn.putheader("X-CITS-Action", "1")
+        conn.putheader("Content-Length", content_length)
+        conn.endheaders()
+        resp = conn.getresponse()
+        resp.read()
+        return resp.status
+    finally:
+        conn.close()
+
+
+def _qnx_vm_running() -> bool:
+    with socket.socket() as s:
+        s.settimeout(0.2)
+        return s.connect_ex(("127.0.0.1", 2222)) == 0
 
 
 class ScenarioBridgeAdversarialTests(unittest.TestCase):
@@ -179,6 +190,7 @@ class ScenarioBridgeAdversarialTests(unittest.TestCase):
 
 
 @unittest.skipUnless(WORKBENCH_BIN.is_file(), "cits_workbench not built")
+@unittest.skipIf(_qnx_vm_running(), "QNX VM is up: the workbench would restart its cits-egosim over SSH and send it UDP traffic")
 class CppWorkbenchHardeningTests(unittest.TestCase):
     def test_oversized_body_refused_and_restart_survives_space_in_repo_path(self) -> None:
         with tempfile.TemporaryDirectory(prefix="cits repo ") as tmp:
