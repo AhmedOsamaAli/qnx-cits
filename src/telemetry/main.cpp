@@ -54,24 +54,21 @@ int run_telemetry_breakout_probes() noexcept {
     return 0;
 }
 
+// One read per node: the advisor rewrites each snapshot on every 50 Hz tick, so a second read at
+// a non-zero offset could splice in the tail of a newer, longer snapshot (torn JSON). Its largest
+// snapshot buffer (stations) is 16 KiB, and one read returns a whole snapshot.
 std::string read_dev_file(const char* path) {
     UniqueFd fd(::open(path, O_RDONLY));
     if (!fd.valid()) {
         return "{}";
     }
-    std::string out;
-    std::array<char, 4096> buf{};
-    for (;;) {
-        const ssize_t n = ::read(fd.get(), buf.data(), buf.size());
-        if (n <= 0) {
-            break;
-        }
-        out.append(buf.data(), static_cast<std::size_t>(n));
-        if (out.size() > 32768U) {
-            break;
-        }
+    std::string out(16384U, '\0');
+    const ssize_t n = ::read(fd.get(), out.data(), out.size());
+    if (n <= 0) {
+        return "{}";
     }
-    while (!out.empty() && (out.back() == '\n' || out.back() == '\r')) {
+    out.resize(static_cast<std::size_t>(n));
+    while (!out.empty() && (out.back() == '\n' || out.back() == '\r' || out.back() == '\0')) {
         out.pop_back();
     }
     return out.empty() ? "{}" : out;
