@@ -3,13 +3,13 @@
 QNX-CITS Live QNX OS 8.0 200-Fault Statistical Recovery Campaign.
 
 Runs three real fault classes directly against a live QNX OS 8.0 target
-under immutable secpol (0xd0c05808):
+under its immutable secpol (the header records the policy id):
   Phase 1: 30 isolated fast-path SIGSEGV crashes (10.3s spacing -> 0ms backoff)
   Phase 2: 10 isolated 250ms Hang watchdog SIGKILL recoveries (10.5s spacing)
   Phase 3: 32 rapid-fire 5-crash storm lockout cycles (160 SIGSEGVs across full
-           0/50/100/250/500 ms backoff ladder + 32x DEGRADED_LOCKED_OUT + 32x 8s auto-heals)
+           0/100/250/500 ms backoff ladder + 32x DEGRADED_LOCKED_OUT + 32x 8s auto-heals)
 
-Verifies on every poll:
+Verifies on every poll, and fails the campaign (exit 1, CAMPAIGN_FAIL) if either breaks:
   - cits-advisor stays alive (advisor_gen == 1, 50 Hz tick_count monotonic)
   - Zero false CLEAR_NOMINAL downgrades while an active ETSI DENM EEBL hazard is held
   - Exact min / median / p95 / p99 / max end-to-end fault-to-first-frame recovery latency
@@ -81,6 +81,7 @@ def main() -> int:
         print(msg, flush=True)
         lines.append(msg)
 
+    t_campaign = time.monotonic()
     planned_total = args.sigsegv_trials + args.hang_trials + (args.storm_cycles * 5)
     uname = run_ssh("uname -a")
     secpol = run_ssh("secpol -Q")
@@ -88,6 +89,11 @@ def main() -> int:
     emit(f"=== QNX-CITS LIVE {planned_total}-FAULT STATISTICAL RECOVERY CAMPAIGN ({ts_utc}) ===")
     emit(f"Target : {uname}")
     emit(f"Policy : {secpol}")
+    parser_cfg = run_ssh("slog2info | grep 'cits-parser online' | tail -n 1 | sed -E 's/.*cits-parser online //'")
+    emit(f"Parser : {parser_cfg or '(no startup line in slog2)'}")
+    supervisor_cfg = run_ssh("grep -m1 CITS_SUPERVISOR_READY /tmp/sup.log")
+    emit(f"Superv.: {supervisor_cfg or '(no CITS_SUPERVISOR_READY line in /tmp/sup.log)'}")
+    emit(f"Traffic: {'ETSI TS 103 097 signed (' + args.pki_dir + ')' if args.pki_dir else 'unsigned test profile'}")
     emit("Method : ISO 26262-style controlled fault injection on patched Vanetza v26.09 (QEMU KVM x86_64)")
     emit("")
 
@@ -289,17 +295,20 @@ def main() -> int:
     total_faults = len(sigsegv_ms) + len(hang_ms) + storm_burst_faults
     emit("=== OVERALL CAMPAIGN VERDICT ===")
     emit(f"TOTAL_FAULTS_INJECTED = {total_faults} ({len(sigsegv_ms)} Isolated SIGSEGV + {len(hang_ms)} Hang SIGKILL + {storm_burst_faults} Storm-Cycle SIGSEGV across {storm_lockouts_ok} Lockouts)")
-    emit(f"ADVISOR_UPTIME        = 100% (advisor_gen={init_gen}->{healed['state']['advisor_gen']}, gen_changes={gen_changes}, ticks={init_ticks}->{final_ticks})")
+    advisor_restarted = gen_changes > 0 or healed["state"]["advisor_gen"] != init_gen
+    emit(f"ADVISOR_UPTIME        = {'INTERRUPTED' if advisor_restarted else '100%'} (advisor_gen={init_gen}->{healed['state']['advisor_gen']}, gen_changes={gen_changes}, ticks={init_ticks}->{final_ticks})")
     emit(f"FALSE_CLEAR_ADVISORY  = {false_clears} (fail-conservative hold invariant)")
     emit(f"SIGSEGV_FAST_RECOVERY = min {min(sigsegv_ms):.2f} ms | median {statistics.median(sigsegv_ms):.2f} ms | p95 {percentile(sigsegv_ms, 0.95):.2f} ms | p99 {percentile(sigsegv_ms, 0.99):.2f} ms | max {max(sigsegv_ms):.2f} ms")
     emit(f"HANG_SIGKILL_RECOVERY = min {min(hang_ms):.2f} ms | median {statistics.median(hang_ms):.2f} ms | max {max(hang_ms):.2f} ms")
     emit(f"STORM_AUTO_HEAL       = {storm_lockouts_ok}/{args.storm_cycles} cycles | median {statistics.median(storm_heal_secs):.2f} s | max {max(storm_heal_secs):.2f} s")
     emit(f"QNX_50HZ_METRICS      = missed_deadlines={final_miss} (delta={final_miss - init_miss}) | max_tick_jitter_ms={final_jit:.2f}")
-    emit("CAMPAIGN_PASS")
+    emit(f"DURATION_S            = {time.monotonic() - t_campaign:.0f}")
+    failures = ([f"false_clears={false_clears}"] if false_clears else []) + (["advisor restarted"] if advisor_restarted else [])
+    emit("CAMPAIGN_FAIL: " + ", ".join(failures) if failures else "CAMPAIGN_PASS")
 
     with open(args.out, "w", encoding="utf-8", newline="\n") as fh:
         fh.write("\n".join(lines) + "\n")
-    return 0
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":

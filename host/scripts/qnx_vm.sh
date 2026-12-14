@@ -69,11 +69,18 @@ EOF
 
   # Launch cits-supervisor (and its confined children) directly at QNX boot under kernel boot
   # context so SSH user_root_t NEVER needs settypeid:cits_advisor_t or pathspace privileges!
-  cat > "$VM_DIR/local/snippets/post_start.custom" << 'EOF'
+  # CITS_NO_STANDBY=1 builds the cold-restart control arm for the warm-standby A/B campaign.
+  local sup_flags="--bin-dir /proc/boot --allow-fault-inject --trust-dir /proc/boot/cits-pki --require-signed"
+  if [ "${CITS_NO_STANDBY:-0}" = 1 ]; then
+    sup_flags="$sup_flags --no-standby"
+  fi
+  cat > "$VM_DIR/local/snippets/post_start.custom" << EOF
 echo "---> Starting QNX-CITS immutable secpol stack at boot"
-on -T cits_supervisor_t /proc/boot/cits-supervisor --bin-dir /proc/boot --allow-fault-inject --trust-dir /proc/boot/cits-pki --require-signed > /tmp/sup.log 2>&1 &
+on -T cits_supervisor_t /proc/boot/cits-supervisor $sup_flags > /tmp/sup.log 2>&1 &
 sleep 1
-on -T cits_ego_sim_t /proc/boot/cits-egosim --speed 2500 --heading 0 --loop >/dev/null 2>&1 &
+# The ego-pose feed models a sensor gateway: above background load and the untrusted parser (RR 20),
+# below the supervisor (FIFO 25) and advisor (FIFO 30), so a V2X flood or busy app cannot starve it.
+on -p 22r -T cits_ego_sim_t /proc/boot/cits-egosim --speed 2500 --heading 0 --loop >/dev/null 2>&1 &
 on -T cits_monolith_t /proc/boot/cits-baseline-monolith --udp-port 8948 --http-port 9101 --allow-fault-inject --trust-dir /proc/boot/cits-pki --require-signed > /tmp/mono.log 2>&1 &
 EOF
 
@@ -310,6 +317,23 @@ PYEOF
     echo "[L6.2] On-target verify cost (cits-sigbench, 2000 frames per case, receive path only)"
     ssh $SSH_OPTS root@127.0.0.1 '/proc/boot/cits-sigbench 2000' | tee /tmp/cits-sigbench.txt
     grep -q SIGBENCH_ALL_MATCHED /tmp/cits-sigbench.txt
+
+    echo "[L6.3] Successor isolation: what each live parser (uid 2002, cits_parser_t__run) can reach 1 s after start"
+    ISO=$(ssh $SSH_OPTS root@127.0.0.1 'grep -m1 CITS_SUPERVISOR_READY /tmp/sup.log; slog2info | grep PEER_ISOLATION')
+    echo "$ISO" | sed -E 's/^ */  /'
+    python3 - "$ISO" << 'PYEOF'
+import re, sys
+text = sys.argv[1]
+assert "warm_standby=1 standby_uid=2006" in text, "supervisor is not keeping a uid-2006 warm standby"
+rows = [{k: int(v) for k, v in re.findall(r"(\w+)=(\d+)", l)} for l in text.splitlines() if "PEER_ISOLATION" in l]
+assert rows, "no parser ran the PEER_ISOLATION probe"
+assert all(r["uid"] == 2002 and r["scanned"] > 0 for r in rows), rows
+assert any(r["standbys"] >= 1 for r in rows), f"no probe ran while a standby existed: {rows}"
+reach = [r for r in rows if r["as_rw_open"] or r["signalable"]]
+assert not reach, f"a parser could reach another process: {reach}"
+print(f"  ASSERT_OK: {len(rows)} parser instances probed with a standby present; "
+      f"0 writable address spaces, 0 signalable processes")
+PYEOF
 
     QEND=$(curl -fsS http://127.0.0.1:9100/api/snapshot)
     python3 - "$Q0" "$QEND" << 'PYEOF'
