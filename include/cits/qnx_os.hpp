@@ -24,6 +24,9 @@ inline constexpr uid_t kUidParser     = 2002U;
 inline constexpr uid_t kUidAdvisor    = 2003U;
 inline constexpr uid_t kUidTelemetry  = 2004U;
 inline constexpr uid_t kUidEgoSim     = 2005U;
+// Warm-standby parser identity until it is woken (then setuid 2002), so the live parser cannot
+// signal it or open its /proc address space.
+inline constexpr uid_t kUidParserStandby = 2006U;
 
 inline constexpr const char* kPathState    = "/dev/cits/state";
 inline constexpr const char* kPathStations = "/dev/cits/stations";

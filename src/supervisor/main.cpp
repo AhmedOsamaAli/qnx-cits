@@ -1,6 +1,7 @@
 #include "cits/ipc_contract.hpp"
 #include "cits/qnx_os.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cerrno>
 #include <csignal>
@@ -28,8 +29,15 @@ using namespace cits::ipc;
 using namespace cits::qnx;
 
 inline constexpr std::int8_t  kPulseProcDeath     = _PULSE_CODE_MINAVAIL + 1;
-inline constexpr std::int8_t  kPulseWatchdog100ms = _PULSE_CODE_MINAVAIL + 2;
-inline constexpr std::int64_t kWatchdogPeriodNs   = 100'000'000LL; // 100 ms
+inline constexpr std::int8_t  kPulseWatchdog      = _PULSE_CODE_MINAVAIL + 2;
+// One advisor tick: the advisor flags a hung parser at 50 Hz, so a slower poll only adds latency
+// between that flag and the SIGKILL. It also bounds how late a backoff respawn can fire.
+inline constexpr std::int64_t kWatchdogPeriodNs   = 20'000'000LL; // 20 ms
+inline constexpr std::uint64_t kStandbyRefillDelayNs = 20'000'000ULL; // let the new parser come online first
+// A standby that keeps failing (e.g. unreadable trust anchors) is retried at doubling intervals so it
+// cannot churn processes or flush the 8 KiB supervisor slog2 ring; a successful activation resets it.
+inline constexpr std::uint64_t kStandbyRetryMinNs = 1'000'000'000ULL;  // 1 s
+inline constexpr std::uint64_t kStandbyRetryMaxNs = 64'000'000'000ULL; // 64 s
 inline constexpr int          kSupervisorFifoPrio = 25;
 // cits-parser handles attacker-controlled frames (and now ECDSA work per frame): keep it below its
 // supervisor so a CPU-bound parser can never starve its own recovery, but above RR 15 background load.
@@ -59,6 +67,7 @@ struct SupervisorConfig {
     bool allow_fault_inject{false};
     bool spawn_telemetry{true};
     bool fast_first_respawn{true};
+    bool warm_standby{true};        // --no-standby: cold-restart control arm for the A/B campaign
     const char* trust_dir{nullptr}; // passed to cits-parser --trust-dir
     bool require_signed{false};     // passed to cits-parser --require-signed
 };
@@ -82,6 +91,8 @@ struct CrashWindow {
         return count >= kCrashWindowMax;
     }
 
+    // Respawn delay by fault number inside the 10 s window: 1st 0 ms (fast_first), 2nd 100 ms,
+    // 3rd 250 ms, 4th 500 ms; the 5th fault locks out instead (see record_and_check_storm).
     std::uint64_t backoff_ns(bool fast_first) const noexcept {
         constexpr std::array<std::uint64_t, 5> kLadderMs = {{0ULL, 50ULL, 100ULL, 250ULL, 500ULL}};
         if (count <= 1U && fast_first) {
@@ -98,24 +109,38 @@ pid_t spawn_with_secpol(secpol_file_t* secpol,
                         gid_t child_gid,
                         const char* path,
                         char* const argv[],
-                        int rr_priority = 0) noexcept {
+                        int rr_priority = 0,
+                        const sigset_t* blocked = nullptr) noexcept {
     posix_spawnattr_t attr{};
     if (::posix_spawnattr_init(&attr) != 0) {
         return -1;
     }
 
     // Without explicit scheduling a child inherits this thread's SCHED_FIFO 25.
+    short flags = 0;
     if (rr_priority > 0) {
         sched_param sp{};
         sp.sched_priority = rr_priority;
         if (::posix_spawnattr_setschedpolicy(&attr, SCHED_RR) != 0 ||
-            ::posix_spawnattr_setschedparam(&attr, &sp) != 0 ||
-            ::posix_spawnattr_setflags(&attr, static_cast<short>(POSIX_SPAWN_SETSCHEDULER |
-                                                                 POSIX_SPAWN_SETSCHEDPARAM)) != 0) {
+            ::posix_spawnattr_setschedparam(&attr, &sp) != 0) {
             (void)::posix_spawnattr_destroy(&attr);
             std::fprintf(stderr, "cits-supervisor: cannot set child scheduling; refusing spawn\n");
             return -1;
         }
+        flags = static_cast<short>(flags | POSIX_SPAWN_SETSCHEDULER | POSIX_SPAWN_SETSCHEDPARAM);
+    }
+    if (blocked != nullptr) {
+        if (::posix_spawnattr_setsigmask(&attr, blocked) != 0) {
+            (void)::posix_spawnattr_destroy(&attr);
+            std::fprintf(stderr, "cits-supervisor: cannot set child signal mask; refusing spawn\n");
+            return -1;
+        }
+        flags = static_cast<short>(flags | POSIX_SPAWN_SETSIGMASK);
+    }
+    if (flags != 0 && ::posix_spawnattr_setflags(&attr, flags) != 0) {
+        (void)::posix_spawnattr_destroy(&attr);
+        std::fprintf(stderr, "cits-supervisor: cannot set spawn flags; refusing spawn\n");
+        return -1;
     }
 
     // Fail closed under secpol: NEVER fall through to spawning an untrusted child inside cits_supervisor_t!
@@ -202,14 +227,15 @@ void kill_and_reap(pid_t& pid) noexcept {
         return;
     }
     (void)::kill(pid, SIGKILL);
-    for (int i = 0; i < 40; ++i) {
+    // SIGKILL teardown normally finishes within a millisecond: poll at 1 ms, give up after 400 ms.
+    for (int i = 0; i < 400; ++i) {
         int st = 0;
         const pid_t r = ::waitpid(pid, &st, WNOHANG);
         if (r == pid || (r < 0 && errno == ECHILD)) {
             pid = -1;
             return;
         }
-        ::usleep(10000);
+        ::usleep(1000);
     }
     pid = -1;
 }
@@ -233,6 +259,8 @@ int main(int argc, char** argv) {
             cfg.trust_dir = argv[++i];
         } else if (std::strcmp(argv[i], "--require-signed") == 0) {
             cfg.require_signed = true;
+        } else if (std::strcmp(argv[i], "--no-standby") == 0) {
+            cfg.warm_standby = false;
         }
     }
 
@@ -262,14 +290,14 @@ int main(int argc, char** argv) {
     struct sigevent death_ev{};
     SIGEV_PULSE_INIT(&death_ev, self_coid.get(), kSupervisorFifoPrio, kPulseProcDeath, 0);
     if (::MsgRegisterEvent(&death_ev, SYSMGR_COID) != 0) {
-        log.warn(20, "MsgRegisterEvent failed (%s); relying on 100ms reap fallback", std::strerror(errno));
+        log.warn(20, "MsgRegisterEvent failed (%s); relying on watchdog reap fallback", std::strerror(errno));
     } else if (::procmgr_event_notify_add(PROCMGR_EVENT_PROCESS_DEATH, &death_ev) < 0) {
-        log.warn(21, "procmgr_event_notify_add failed (%s); relying on 100ms reap fallback", std::strerror(errno));
+        log.warn(21, "procmgr_event_notify_add failed (%s); relying on watchdog reap fallback", std::strerror(errno));
     }
 
-    // Periodic 100 ms watchdog pulse timer (handles backoff spawns, hang detection, advisor health).
+    // Periodic 20 ms watchdog pulse timer (handles backoff spawns, hang detection, advisor health).
     struct sigevent wd_ev{};
-    SIGEV_PULSE_INIT(&wd_ev, self_coid.get(), kSupervisorFifoPrio, kPulseWatchdog100ms, 0);
+    SIGEV_PULSE_INIT(&wd_ev, self_coid.get(), kSupervisorFifoPrio, kPulseWatchdog, 0);
     timer_t tid{};
     if (::timer_create(CLOCK_MONOTONIC, &wd_ev, &tid) != 0) {
         std::perror("cits-supervisor: timer_create");
@@ -310,6 +338,7 @@ int main(int argc, char** argv) {
 
     pid_t advisor_pid = -1;
     pid_t parser_pid = -1;
+    pid_t standby_pid = -1;
     pid_t telemetry_pid = -1;
     UniqueFd ctl_fd;
 
@@ -325,6 +354,11 @@ int main(int argc, char** argv) {
     bool          telemetry_respawn_pending = false;
     std::uint64_t telemetry_not_before_ns = 0ULL;
     bool          advisor_retry_pending = false;
+    bool          standby_pending = false;
+    std::uint64_t standby_not_before_ns = 0ULL;
+    std::uint64_t standby_retry_ns = kStandbyRetryMinNs;
+    // Without secpol nothing grants the standby its later setuid(2002), so it then waits as 2002.
+    const uid_t   standby_uid = is_secpol_enforced() ? kUidParserStandby : kUidParser;
 
     std::uint64_t last_advisor_ticks = 0ULL;
     std::uint64_t last_advisor_progress_ns = monotonic_now_ns();
@@ -377,6 +411,51 @@ int main(int argc, char** argv) {
                                           kUidTelemetry, kUidTelemetry, telemetry_path.data(), av);
     };
 
+    // A standby parser loads OpenSSL and its trust anchors ahead of time, then waits with SIGUSR2
+    // blocked from birth for sigqueue(SIGUSR2, epoch); activation skips all of that startup work.
+    // It waits as uid 2006, so the live uid-2002 parser can neither signal it nor open its /proc
+    // address space to plant code in its own successor; it becomes uid 2002 only once woken.
+    auto spawn_parser_process = [&](const char* epoch_str) noexcept -> pid_t {
+        std::array<char, 16> port_str{};
+        std::snprintf(port_str.data(), port_str.size(), "%u", static_cast<unsigned>(cfg.udp_port));
+        char arg0[] = "cits-parser";
+        char arg_epoch[] = "--epoch";
+        char arg_standby[] = "--standby";
+        char arg_port[] = "--port";
+        char arg_fi[] = "--allow-fault-inject";
+        char arg_trust[] = "--trust-dir";
+        char arg_req[] = "--require-signed";
+        std::array<char*, 11> av{};
+        std::size_t ac = 0U;
+        av[ac++] = arg0;
+        if (epoch_str != nullptr) {
+            av[ac++] = arg_epoch;
+            av[ac++] = const_cast<char*>(epoch_str);
+        } else {
+            av[ac++] = arg_standby;
+        }
+        av[ac++] = arg_port;
+        av[ac++] = port_str.data();
+        if (cfg.allow_fault_inject) {
+            av[ac++] = arg_fi;
+        }
+        if (cfg.trust_dir != nullptr) {
+            av[ac++] = arg_trust;
+            av[ac++] = const_cast<char*>(cfg.trust_dir);
+        }
+        if (cfg.require_signed) {
+            av[ac++] = arg_req;
+        }
+        av[ac] = nullptr;
+        sigset_t wake{};
+        (void)::sigemptyset(&wake);
+        (void)::sigaddset(&wake, SIGUSR2);
+        const uid_t uid = (epoch_str == nullptr) ? standby_uid : kUidParser;
+        return spawn_with_secpol(secpol_file.get(), "cits_parser_t", uid, uid,
+                                 parser_path.data(), av.data(), kParserRrPrio,
+                                 epoch_str == nullptr ? &wake : nullptr);
+    };
+
     // Race-free spawn: synchronously ACK epoch=N+1 at advisor BEFORE posix_spawn(cits-parser)!
     auto spawn_parser_race_free = [&](std::uint64_t /*now_ns*/) noexcept -> bool {
         if (!ctl_fd.valid() || locked_out) {
@@ -395,39 +474,32 @@ int main(int argc, char** argv) {
         active_epoch = next_epoch;
 
         std::array<char, 16> ep_str{};
-        std::array<char, 16> port_str{};
         std::snprintf(ep_str.data(), ep_str.size(), "%u", active_epoch);
-        std::snprintf(port_str.data(), port_str.size(), "%u", static_cast<unsigned>(cfg.udp_port));
 
-        char arg0[] = "cits-parser";
-        char arg1[] = "--epoch";
-        char arg3[] = "--port";
-        char arg_fi[] = "--allow-fault-inject";
-        char arg_trust[] = "--trust-dir";
-        char arg_req[] = "--require-signed";
-        std::array<char*, 10> av{};
-        std::size_t ac = 0U;
-        av[ac++] = arg0;
-        av[ac++] = arg1;
-        av[ac++] = ep_str.data();
-        av[ac++] = arg3;
-        av[ac++] = port_str.data();
-        if (cfg.allow_fault_inject) {
-            av[ac++] = arg_fi;
+        bool activated = false;
+        if (standby_pid > 0) {
+            sigval wake{};
+            wake.sival_int = static_cast<int>(active_epoch);
+            if (::sigqueue(standby_pid, SIGUSR2, wake) == 0) {
+                parser_pid = standby_pid;
+                standby_pid = -1;
+                standby_retry_ns = kStandbyRetryMinNs;
+                activated = true;
+            } else {
+                kill_and_reap(standby_pid);
+            }
         }
-        if (cfg.trust_dir != nullptr) {
-            av[ac++] = arg_trust;
-            av[ac++] = const_cast<char*>(cfg.trust_dir);
+        if (!activated) {
+            parser_pid = spawn_parser_process(ep_str.data());
+            if (parser_pid < 0) {
+                return false;
+            }
         }
-        if (cfg.require_signed) {
-            av[ac++] = arg_req;
-        }
-        av[ac] = nullptr;
-
-        parser_pid = spawn_with_secpol(secpol_file.get(), "cits_parser_t",
-                                       kUidParser, kUidParser, parser_path.data(), av.data(), kParserRrPrio);
-        if (parser_pid < 0) {
-            return false;
+        // Refill the standby off the recovery path, on a later watchdog tick (unless a failing
+        // standby is already waiting out its retry delay).
+        if (cfg.warm_standby && !standby_pending) {
+            standby_pending = true;
+            standby_not_before_ns = monotonic_now_ns() + kStandbyRefillDelayNs;
         }
 
         // Measure post-spawn dispatch latency; true end-to-end crash-to-online latency
@@ -446,17 +518,26 @@ int main(int argc, char** argv) {
                        active_epoch, last_signal, static_cast<std::uint32_t>(parser_pid),
                        total_crashes, 0ULL, rep);
 
-        log.info(24, "spawned cits-parser pid=%d epoch=%u crashes=%u spawn_dispatch_us=%llu",
-                 parser_pid, active_epoch, total_crashes,
+        log.info(24, "%s cits-parser pid=%d epoch=%u crashes=%u spawn_dispatch_us=%llu",
+                 activated ? "activated standby" : "spawned", parser_pid, active_epoch, total_crashes,
                  static_cast<unsigned long long>(spawn_dispatch_us));
         respawn_pending = false;
         return true;
     };
 
+    auto retry_standby_later = [&](std::uint64_t now_ns) noexcept {
+        standby_pending = true;
+        standby_not_before_ns = now_ns + standby_retry_ns;
+        standby_retry_ns = std::min(standby_retry_ns * 2U, kStandbyRetryMaxNs);
+    };
+
     auto handle_parser_death = [&](int status, bool was_hung_kill, std::uint64_t now_ns) noexcept {
         ++total_crashes;
         last_crash_ns = now_ns;
-        last_signal = WIFSIGNALED(status) ? WTERMSIG(status) : (was_hung_kill ? SIGKILL : 0);
+        // The parser exits with 128+N from its fatal-signal handler (see cits-parser main).
+        last_signal = WIFSIGNALED(status) ? WTERMSIG(status)
+                    : (WIFEXITED(status) && WEXITSTATUS(status) > 128) ? WEXITSTATUS(status) - 128
+                    : (was_hung_kill ? SIGKILL : 0);
         const bool storm = crash_win.record_and_check_storm(now_ns);
 
         // Immediately advance epoch so any stray message from dead parser is rejected!
@@ -505,6 +586,11 @@ int main(int argc, char** argv) {
             if (dead == parser_pid) {
                 parser_pid = -1;
                 handle_parser_death(st, false, now_ns);
+            } else if (dead == standby_pid) {
+                standby_pid = -1;
+                log.warn(32, "standby cits-parser exited (status=0x%x); next standby in %llu ms", st,
+                         static_cast<unsigned long long>(standby_retry_ns / 1'000'000ULL));
+                retry_standby_later(now_ns);
             } else if (dead == advisor_pid) {
                 advisor_pid = -1;
                 log.crit(27, "cits-advisor exited (status=0x%x); restarting advisor + parser", st);
@@ -535,8 +621,9 @@ int main(int argc, char** argv) {
         return 6;
     }
 
-    std::printf("CITS_SUPERVISOR_READY advisor_pid=%d parser_pid=%d telemetry_pid=%d epoch=%u\n",
-                advisor_pid, parser_pid, telemetry_pid, active_epoch);
+    std::printf("CITS_SUPERVISOR_READY advisor_pid=%d parser_pid=%d telemetry_pid=%d epoch=%u warm_standby=%d standby_uid=%u\n",
+                advisor_pid, parser_pid, telemetry_pid, active_epoch, cfg.warm_standby ? 1 : 0,
+                static_cast<unsigned>(standby_uid));
     std::fflush(stdout);
 
     struct _pulse pulse{};
@@ -552,7 +639,7 @@ int main(int argc, char** argv) {
 
         if (pulse.code == kPulseProcDeath) {
             reap_children(now_ns);
-        } else if (pulse.code == kPulseWatchdog100ms) {
+        } else if (pulse.code == kPulseWatchdog) {
             reap_children(now_ns);
 
             if (advisor_retry_pending && advisor_pid < 0) {
@@ -584,6 +671,16 @@ int main(int argc, char** argv) {
                 }
             }
 
+            if (standby_pending && standby_pid < 0 && !locked_out && now_ns >= standby_not_before_ns) {
+                standby_pending = false;
+                standby_pid = spawn_parser_process(nullptr);
+                if (standby_pid < 0) {
+                    retry_standby_later(now_ns);
+                } else {
+                    log.info(33, "spawned standby cits-parser pid=%d", standby_pid);
+                }
+            }
+
             // Bounded-timeout poll of advisor health & tick progress.
             SupervisorCtlReply rep{};
             if (ctl_fd.valid()) {
@@ -606,14 +703,19 @@ int main(int argc, char** argv) {
 
                 // If advisor's 250ms heartbeat watchdog flagged parser hung -> SIGKILL & recover!
                 if (ctl_ok && rep.parser_hung_flag != 0U && parser_pid > 0 && !locked_out) {
-                    log.warn(30, "advisor flagged hung parser pid=%d; issuing SIGKILL", parser_pid);
+                    const pid_t hung_pid = parser_pid;
+                    const std::uint64_t kill_ns = monotonic_now_ns();
                     kill_and_reap(parser_pid);
-                    handle_parser_death(SIGKILL, true, monotonic_now_ns());
+                    const std::uint64_t reaped_ns = monotonic_now_ns();
+                    log.warn(30, "advisor flagged hung parser pid=%d; SIGKILL reaped in %llu us", hung_pid,
+                             static_cast<unsigned long long>((reaped_ns - kill_ns) / 1000ULL));
+                    handle_parser_death(SIGKILL, true, reaped_ns);
                 }
             }
         }
     }
 
+    kill_and_reap(standby_pid);
     kill_and_reap(parser_pid);
     kill_and_reap(telemetry_pid);
     kill_and_reap(advisor_pid);

@@ -517,15 +517,16 @@ allow user_root_t self:ability {
 };
 
 # --- [1] cits_supervisor_t (UID 2001, SCHED_FIFO prio 25) -------------------
-# Direct parent of advisor (2003), parser (2002), telemetry (2004);
-# Bounded spawn_setuid/gid strictly to 2002-2004 (CANNOT spawn UID 0 or UID 2005!).
+# Direct parent of advisor (2003), parser (2002), telemetry (2004) and the warm-standby parser,
+# which waits as UID 2006 until woken so the live parser can neither signal nor debug it.
+# Bounded spawn_setuid/gid strictly to 2002-2004 and 2006 (CANNOT spawn UID 0 or UID 2005!).
 allow cits_supervisor_t self:ability {
     nonroot
     setuid:2001
     setgid:2001
     spawn
-    spawn_setuid:2002-2004
-    spawn_setgid:2002-2004
+    spawn_setuid:2002-2004,2006
+    spawn_setgid:2002-2004,2006
     settypeid:cits_advisor_t,cits_advisor_t__run,cits_parser_t,cits_parser_t__run,cits_telemetry_t
     wait
     signal
@@ -572,6 +573,7 @@ allow cits_advisor_t__run self:ability {
 # --- [3] cits_parser_t -> cits_parser_t__run (UID 2002, SCHED_RR prio 20 set by the supervisor) -
 # Untrusted ETSI ASN.1 / Vanetza UDP parser sandbox:
 # Transitions to cits_parser_t__run after socket bind (shedding prot_exec & map_fixed -> W^X!).
+# A warm standby starts as UID 2006 and uses setuid:2002 once, when the supervisor wakes it.
 # DENIED: devb_t (filesystem), spawn, fork, priority, setuid after init!
 allow cits_parser_t self:ability {
     nonroot
