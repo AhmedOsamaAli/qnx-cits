@@ -10,6 +10,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { spawn } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import vm from 'node:vm';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -42,7 +43,18 @@ function runArchitectureChecks() {
   assert(!/\.copyWithin\s*\(/.test(demoScope), 'scope.js reintroduced O(N) copyWithin instead of O(1) ring buffer');
   const updateHudBody = appStatic.slice(appStatic.indexOf('function updateHud('), appStatic.indexOf('function stopTour('));
   assert(updateHudBody.length > 50 && !updateHudBody.includes('querySelectorAll'), 'app-static.js updateHud must use cached DOM handles, not querySelectorAll');
-  console.log('[PASS] Architecture & sync checks (0 PointLights, no DoubleSide, InstancedMesh, O(1) ring buffer, cached DOM, cockpit parity)');
+  // One syntax error in the codelab's single inline script silently disables all of its navigation and widgets.
+  const codelab = fs.readFileSync(path.join(DOCS_DIR, 'codelab', 'index.html'), 'utf8');
+  const codelabScripts = [...codelab.matchAll(/<script\b(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/gi)];
+  assert(codelabScripts.length > 0, 'docs/codelab/index.html lost its inline script');
+  for (const [, body] of codelabScripts) {
+    try {
+      new vm.Script(body, { filename: 'docs/codelab/index.html' });
+    } catch (e) {
+      assert(false, `docs/codelab/index.html inline script does not parse: ${e.message}`);
+    }
+  }
+  console.log('[PASS] Architecture & sync checks (0 PointLights, no DoubleSide, InstancedMesh, O(1) ring buffer, cached DOM, cockpit parity, codelab script parses)');
 }
 
 // ---------------------------------------------------------------------------
