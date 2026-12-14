@@ -17,6 +17,7 @@ SHA-256-locked QNX OS 8.0 evidence artifacts and repository source tree:
   4. Live QNX OS 8.0 200-fault campaigns, warm standby and cold-restart control arm on the
      same build (100% advisor uptime, >=99.5% on-time 50 Hz ticks, 0 false CLEAR_NOMINAL,
      CAMPAIGN_PASS, warm median recovery below cold)
+  4b. The codelab chart plots exactly those 60 SIGSEGV recoveries and both medians
   5. Native QNX OS 8.0 riebl/vanetza GTest results (116/117 PASS)
   6. 30-second CPU-saturation soak with a crash and a hang (ratio >= 0.999, 0 ticks over
      5 ms, both faults recovered with the advisory held) & the earlier .kev trace
@@ -142,13 +143,29 @@ def check_campaign(fname: str, warm_standby: bool) -> tuple[float, str]:
     return float(m_sig.group(2)), detail
 
 
-def check_fault_campaigns() -> None:
+def check_fault_campaigns() -> tuple[float, float]:
     warm_med, warm = check_campaign("fault-campaign-qnx8.txt", warm_standby=True)
     cold_med, cold = check_campaign("fault-campaign-qnx8-cold-control.txt", warm_standby=False)
     if not warm_med < cold_med:
         fail(f"warm-standby median recovery {warm_med} ms is not below the cold-restart arm's {cold_med} ms")
     ok("Fault Campaign (warm standby)", warm)
     ok("Fault Campaign (cold control)", cold)
+    return warm_med, cold_med
+
+
+def check_codelab_chart(warm_med: float, cold_med: float) -> None:
+    html = (REPO_ROOT / "docs" / "codelab" / "index.html").read_text(encoding="utf-8")
+    rows = {int(n): (float(w), float(c))
+            for n, w, c in re.findall(r"\{ n: (\d+), warm: ([0-9.]+), cold: ([0-9.]+) \}", html)}
+    for arm, fname in enumerate(("fault-campaign-qnx8.txt", "fault-campaign-qnx8-cold-control.txt")):
+        txt = (EVIDENCE_DIR / fname).read_text(encoding="utf-8")
+        trials = [(int(n), float(v)) for n, v in re.findall(r"SIGSEGV #(\d+)/30: .*?recovery_ms=\s*([0-9.]+)", txt)]
+        if len(trials) != 30 or trials != [(n, rows[n][arm]) for n in sorted(rows)]:
+            fail(f"docs/codelab/index.html chart does not plot the 30 SIGSEGV trials of {fname}")
+    m = re.search(r"CAMPAIGN_MEDIANS = \{ warm: ([0-9.]+), cold: ([0-9.]+) \}", html)
+    if not m or (float(m.group(1)), float(m.group(2))) != (warm_med, cold_med):
+        fail(f"docs/codelab/index.html medians differ from the campaigns' {warm_med} / {cold_med} ms")
+    ok("Codelab Chart", f"60/60 plotted SIGSEGV recoveries and medians {warm_med} / {cold_med} ms match the captures")
 
 
 def check_signed_v2x() -> None:
@@ -296,7 +313,7 @@ def main() -> int:
     check_signed_v2x()
     check_successor_isolation()
     check_secpol_control_arm()
-    check_fault_campaigns()
+    check_codelab_chart(*check_fault_campaigns())
     check_vanetza_gtests()
     check_soak_and_kev()
     check_arm64_crossbuild()
