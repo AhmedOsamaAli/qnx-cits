@@ -1,3 +1,5 @@
+#include "cits/v2x_security.hpp"
+
 #include <vanetza/access/ethertype.hpp>
 #include <vanetza/asn1/cam.hpp>
 #include <vanetza/asn1/denm.hpp>
@@ -18,12 +20,14 @@
 #include <sys/socket.h>
 #include <unistd.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <string_view>
@@ -33,6 +37,41 @@
 namespace {
 
 using namespace vanetza;
+
+// TS 103 097 signing. Profiles other than "valid" are attack probes for the live QNX checks.
+struct SigConfig {
+    std::unique_ptr<cits::v2x::V2xSigner> signer;
+    std::string profile{"valid"};
+};
+SigConfig g_sig;
+
+ByteBuffer secure(const ByteBuffer& frame, std::uint16_t btp_port) {
+    if (!g_sig.signer) {
+        return frame;
+    }
+    using cits::v2x::kEthGnBasicBytes;
+    const ItsAid aid = btp_port == btp::ports::DENM.host() ? aid::DEN : aid::CA;
+    const ByteBuffer gn(frame.begin() + kEthGnBasicBytes, frame.end());
+    auto& signer = *g_sig.signer;
+    const std::string& p = g_sig.profile;
+    constexpr std::int64_t kMinute = 60'000'000;
+    if (p == "stale" || p == "future") {
+        const std::int64_t gen = cits::v2x::its_now_us() + (p == "stale" ? -kMinute : kMinute);
+        return cits::v2x::secured_frame(frame, signer.sign_at(gn, aid, gen));
+    }
+    if (p == "wrong-aid") {
+        return cits::v2x::secured_frame(frame, signer.sign(gn, aid == aid::CA ? aid::DEN : aid::CA));
+    }
+    ByteBuffer out = cits::v2x::secured_frame(frame, signer.sign(gn, aid));
+    if (p == "tamper") {
+        // Man-in-the-middle edit after signing: flip the last byte of the signed CAM/DENM.
+        const auto at = std::search(out.begin(), out.end(), gn.begin(), gn.end());
+        if (at != out.end()) {
+            *(at + static_cast<std::ptrdiff_t>(gn.size()) - 1) ^= 0x01U;
+        }
+    }
+    return out;
+}
 
 ByteBuffer wrap_geonet_btp_eth(std::uint16_t btp_port,
                                std::int32_t src_lat_1e7,
@@ -68,7 +107,7 @@ ByteBuffer wrap_geonet_btp_eth(std::uint16_t btp_port,
         btp::serialize(ar, btp_hdr);
     }
     wire.insert(wire.end(), app_payload.begin(), app_payload.end());
-    return wire;
+    return secure(wire, btp_port);
 }
 
 ByteBuffer encode_cam(std::uint32_t station_id,
@@ -221,6 +260,7 @@ int main(int argc, char** argv) {
     int repeat = 1;
     int interval_ms = 100;
     bool daemon_mode = false;
+    std::string pki_dir;
 
     for (int i = 1; i < argc; ++i) {
         const std::string_view a(argv[i]);
@@ -242,11 +282,37 @@ int main(int argc, char** argv) {
             interval_ms = std::atoi(argv[++i]);
         } else if (a == "--daemon") {
             daemon_mode = true;
+        } else if (a == "--pki-dir" && i + 1 < argc) {
+            pki_dir = argv[++i];
+        } else if (a == "--sig-profile" && i + 1 < argc) {
+            g_sig.profile = argv[++i];
         }
     }
     if (ports.empty()) {
         ports.push_back(8947U);
     }
+
+    if (!pki_dir.empty()) {
+        const std::string& p = g_sig.profile;
+        static constexpr std::string_view kProfiles[] = {"valid", "tamper", "stale", "future", "replay",
+                                                         "wrong-aid", "forged-at", "rogue-chain", "expired-at"};
+        if (std::find(std::begin(kProfiles), std::end(kProfiles), p) == std::end(kProfiles)) {
+            std::cerr << "Unknown --sig-profile: " << p << "\n";
+            return 2;
+        }
+        const std::string stem = p == "forged-at"    ? "neg/forged-at"
+                                 : p == "rogue-chain" ? "neg/rogue-at"
+                                 : p == "expired-at"  ? "neg/expired-at"
+                                                      : "at";
+        std::string error;
+        g_sig.signer = cits::v2x::V2xSigner::load(pki_dir, stem, error);
+        if (!g_sig.signer) {
+            std::cerr << error << "\n";
+            return 2;
+        }
+    }
+    // "replay" sends every signed frame twice; the second copy must be rejected.
+    const int copies = (g_sig.signer && g_sig.profile == "replay") ? 2 : 1;
 
     int fd = ::socket(AF_INET, SOCK_DGRAM, 0);
     if (fd < 0) {
@@ -312,7 +378,9 @@ int main(int argc, char** argv) {
             if (!pkt.empty()) {
                 for (std::size_t pi = 0; pi < ports.size(); ++pi) {
                     if (only_qnx && pi > 0) break;
-                    send_udp(fd, host, ports[pi], pkt.data(), pkt.size());
+                    for (int c = 0; c < copies; ++c) {
+                        send_udp(fd, host, ports[pi], pkt.data(), pkt.size());
+                    }
                 }
             }
         }
@@ -363,7 +431,9 @@ int main(int argc, char** argv) {
         }
 
         for (const std::uint16_t p : ports) {
-            send_udp(fd, host, p, pkt.data(), pkt.size());
+            for (int c = 0; c < copies; ++c) {
+                send_udp(fd, host, p, pkt.data(), pkt.size());
+            }
         }
         if (r + 1 < repeat && interval_ms > 0) {
             ::usleep(static_cast<useconds_t>(interval_ms) * 1000U);
@@ -372,6 +442,7 @@ int main(int argc, char** argv) {
 
     ::close(fd);
     std::cout << "PEER_SENT cmd=" << cmd << " count=" << repeat
-              << " ports=" << ports.size() << "\n";
+              << " ports=" << ports.size() << " signed=" << (g_sig.signer ? 1 : 0)
+              << " sig_profile=" << (g_sig.signer ? g_sig.profile : std::string("none")) << "\n";
     return 0;
 }

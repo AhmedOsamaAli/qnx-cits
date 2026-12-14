@@ -1,6 +1,7 @@
 #include "cits/advisor_fsm.hpp"
 #include "cits/ipc_contract.hpp"
 #include "cits/qnx_os.hpp"
+#include "cits/v2x_security.hpp"
 #include "cits/vanetza_decoder.hpp"
 
 #include <array>
@@ -9,6 +10,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <netinet/in.h>
 #include <poll.h>
 #include <string>
@@ -67,6 +69,8 @@ int main(int argc, char** argv) {
     std::int32_t ego_speed = 2500;
     std::int32_t ego_hdg = 0;
     bool allow_fault_inject = false;
+    const char* trust_dir = nullptr;
+    bool require_signed = false;
 
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--udp-port") == 0 && i + 1 < argc) {
@@ -77,8 +81,28 @@ int main(int argc, char** argv) {
             ego_speed = static_cast<std::int32_t>(std::strtol(argv[++i], nullptr, 10));
         } else if (std::strcmp(argv[i], "--allow-fault-inject") == 0) {
             allow_fault_inject = true;
+        } else if (std::strcmp(argv[i], "--trust-dir") == 0 && i + 1 < argc) {
+            trust_dir = argv[++i];
+        } else if (std::strcmp(argv[i], "--require-signed") == 0) {
+            require_signed = true;
         }
     }
+
+    // Same signature policy as the isolated stack so the A/B comparison sees identical traffic.
+    std::unique_ptr<v2x::V2xVerifier> verifier;
+    if (trust_dir != nullptr) {
+        std::string error;
+        verifier = v2x::V2xVerifier::load(trust_dir, error);
+        if (!verifier) {
+            std::fprintf(stderr, "monolith: fatal: %s\n", error.c_str());
+            return 4;
+        }
+    }
+    if (require_signed && !verifier) {
+        std::fprintf(stderr, "monolith: fatal: --require-signed needs --trust-dir\n");
+        return 4;
+    }
+    const SecurityPolicy security{verifier.get(), require_signed};
 
     std::signal(SIGTERM, handle_signal);
     std::signal(SIGINT, handle_signal);
@@ -165,7 +189,7 @@ int main(int argc, char** argv) {
                 const auto span = std::span<const std::byte>(
                     rx_buf.data(), static_cast<std::size_t>(n));
                 const DecodeResult res = decode_udp_frame(
-                    span, 1U, seq_no, now_ns, allow_fault_inject);
+                    span, 1U, seq_no, now_ns, allow_fault_inject, security);
                 if (res.outcome == DecodeOutcome::InjectedSigsegv) {
                     // Single-process baseline: parser crash kills the ENTIRE safety advisor!
                     trigger_controlled_sigsegv();

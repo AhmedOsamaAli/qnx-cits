@@ -569,7 +569,7 @@ allow cits_advisor_t__run self:ability {
     channel_connect:slogger_t,devc_pty_t,devc_t,pipe_t
 };
 
-# --- [3] cits_parser_t -> cits_parser_t__run (UID 2002, SCHED_OTHER prio 12) -
+# --- [3] cits_parser_t -> cits_parser_t__run (UID 2002, SCHED_RR prio 20 set by the supervisor) -
 # Untrusted ETSI ASN.1 / Vanetza UDP parser sandbox:
 # Transitions to cits_parser_t__run after socket bind (shedding prot_exec & map_fixed -> W^X!).
 # DENIED: devb_t (filesystem), spawn, fork, priority, setuid after init!

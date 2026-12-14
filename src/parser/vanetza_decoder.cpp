@@ -1,5 +1,6 @@
 #include "cits/vanetza_decoder.hpp"
 #include "cits/plausibility.hpp"
+#include "cits/v2x_security.hpp"
 
 #include <vanetza/access/ethertype.hpp>
 #include <vanetza/asn1/cam.hpp>
@@ -32,6 +33,7 @@ void fill_cam_envelope(const vanetza::asn1::Cam& cam,
                        std::uint32_t epoch,
                        std::uint32_t seq,
                        std::uint64_t rx_ns,
+                       ipc::SigStatus sig,
                        ipc::CitsEventEnvelope& env) noexcept {
     env = ipc::CitsEventEnvelope{};
     env.magic = ipc::kContractMagic;
@@ -40,7 +42,7 @@ void fill_cam_envelope(const vanetza::asn1::Cam& cam,
     env.seq_no = seq;
     env.rx_mono_ns = rx_ns;
     env.kind = static_cast<std::uint8_t>(ipc::MsgKind::CamEvent);
-    env.sig_status = static_cast<std::uint8_t>(ipc::SigStatus::UnsignedTestProfile);
+    env.sig_status = static_cast<std::uint8_t>(sig);
 
     env.station_id = static_cast<std::uint32_t>(cam->header.stationID);
     env.gen_delta_time_ms = static_cast<std::uint16_t>(cam->cam.generationDeltaTime);
@@ -112,6 +114,7 @@ void fill_denm_envelope(const vanetza::asn1::Denm& denm,
                         std::uint32_t epoch,
                         std::uint32_t seq,
                         std::uint64_t rx_ns,
+                        ipc::SigStatus sig,
                         ipc::CitsEventEnvelope& env) noexcept {
     env = ipc::CitsEventEnvelope{};
     env.magic = ipc::kContractMagic;
@@ -120,7 +123,7 @@ void fill_denm_envelope(const vanetza::asn1::Denm& denm,
     env.seq_no = seq;
     env.rx_mono_ns = rx_ns;
     env.kind = static_cast<std::uint8_t>(ipc::MsgKind::DenmEvent);
-    env.sig_status = static_cast<std::uint8_t>(ipc::SigStatus::UnsignedTestProfile);
+    env.sig_status = static_cast<std::uint8_t>(sig);
 
     env.station_id = static_cast<std::uint32_t>(denm->header.stationID);
 
@@ -188,6 +191,115 @@ void fill_denm_envelope(const vanetza::asn1::Denm& denm,
     ipc::stamp_crc(env);
 }
 
+// Parses GeoNetworking Common header + SHB/GBC + BTP-B + CAM/DENM starting at buf[pos].
+void decode_gn_payload(const vanetza::ByteBuffer& buf,
+                       std::size_t pos,
+                       std::uint32_t parser_epoch,
+                       std::uint32_t seq_no,
+                       std::uint64_t rx_mono_ns,
+                       ipc::SigStatus sig,
+                       DecodeResult& out) {
+    using namespace vanetza;
+    if (buf.size() < pos + geonet::CommonHeader::length_bytes) {
+        out.outcome = DecodeOutcome::DroppedTooShort;
+        return;
+    }
+
+    byte_buffer_source src(buf.begin() + static_cast<std::ptrdiff_t>(pos), buf.end());
+    boost::iostreams::stream_buffer<byte_buffer_source> stream(src);
+    InputArchive ar(stream);
+
+    geonet::CommonHeader common{};
+    geonet::deserialize(common, ar);
+    const std::size_t common_end = pos + geonet::CommonHeader::length_bytes;
+
+    std::size_t ext_len = 0U;
+    if (common.header_type == geonet::HeaderType::TSB_Single_Hop) {
+        ext_len = geonet::ShbHeader::length_bytes;
+        if (buf.size() < common_end + ext_len + btp::HeaderB::length_bytes) {
+            out.outcome = DecodeOutcome::DroppedTooShort;
+            return;
+        }
+        geonet::ShbHeader shb{};
+        geonet::deserialize(shb, ar);
+    } else if (common.header_type == geonet::HeaderType::GeoBroadcast_Circle ||
+               common.header_type == geonet::HeaderType::GeoBroadcast_Rect ||
+               common.header_type == geonet::HeaderType::GeoBroadcast_Elip) {
+        ext_len = geonet::GeoBroadcastHeader::length_bytes;
+        if (buf.size() < common_end + ext_len + btp::HeaderB::length_bytes) {
+            out.outcome = DecodeOutcome::DroppedTooShort;
+            return;
+        }
+        geonet::GeoBroadcastHeader gbc{};
+        geonet::deserialize(gbc, ar);
+    } else {
+        out.outcome = DecodeOutcome::DroppedUnsupportedGeoNet;
+        return;
+    }
+
+    if (common.next_header != geonet::NextHeaderCommon::BTP_B) {
+        out.outcome = DecodeOutcome::DroppedUnsupportedGeoNet;
+        return;
+    }
+
+    btp::HeaderB btp_hdr{};
+    btp::deserialize(ar, btp_hdr);
+
+    const std::size_t offset = common_end + ext_len + btp::HeaderB::length_bytes;
+    if (offset >= buf.size()) {
+        out.outcome = DecodeOutcome::DroppedTooShort;
+        return;
+    }
+
+    const std::size_t declared_payload = common.payload;
+    if (declared_payload < btp::HeaderB::length_bytes) {
+        out.outcome = DecodeOutcome::DroppedTooShort;
+        return;
+    }
+    const std::size_t declared_app = declared_payload - btp::HeaderB::length_bytes;
+    if (declared_app == 0U || (offset + declared_app) > buf.size()) {
+        out.outcome = DecodeOutcome::DroppedTooShort;
+        return;
+    }
+
+    ByteBuffer app_bytes(buf.begin() + static_cast<std::ptrdiff_t>(offset),
+                         buf.begin() + static_cast<std::ptrdiff_t>(offset + declared_app));
+
+    const std::uint16_t port = btp_hdr.destination_port.host();
+    if (port == btp::ports::CAM.host()) {
+        asn1::Cam cam;
+        if (!cam.decode(app_bytes)) {
+            out.outcome = DecodeOutcome::DroppedAsn1Error;
+            return;
+        }
+        fill_cam_envelope(cam, parser_epoch, seq_no, rx_mono_ns, sig, out.envelope);
+        // Drop unavailable-position CAMs before IPC so remote floods cannot burn advisor tick slots!
+        if ((out.envelope.valid_mask & ipc::kValidPosition) == 0U) {
+            out.outcome = DecodeOutcome::DroppedAsn1Error;
+            return;
+        }
+        out.outcome = DecodeOutcome::DecodedCam;
+        return;
+    }
+
+    if (port == btp::ports::DENM.host()) {
+        asn1::Denm denm;
+        if (!denm.decode(app_bytes)) {
+            out.outcome = DecodeOutcome::DroppedAsn1Error;
+            return;
+        }
+        fill_denm_envelope(denm, parser_epoch, seq_no, rx_mono_ns, sig, out.envelope);
+        if ((out.envelope.valid_mask & ipc::kValidPosition) == 0U) {
+            out.outcome = DecodeOutcome::DroppedAsn1Error;
+            return;
+        }
+        out.outcome = DecodeOutcome::DecodedDenm;
+        return;
+    }
+
+    out.outcome = DecodeOutcome::DroppedUnsupportedBtpPort;
+}
+
 } // namespace
 
 DecodeResult decode_udp_frame(
@@ -195,7 +307,8 @@ DecodeResult decode_udp_frame(
     std::uint32_t parser_epoch,
     std::uint32_t seq_no,
     std::uint64_t rx_mono_ns,
-    bool allow_fault_inject) noexcept {
+    bool allow_fault_inject,
+    const SecurityPolicy& security) noexcept {
     DecodeResult out{};
 
     // Explicitly disclosed opt-in fault injection triggers for A/B crash/hang verification.
@@ -213,10 +326,9 @@ DecodeResult decode_udp_frame(
     }
 
     using namespace vanetza;
-    constexpr std::size_t kMinHeader = EthernetHeader::length_bytes +
-                                       geonet::BasicHeader::length_bytes +
-                                       geonet::CommonHeader::length_bytes;
-    if (frame.size() < kMinHeader) {
+    constexpr std::size_t kEthBasic = EthernetHeader::length_bytes + geonet::BasicHeader::length_bytes;
+    // Shortest valid unsigned frame; any signed frame is far longer.
+    if (frame.size() < kEthBasic + geonet::CommonHeader::length_bytes) {
         out.outcome = DecodeOutcome::DroppedTooShort;
         return out;
     }
@@ -232,106 +344,49 @@ DecodeResult decode_udp_frame(
             return out;
         }
 
-        byte_buffer_source src(raw.begin() + EthernetHeader::length_bytes, raw.end());
-        boost::iostreams::stream_buffer<byte_buffer_source> stream(src);
-        InputArchive ar(stream);
-
         geonet::BasicHeader basic{};
-        geonet::CommonHeader common{};
-        geonet::deserialize(basic, ar);
-        geonet::deserialize(common, ar);
+        {
+            byte_buffer_source src(raw.begin() + EthernetHeader::length_bytes,
+                                   raw.begin() + static_cast<std::ptrdiff_t>(kEthBasic));
+            boost::iostreams::stream_buffer<byte_buffer_source> stream(src);
+            InputArchive ar(stream);
+            geonet::deserialize(basic, ar);
+        }
+
+        if (basic.next_header == geonet::NextHeaderBasic::Secured) {
+            if (security.verifier == nullptr) {
+                out.outcome = DecodeOutcome::DroppedSignature;
+                out.sig = v2x::SigVerdict::NoTrustConfigured;
+                return out;
+            }
+            const auto secured = std::span<const std::uint8_t>(raw).subspan(kEthBasic);
+            v2x::VerifyResult vr = security.verifier->verify(secured, v2x::its_now_us());
+            out.sig = vr.verdict;
+            if (vr.verdict != v2x::SigVerdict::Verified) {
+                out.outcome = DecodeOutcome::DroppedSignature;
+                return out;
+            }
+            decode_gn_payload(vr.plaintext, 0U, parser_epoch, seq_no, rx_mono_ns,
+                              ipc::SigStatus::ParserClaimedValid, out);
+            // The ITS-AID is signed, the BTP port is inside the signed payload: they must agree.
+            if ((out.outcome == DecodeOutcome::DecodedCam && vr.its_aid != aid::CA) ||
+                (out.outcome == DecodeOutcome::DecodedDenm && vr.its_aid != aid::DEN)) {
+                out.outcome = DecodeOutcome::DroppedSignature;
+                out.sig = v2x::SigVerdict::AidPortMismatch;
+            }
+            return out;
+        }
 
         if (basic.next_header != geonet::NextHeaderBasic::Common) {
             out.outcome = DecodeOutcome::DroppedUnsupportedGeoNet;
             return out;
         }
-
-        std::size_t ext_len = 0U;
-        if (common.header_type == geonet::HeaderType::TSB_Single_Hop) {
-            ext_len = geonet::ShbHeader::length_bytes;
-            if (raw.size() < kMinHeader + ext_len + btp::HeaderB::length_bytes) {
-                out.outcome = DecodeOutcome::DroppedTooShort;
-                return out;
-            }
-            geonet::ShbHeader shb{};
-            geonet::deserialize(shb, ar);
-        } else if (common.header_type == geonet::HeaderType::GeoBroadcast_Circle ||
-                   common.header_type == geonet::HeaderType::GeoBroadcast_Rect ||
-                   common.header_type == geonet::HeaderType::GeoBroadcast_Elip) {
-            ext_len = geonet::GeoBroadcastHeader::length_bytes;
-            if (raw.size() < kMinHeader + ext_len + btp::HeaderB::length_bytes) {
-                out.outcome = DecodeOutcome::DroppedTooShort;
-                return out;
-            }
-            geonet::GeoBroadcastHeader gbc{};
-            geonet::deserialize(gbc, ar);
-        } else {
-            out.outcome = DecodeOutcome::DroppedUnsupportedGeoNet;
+        if (security.require_signed) {
+            out.outcome = DecodeOutcome::DroppedUnsigned;
             return out;
         }
-
-        if (common.next_header != geonet::NextHeaderCommon::BTP_B) {
-            out.outcome = DecodeOutcome::DroppedUnsupportedGeoNet;
-            return out;
-        }
-
-        btp::HeaderB btp_hdr{};
-        btp::deserialize(ar, btp_hdr);
-
-        const std::size_t offset = kMinHeader + ext_len + btp::HeaderB::length_bytes;
-        if (offset >= raw.size()) {
-            out.outcome = DecodeOutcome::DroppedTooShort;
-            return out;
-        }
-
-        const std::size_t declared_payload = common.payload;
-        if (declared_payload < btp::HeaderB::length_bytes) {
-            out.outcome = DecodeOutcome::DroppedTooShort;
-            return out;
-        }
-        const std::size_t declared_app = declared_payload - btp::HeaderB::length_bytes;
-        if (declared_app == 0U || (offset + declared_app) > raw.size()) {
-            out.outcome = DecodeOutcome::DroppedTooShort;
-            return out;
-        }
-        const std::size_t app_len = declared_app;
-
-        ByteBuffer app_bytes(raw.begin() + static_cast<std::ptrdiff_t>(offset),
-                             raw.begin() + static_cast<std::ptrdiff_t>(offset + app_len));
-
-        const std::uint16_t port = btp_hdr.destination_port.host();
-        if (port == btp::ports::CAM.host()) {
-            asn1::Cam cam;
-            if (!cam.decode(app_bytes)) {
-                out.outcome = DecodeOutcome::DroppedAsn1Error;
-                return out;
-            }
-            fill_cam_envelope(cam, parser_epoch, seq_no, rx_mono_ns, out.envelope);
-            // Drop unavailable-position CAMs before IPC so remote floods cannot burn advisor tick slots!
-            if ((out.envelope.valid_mask & ipc::kValidPosition) == 0U) {
-                out.outcome = DecodeOutcome::DroppedAsn1Error;
-                return out;
-            }
-            out.outcome = DecodeOutcome::DecodedCam;
-            return out;
-        }
-
-        if (port == btp::ports::DENM.host()) {
-            asn1::Denm denm;
-            if (!denm.decode(app_bytes)) {
-                out.outcome = DecodeOutcome::DroppedAsn1Error;
-                return out;
-            }
-            fill_denm_envelope(denm, parser_epoch, seq_no, rx_mono_ns, out.envelope);
-            if ((out.envelope.valid_mask & ipc::kValidPosition) == 0U) {
-                out.outcome = DecodeOutcome::DroppedAsn1Error;
-                return out;
-            }
-            out.outcome = DecodeOutcome::DecodedDenm;
-            return out;
-        }
-
-        out.outcome = DecodeOutcome::DroppedUnsupportedBtpPort;
+        decode_gn_payload(raw, kEthBasic, parser_epoch, seq_no, rx_mono_ns,
+                          ipc::SigStatus::UnsignedTestProfile, out);
         return out;
     } catch (const std::exception&) {
         out.outcome = DecodeOutcome::DroppedAsn1Error;

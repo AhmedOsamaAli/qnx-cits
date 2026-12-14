@@ -1,5 +1,6 @@
 #include "cits/ipc_contract.hpp"
 #include "cits/qnx_os.hpp"
+#include "cits/v2x_security.hpp"
 #include "cits/vanetza_decoder.hpp"
 
 #include <array>
@@ -10,10 +11,13 @@
 #include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
+#include <memory>
 #include <netinet/in.h>
 #include <poll.h>
+#include <sched.h>
 #include <secpol/secpol.h>
 #include <spawn.h>
+#include <string>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -147,11 +151,14 @@ int run_malformed_ipc_probes() noexcept {
 } // namespace
 
 int main(int argc, char** argv) {
+    const std::uint64_t t_main_ns = monotonic_now_ns();
     std::uint32_t epoch = 1U;
     std::uint16_t udp_port = 8947U;
     bool allow_fault_inject = false;
     bool probe_breakout = false;
     bool probe_malformed_ipc = false;
+    const char* trust_dir = nullptr;
+    bool require_signed = false;
 
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--epoch") == 0 && i + 1 < argc) {
@@ -164,6 +171,10 @@ int main(int argc, char** argv) {
             probe_breakout = true;
         } else if (std::strcmp(argv[i], "--probe-malformed-ipc") == 0) {
             probe_malformed_ipc = true;
+        } else if (std::strcmp(argv[i], "--trust-dir") == 0 && i + 1 < argc) {
+            trust_dir = argv[++i];
+        } else if (std::strcmp(argv[i], "--require-signed") == 0) {
+            require_signed = true;
         }
     }
 
@@ -189,6 +200,24 @@ int main(int argc, char** argv) {
         return run_malformed_ipc_probes();
     }
 
+    // Load and check trust anchors (and warm up OpenSSL) before the W^X run-type transition.
+    std::unique_ptr<v2x::V2xVerifier> verifier;
+    if (trust_dir != nullptr) {
+        std::string error;
+        verifier = v2x::V2xVerifier::load(trust_dir, error);
+        if (!verifier) {
+            std::fprintf(stderr, "cits-parser: fatal: %s\n", error.c_str());
+            log.error(14, "trust anchors rejected: %s", error.c_str());
+            return 6;
+        }
+    }
+    if (require_signed && !verifier) {
+        std::fprintf(stderr, "cits-parser: fatal: --require-signed needs --trust-dir\n");
+        return 6;
+    }
+    const SecurityPolicy security{verifier.get(), require_signed};
+    const std::uint64_t t_trust_ns = monotonic_now_ns();
+
     UniqueFd ingest_fd;
     for (int attempt = 0; attempt < 40 && !ingest_fd.valid(); ++attempt) {
         ingest_fd.reset(::open(kPathIngest, O_WRONLY));
@@ -201,6 +230,7 @@ int main(int argc, char** argv) {
                      kPathIngest, static_cast<unsigned>(::geteuid()), std::strerror(errno));
         return 1;
     }
+    const std::uint64_t t_ingest_ns = monotonic_now_ns();
 
     UniqueFd udp_fd(::socket(AF_INET, SOCK_DGRAM, 0));
     if (!udp_fd.valid()) {
@@ -225,13 +255,31 @@ int main(int argc, char** argv) {
         return 5;
     }
 
-    log.info(10, "cits-parser online epoch=%u port=%u uid=%u fault_inject=%d",
+    sched_param sp{};
+    const int policy = ::sched_getscheduler(0);
+    (void)::sched_getparam(0, &sp);
+    const std::uint64_t t_online_ns = monotonic_now_ns();
+    auto ms = [](std::uint64_t a, std::uint64_t b) noexcept { return static_cast<double>(b - a) / 1e6; };
+    log.info(10, "cits-parser online epoch=%u port=%u uid=%u fault_inject=%d trust=%s require_signed=%d sched=%s/%d "
+             "init_ms=%.2f (trust=%.2f ingest=%.2f bind+run=%.2f)",
              epoch, static_cast<unsigned>(udp_port), static_cast<unsigned>(::geteuid()),
-             allow_fault_inject ? 1 : 0);
+             allow_fault_inject ? 1 : 0, trust_dir != nullptr ? trust_dir : "none",
+             require_signed ? 1 : 0,
+             policy == SCHED_FIFO ? "fifo" : (policy == SCHED_RR ? "rr" : "other"), sp.sched_priority,
+             ms(t_main_ns, t_online_ns), ms(t_main_ns, t_trust_ns), ms(t_trust_ns, t_ingest_ns),
+             ms(t_ingest_ns, t_online_ns));
 
     std::uint32_t seq_no = 1U;
     std::uint64_t last_hb_ns = 0ULL;
     constexpr std::uint64_t kHeartbeatIntervalNs = 100'000'000ULL; // 100 ms
+
+    // Per-verdict counters, summarised to slog2 at most every 5 s and only when they change.
+    std::array<std::uint32_t, v2x::kSigVerdictCount> sig_counts{};
+    std::uint32_t unsigned_dropped = 0U;
+    bool sig_counts_dirty = false;
+    std::uint64_t last_sig_log_ns = 0ULL;
+    constexpr std::uint64_t kSigLogIntervalNs = 5'000'000'000ULL;
+    auto count = [&](v2x::SigVerdict v) noexcept { return sig_counts[static_cast<std::size_t>(v)]; };
 
     auto send_heartbeat = [&](std::uint64_t now_ns) noexcept {
         CitsEventEnvelope hb{};
@@ -269,7 +317,14 @@ int main(int argc, char** argv) {
                 const auto span = std::span<const std::byte>(
                     rx_buf.data(), static_cast<std::size_t>(n));
                 const DecodeResult res = decode_udp_frame(
-                    span, epoch, seq_no, now_ns, allow_fault_inject);
+                    span, epoch, seq_no, now_ns, allow_fault_inject, security);
+                if (res.sig != v2x::SigVerdict::NotChecked) {
+                    ++sig_counts[static_cast<std::size_t>(res.sig)];
+                    sig_counts_dirty = true;
+                } else if (res.outcome == DecodeOutcome::DroppedUnsigned) {
+                    ++unsigned_dropped;
+                    sig_counts_dirty = true;
+                }
                 if (res.outcome == DecodeOutcome::InjectedSigsegv) {
                     log.warn(11, "CRASH_INJECTION: triggering controlled SIGSEGV in epoch=%u", epoch);
                     trigger_controlled_sigsegv();
@@ -290,6 +345,23 @@ int main(int argc, char** argv) {
 
         if (now_ns >= last_hb_ns && (now_ns - last_hb_ns) >= kHeartbeatIntervalNs) {
             send_heartbeat(now_ns);
+        }
+
+        if (sig_counts_dirty && now_ns - last_sig_log_ns >= kSigLogIntervalNs) {
+            using v2x::SigVerdict;
+            log.info(13,
+                     "SIG_STATS verified=%u bad_signature=%u bad_chain=%u untrusted_issuer=%u "
+                     "unknown_signer=%u cert_not_valid=%u aid_not_permitted=%u aid_port_mismatch=%u "
+                     "stale=%u future=%u replay=%u malformed=%u no_trust=%u unsigned_dropped=%u",
+                     count(SigVerdict::Verified), count(SigVerdict::BadSignature),
+                     count(SigVerdict::BadChain), count(SigVerdict::UntrustedIssuer),
+                     count(SigVerdict::UnknownSigner), count(SigVerdict::CertNotValidNow),
+                     count(SigVerdict::AidNotPermitted), count(SigVerdict::AidPortMismatch),
+                     count(SigVerdict::Stale), count(SigVerdict::FromFuture), count(SigVerdict::Replay),
+                     count(SigVerdict::Malformed) + count(SigVerdict::UnsupportedAid),
+                     count(SigVerdict::NoTrustConfigured), unsigned_dropped);
+            sig_counts_dirty = false;
+            last_sig_log_ns = now_ns;
         }
     }
 

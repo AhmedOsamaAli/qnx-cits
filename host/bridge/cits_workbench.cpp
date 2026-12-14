@@ -9,6 +9,8 @@
 
 #include "traffic_sim.hpp"
 
+#include "cits/v2x_security.hpp"
+
 #include <vanetza/access/ethertype.hpp>
 #include <vanetza/asn1/cam.hpp>
 #include <vanetza/asn1/denm.hpp>
@@ -60,6 +62,9 @@ using namespace vanetza;
 using namespace cits::sim;
 
 std::atomic<bool> g_stop{false};
+
+// Set by --pki-dir; only the simulation thread builds frames, so the signer is single-threaded.
+std::unique_ptr<cits::v2x::V2xSigner> g_signer;
 
 void on_sig(int) noexcept {
     g_stop.store(true);
@@ -142,6 +147,10 @@ ByteBuffer wrap_geonet_btp_eth(std::uint16_t btp_port,
         btp::serialize(ar, btp_hdr);
     }
     wire.insert(wire.end(), app_payload.begin(), app_payload.end());
+    if (g_signer) {
+        return cits::v2x::sign_frame(*g_signer, wire,
+                                     btp_port == btp::ports::DENM.host() ? aid::DEN : aid::CA);
+    }
     return wire;
 }
 
@@ -791,12 +800,31 @@ void handle_client(int fd, ServerContext* ctx) {
 int main(int argc, char** argv) {
     std::uint16_t port = 8080;
     std::string repo_arg = "/home/qnxdev/qnx-cits";
+    std::string pki_dir;
     for (int i = 1; i < argc; ++i) {
         if (std::strcmp(argv[i], "--port") == 0 && i + 1 < argc) {
             port = static_cast<std::uint16_t>(std::strtoul(argv[++i], nullptr, 10));
         } else if (std::strcmp(argv[i], "--repo") == 0 && i + 1 < argc) {
             repo_arg = argv[++i];
+        } else if (std::strcmp(argv[i], "--pki-dir") == 0 && i + 1 < argc) {
+            pki_dir = argv[++i];
         }
+    }
+    if (pki_dir.empty()) {
+        // The QNX image built by qnx_vm.sh requires signatures; sign with its PKI when present.
+        const fs::path image_pki = fs::path(repo_arg) / "build-qnx" / "pki";
+        if (fs::exists(image_pki / "at.cert")) {
+            pki_dir = image_pki.string();
+        }
+    }
+    if (!pki_dir.empty()) {
+        std::string error;
+        g_signer = cits::v2x::V2xSigner::load(pki_dir, "at", error);
+        if (!g_signer) {
+            std::fprintf(stderr, "cits_workbench: %s\n", error.c_str());
+            return 2;
+        }
+        std::printf("cits_workbench: signing CAM/DENM (ETSI TS 103 097) with %s/at.cert\n", pki_dir.c_str());
     }
 
     std::signal(SIGINT, on_sig);

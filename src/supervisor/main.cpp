@@ -9,6 +9,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
+#include <sched.h>
 #include <secpol/secpol.h>
 #include <spawn.h>
 #include <sys/netmgr.h>
@@ -30,6 +31,9 @@ inline constexpr std::int8_t  kPulseProcDeath     = _PULSE_CODE_MINAVAIL + 1;
 inline constexpr std::int8_t  kPulseWatchdog100ms = _PULSE_CODE_MINAVAIL + 2;
 inline constexpr std::int64_t kWatchdogPeriodNs   = 100'000'000LL; // 100 ms
 inline constexpr int          kSupervisorFifoPrio = 25;
+// cits-parser handles attacker-controlled frames (and now ECDSA work per frame): keep it below its
+// supervisor so a CPU-bound parser can never starve its own recovery, but above RR 15 background load.
+inline constexpr int          kParserRrPrio       = 20;
 
 inline constexpr std::size_t   kCrashWindowMax     = 5U;
 inline constexpr std::uint64_t kCrashWindowNs      = 10'000'000'000ULL; // 10 s
@@ -55,6 +59,8 @@ struct SupervisorConfig {
     bool allow_fault_inject{false};
     bool spawn_telemetry{true};
     bool fast_first_respawn{true};
+    const char* trust_dir{nullptr}; // passed to cits-parser --trust-dir
+    bool require_signed{false};     // passed to cits-parser --require-signed
 };
 
 struct CrashWindow {
@@ -91,10 +97,25 @@ pid_t spawn_with_secpol(secpol_file_t* secpol,
                         uid_t child_uid,
                         gid_t child_gid,
                         const char* path,
-                        char* const argv[]) noexcept {
+                        char* const argv[],
+                        int rr_priority = 0) noexcept {
     posix_spawnattr_t attr{};
     if (::posix_spawnattr_init(&attr) != 0) {
         return -1;
+    }
+
+    // Without explicit scheduling a child inherits this thread's SCHED_FIFO 25.
+    if (rr_priority > 0) {
+        sched_param sp{};
+        sp.sched_priority = rr_priority;
+        if (::posix_spawnattr_setschedpolicy(&attr, SCHED_RR) != 0 ||
+            ::posix_spawnattr_setschedparam(&attr, &sp) != 0 ||
+            ::posix_spawnattr_setflags(&attr, static_cast<short>(POSIX_SPAWN_SETSCHEDULER |
+                                                                 POSIX_SPAWN_SETSCHEDPARAM)) != 0) {
+            (void)::posix_spawnattr_destroy(&attr);
+            std::fprintf(stderr, "cits-supervisor: cannot set child scheduling; refusing spawn\n");
+            return -1;
+        }
     }
 
     // Fail closed under secpol: NEVER fall through to spawning an untrusted child inside cits_supervisor_t!
@@ -208,6 +229,10 @@ int main(int argc, char** argv) {
             cfg.allow_fault_inject = true;
         } else if (std::strcmp(argv[i], "--no-telemetry") == 0) {
             cfg.spawn_telemetry = false;
+        } else if (std::strcmp(argv[i], "--trust-dir") == 0 && i + 1 < argc) {
+            cfg.trust_dir = argv[++i];
+        } else if (std::strcmp(argv[i], "--require-signed") == 0) {
+            cfg.require_signed = true;
         }
     }
 
@@ -377,13 +402,30 @@ int main(int argc, char** argv) {
         char arg0[] = "cits-parser";
         char arg1[] = "--epoch";
         char arg3[] = "--port";
-        char arg5[] = "--allow-fault-inject";
-        char* av_fi[] = {arg0, arg1, ep_str.data(), arg3, port_str.data(), arg5, nullptr};
-        char* av_no[] = {arg0, arg1, ep_str.data(), arg3, port_str.data(), nullptr};
+        char arg_fi[] = "--allow-fault-inject";
+        char arg_trust[] = "--trust-dir";
+        char arg_req[] = "--require-signed";
+        std::array<char*, 10> av{};
+        std::size_t ac = 0U;
+        av[ac++] = arg0;
+        av[ac++] = arg1;
+        av[ac++] = ep_str.data();
+        av[ac++] = arg3;
+        av[ac++] = port_str.data();
+        if (cfg.allow_fault_inject) {
+            av[ac++] = arg_fi;
+        }
+        if (cfg.trust_dir != nullptr) {
+            av[ac++] = arg_trust;
+            av[ac++] = const_cast<char*>(cfg.trust_dir);
+        }
+        if (cfg.require_signed) {
+            av[ac++] = arg_req;
+        }
+        av[ac] = nullptr;
 
         parser_pid = spawn_with_secpol(secpol_file.get(), "cits_parser_t",
-                                       kUidParser, kUidParser, parser_path.data(),
-                                       cfg.allow_fault_inject ? av_fi : av_no);
+                                       kUidParser, kUidParser, parser_path.data(), av.data(), kParserRrPrio);
         if (parser_pid < 0) {
             return false;
         }

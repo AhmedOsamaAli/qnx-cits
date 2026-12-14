@@ -74,7 +74,10 @@ if(CITS_BUILD_TESTS AND NOT CMAKE_SYSTEM_NAME STREQUAL "QNX")
         set(CITS_HOST_VANETZA_LIB "$ENV{HOME}/build/vanetza-linux/lib/static")
     endif()
     if(EXISTS "${CITS_HOST_VANETZA_LIB}/libvanetza_geonet.a")
+        find_package(OpenSSL 3 REQUIRED COMPONENTS Crypto)
         set(CITS_HOST_VANETZA_LIBS
+            ${CITS_HOST_VANETZA_LIB}/libvanetza_security.a
+            ${CITS_HOST_VANETZA_LIB}/libvanetza_asn1_security.a
             ${CITS_HOST_VANETZA_LIB}/libvanetza_geonet.a
             ${CITS_HOST_VANETZA_LIB}/libvanetza_btp.a
             ${CITS_HOST_VANETZA_LIB}/libvanetza_asn1.a
@@ -83,38 +86,54 @@ if(CITS_BUILD_TESTS AND NOT CMAKE_SYSTEM_NAME STREQUAL "QNX")
             ${CITS_HOST_VANETZA_LIB}/libvanetza_net.a
             ${CITS_HOST_VANETZA_LIB}/libvanetza_common.a
             ${CITS_HOST_VANETZA_LIB}/libvanetza_access.a
+            OpenSSL::Crypto
             boost_date_time
         )
-
-        add_executable(cits_decoder_tests
-            tests/unit/test_vanetza_decoder.cpp
-            src/parser/vanetza_decoder.cpp
-        )
-        target_include_directories(cits_decoder_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-        target_include_directories(cits_decoder_tests SYSTEM PRIVATE
+        set(CITS_HOST_VANETZA_INCLUDES
             ${CITS_HOST_VANETZA_SRC}
             ${CITS_HOST_VANETZA_SRC}/vanetza/asn1/support
         )
+
+        # TS 103 097 sign/verify + test PKI, uninstrumented for the host tools. The ASan test
+        # binary compiles the same sources itself so the sanitizers cover them.
+        set(CITS_V2X_SOURCES src/security/v2x_verifier.cpp src/security/v2x_pki.cpp)
+        add_library(cits_v2x STATIC ${CITS_V2X_SOURCES})
+        target_include_directories(cits_v2x PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include)
+        target_include_directories(cits_v2x SYSTEM PUBLIC ${CITS_HOST_VANETZA_INCLUDES})
+        target_link_libraries(cits_v2x PUBLIC ${CITS_HOST_VANETZA_LIBS})
+        target_compile_options(cits_v2x PRIVATE -Wall -Wextra -Werror)
+
+        add_executable(cits_decoder_tests
+            tests/unit/test_vanetza_decoder.cpp
+            tests/unit/test_v2x_security.cpp
+            src/parser/vanetza_decoder.cpp
+            ${CITS_V2X_SOURCES}
+        )
+        target_include_directories(cits_decoder_tests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
+        target_include_directories(cits_decoder_tests SYSTEM PRIVATE ${CITS_HOST_VANETZA_INCLUDES})
         target_link_libraries(cits_decoder_tests PRIVATE cits_domain Catch2::Catch2WithMain ${CITS_HOST_VANETZA_LIBS})
         target_compile_options(cits_decoder_tests PRIVATE -Wall -Wextra -Werror)
         add_test(NAME cits_decoder_tests COMMAND cits_decoder_tests)
 
+        # Host test PKI generator (root, AA, AT + negative fixtures); keys never leave build dirs.
+        add_executable(cits_pki host/pki/cits_pki.cpp)
+        target_link_libraries(cits_pki PRIVATE cits_v2x)
+        target_compile_options(cits_pki PRIVATE -Wall -Wextra -Werror)
+
+        # Receive-path signature verification benchmark (also built for QNX as cits-sigbench).
+        add_executable(cits_sigbench tests/bench/sigbench.cpp src/parser/vanetza_decoder.cpp)
+        target_include_directories(cits_sigbench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests/unit)
+        target_link_libraries(cits_sigbench PRIVATE cits_v2x cits_domain)
+        target_compile_options(cits_sigbench PRIVATE -Wall -Wextra -Werror)
+
         # Clean-checkout host ETSI transmitter CLI (used by qnx_vm.sh verify)
         add_executable(cits_peer host/vanetza-peer/cits_peer.cpp)
-        target_include_directories(cits_peer SYSTEM PRIVATE
-            ${CITS_HOST_VANETZA_SRC}
-            ${CITS_HOST_VANETZA_SRC}/vanetza/asn1/support
-        )
-        target_link_libraries(cits_peer PRIVATE ${CITS_HOST_VANETZA_LIBS} pthread)
+        target_link_libraries(cits_peer PRIVATE cits_v2x pthread)
 
         # Clean-checkout pure C++20 60 Hz Workbench Server + IDM Multi-Vehicle Physics
         add_executable(cits_workbench host/bridge/cits_workbench.cpp)
         target_include_directories(cits_workbench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/host/bridge)
-        target_include_directories(cits_workbench SYSTEM PRIVATE
-            ${CITS_HOST_VANETZA_SRC}
-            ${CITS_HOST_VANETZA_SRC}/vanetza/asn1/support
-        )
-        target_link_libraries(cits_workbench PRIVATE ${CITS_HOST_VANETZA_LIBS} pthread)
+        target_link_libraries(cits_workbench PRIVATE cits_v2x pthread)
         target_compile_options(cits_workbench PRIVATE -Wall -Wextra -Werror)
     else()
         message(STATUS "Host Vanetza static libs not found at '${CITS_HOST_VANETZA_LIB}' — skipping cits_decoder_tests, cits_peer, cits_workbench. Build Vanetza for Linux or pass -DCITS_HOST_VANETZA_SRC=... -DCITS_HOST_VANETZA_LIB=... to enable them.")
@@ -147,6 +166,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "QNX")
     endif()
 
     set(VANETZA_QNX_LIBS
+        ${CITS_QNX_SYSROOT}/lib/libvanetza_security.a
+        ${CITS_QNX_SYSROOT}/lib/libvanetza_asn1_security.a
         ${CITS_QNX_SYSROOT}/lib/libvanetza_geonet.a
         ${CITS_QNX_SYSROOT}/lib/libvanetza_btp.a
         ${CITS_QNX_SYSROOT}/lib/libvanetza_asn1.a
@@ -156,6 +177,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "QNX")
         ${CITS_QNX_SYSROOT}/lib/libvanetza_common.a
         ${CITS_QNX_SYSROOT}/lib/libvanetza_access.a
         ${CITS_QNX_SYSROOT}/lib/libboost_date_time.a
+        crypto
     )
 
     add_library(cits_qnx_os STATIC
@@ -168,6 +190,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "QNX")
     if(EXISTS "${CITS_QNX_SYSROOT}/lib/libvanetza_geonet.a")
         add_library(cits_vanetza_decoder STATIC
             src/parser/vanetza_decoder.cpp
+            src/security/v2x_verifier.cpp
+            src/security/v2x_pki.cpp
         )
         target_include_directories(cits_vanetza_decoder PUBLIC
             ${CMAKE_CURRENT_SOURCE_DIR}/include
@@ -212,5 +236,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "QNX")
         target_link_libraries(cits-baseline-monolith PRIVATE cits_vanetza_decoder cits_qnx_os socket)
         target_compile_options(cits-baseline-monolith PRIVATE -Wall -Wextra -Werror)
         target_link_options(cits-baseline-monolith PRIVATE -N 2048K)
+
+        # [7] cits-sigbench: on-target TS 103 097 verify + decode latency (not part of the stack)
+        add_executable(cits-sigbench tests/bench/sigbench.cpp)
+        target_include_directories(cits-sigbench PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/tests/unit)
+        target_link_libraries(cits-sigbench PRIVATE cits_vanetza_decoder)
+        target_compile_options(cits-sigbench PRIVATE -Wall -Wextra -Werror)
+        target_link_options(cits-sigbench PRIVATE -N 2048K)
     endif()
 endif()
