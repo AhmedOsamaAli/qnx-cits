@@ -30,6 +30,7 @@ from pathlib import Path
 REPO_DIR = Path(__file__).resolve().parents[2]
 COCKPIT_DIR = REPO_DIR / "host" / "cockpit"
 PEER_BIN = REPO_DIR / "build-host-rel" / "cits_peer"
+PKI_DIR = REPO_DIR / "build-qnx" / "pki"
 VM_SCRIPT = REPO_DIR / "host" / "scripts" / "qnx_vm.sh"
 EVIDENCE_PCAP = REPO_DIR / "docs" / "evidence" / "qnx-cits-etsi-capture.pcap"
 PCAP_TAP_PORT = 8949
@@ -173,9 +174,13 @@ class BridgeState:
     def _start_peer_daemon(self) -> None:
         if not PEER_BIN.exists():
             return
+        cmd = [str(PEER_BIN), "--daemon", "--port", "8947", "--port", "8948", "--port", str(PCAP_TAP_PORT)]
+        # The QNX image built by qnx_vm.sh requires TS 103 097 signatures; sign with its test PKI.
+        if (PKI_DIR / "at.cert").exists():
+            cmd += ["--pki-dir", str(PKI_DIR)]
         try:
             self._peer_proc = subprocess.Popen(
-                [str(PEER_BIN), "--daemon", "--port", "8947", "--port", "8948", "--port", str(PCAP_TAP_PORT)],
+                cmd,
                 stdin=subprocess.PIPE,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,

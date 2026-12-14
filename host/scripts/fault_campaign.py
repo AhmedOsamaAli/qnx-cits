@@ -30,8 +30,11 @@ def get_snapshot(url: str) -> dict:
         return json.loads(resp.read().decode("utf-8"))
 
 
+PKI_ARGS: list[str] = []
+
+
 def run_peer(peer_bin: str, *args: str) -> None:
-    subprocess.run([peer_bin, "--port", "8947", *args], check=True, stdout=subprocess.DEVNULL)
+    subprocess.run([peer_bin, "--port", "8947", *PKI_ARGS, *args], check=True, stdout=subprocess.DEVNULL)
 
 
 def run_ssh(cmd: str) -> str:
@@ -61,12 +64,16 @@ def percentile(vals: list[float], p: float) -> float:
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--peer", default="./build-host-noasan/cits_peer")
+    ap.add_argument("--pki-dir", default="./build-qnx/pki",
+                    help="TS 103 097 test PKI written by qnx_vm.sh build-image ('' sends unsigned frames)")
     ap.add_argument("--url", default="http://127.0.0.1:9100/api/snapshot")
     ap.add_argument("--sigsegv-trials", type=int, default=30)
     ap.add_argument("--hang-trials", type=int, default=10)
     ap.add_argument("--storm-cycles", type=int, default=32)
     ap.add_argument("--out", default="docs/evidence/fault-campaign-qnx8.txt")
     args = ap.parse_args()
+    if args.pki_dir:
+        PKI_ARGS.extend(["--pki-dir", args.pki_dir])
 
     lines: list[str] = []
 
