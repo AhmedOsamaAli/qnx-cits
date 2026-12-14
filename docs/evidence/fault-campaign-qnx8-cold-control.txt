@@ -1,0 +1,101 @@
+=== QNX-CITS LIVE 200-FAULT STATISTICAL RECOVERY CAMPAIGN (2026-12-14T22:36:21Z) ===
+Target : QNX noname 8.0.0 2026/10/30-09:10:05EDT x86pc x86_64
+Policy : policy id:ba52d72d (immutable)
+Parser : epoch=1 port=8947 uid=2002 fault_inject=1 trust=/proc/boot/cits-pki require_signed=1 sched=rr/20 standby=0 trust_ms=4.48 ready_ms=0.92 (ingest=0.10 bind+run=0.82)
+Superv.: CITS_SUPERVISOR_READY advisor_pid=372757 parser_pid=372759 telemetry_pid=372758 epoch=1 warm_standby=0 standby_uid=2006
+Traffic: ETSI TS 103 097 signed (./build-qnx/pki)
+Method : ISO 26262-style controlled fault injection on patched Vanetza v26.09 (QEMU KVM x86_64)
+
+[BASELINE] advisor_gen=1 ticks=2006 advisory=BRAKE_ADVISORY parser_pid=372759 epoch=1 miss=0 max_jitter_ms=2.11
+
+--- PHASE 1: 30x Isolated Fast-Path SIGSEGV Crashes (10.3s spacing -> 0ms backoff) ---
+  SIGSEGV #01/30: pid 372759->1019906 epoch 1->3 recovery_ms= 18.35 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=2.11
+  SIGSEGV #02/30: pid 1019906->1019922 epoch 3->5 recovery_ms= 27.62 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=2.11
+  SIGSEGV #03/30: pid 1019922->1028098 epoch 5->7 recovery_ms= 23.42 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=2.11
+  SIGSEGV #04/30: pid 1028098->1032194 epoch 7->9 recovery_ms= 21.21 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=2.11
+  SIGSEGV #05/30: pid 1032194->1032210 epoch 9->11 recovery_ms= 15.29 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=2.11
+  SIGSEGV #06/30: pid 1032210->1040386 epoch 11->13 recovery_ms= 23.05 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=2.11
+  SIGSEGV #07/30: pid 1040386->1040402 epoch 13->15 recovery_ms= 20.20 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=3.07
+  SIGSEGV #08/30: pid 1040402->1048578 epoch 15->17 recovery_ms= 23.20 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=3.65
+  SIGSEGV #09/30: pid 1048578->1052674 epoch 17->19 recovery_ms= 34.80 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=3.65
+  SIGSEGV #10/30: pid 1052674->1056770 epoch 19->21 recovery_ms= 25.23 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=3.65
+  SIGSEGV #11/30: pid 1056770->1060866 epoch 21->23 recovery_ms= 22.94 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=3.65
+  SIGSEGV #12/30: pid 1060866->1064962 epoch 23->25 recovery_ms= 19.96 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=3.65
+  SIGSEGV #13/30: pid 1064962->1069058 epoch 25->27 recovery_ms= 19.42 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=3.65
+  SIGSEGV #14/30: pid 1069058->1069074 epoch 27->29 recovery_ms= 24.96 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=3.65
+  SIGSEGV #15/30: pid 1069074->1077250 epoch 29->31 recovery_ms= 26.36 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=3.65
+  SIGSEGV #16/30: pid 1077250->1081346 epoch 31->33 recovery_ms= 24.44 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=3.65
+  SIGSEGV #17/30: pid 1081346->1085442 epoch 33->35 recovery_ms= 24.62 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=3.65
+  SIGSEGV #18/30: pid 1085442->1089538 epoch 35->37 recovery_ms= 28.67 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=3.65
+  SIGSEGV #19/30: pid 1089538->1089554 epoch 37->39 recovery_ms= 20.69 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=3.65
+  SIGSEGV #20/30: pid 1089554->1097730 epoch 39->41 recovery_ms= 26.89 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=3.65
+  SIGSEGV #21/30: pid 1097730->1101826 epoch 41->43 recovery_ms= 22.35 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=3.65
+  SIGSEGV #22/30: pid 1101826->1101842 epoch 43->45 recovery_ms= 26.58 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=3.65
+  SIGSEGV #23/30: pid 1101842->1110018 epoch 45->47 recovery_ms= 26.25 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=3.65
+  SIGSEGV #24/30: pid 1110018->1110034 epoch 47->49 recovery_ms= 19.94 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=3.65
+  SIGSEGV #25/30: pid 1110034->1114114 epoch 49->51 recovery_ms= 25.36 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=3.65
+  SIGSEGV #26/30: pid 1114114->1118226 epoch 51->53 recovery_ms= 25.64 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=3.65
+  SIGSEGV #27/30: pid 1118226->1126402 epoch 53->55 recovery_ms= 26.81 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=3.65
+  SIGSEGV #28/30: pid 1126402->1130498 epoch 55->57 recovery_ms= 24.30 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=3.65
+  SIGSEGV #29/30: pid 1130498->1130514 epoch 57->59 recovery_ms= 24.37 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=3.65
+  SIGSEGV #30/30: pid 1130514->1138690 epoch 59->61 recovery_ms= 23.31 advisory=BRAKE_ADVISORY miss=0 max_jitter_ms=3.65
+PHASE 1 SUMMARY: 30/30 SURVIVED | min=15.29 ms | median=24.34 ms | p95=28.20 ms | p99=33.02 ms | max=34.80 ms | mean=23.87 ms | false_clears=0
+
+--- PHASE 2: 10x Isolated 250ms Parser Hang -> Supervisor SIGKILL (10.5s spacing) ---
+  HANG    #01/10: pid 1138690->1142786 epoch 61->63 sig=9 post_detect_ms= 36.06 advisory=BRAKE_ADVISORY miss=0
+  HANG    #02/10: pid 1142786->1146882 epoch 63->65 sig=9 post_detect_ms= 57.46 advisory=BRAKE_ADVISORY miss=0
+  HANG    #03/10: pid 1146882->1150978 epoch 65->67 sig=9 post_detect_ms= 41.49 advisory=BRAKE_ADVISORY miss=0
+  HANG    #04/10: pid 1150978->1155074 epoch 67->69 sig=9 post_detect_ms= 38.05 advisory=BRAKE_ADVISORY miss=0
+  HANG    #05/10: pid 1155074->1159170 epoch 69->71 sig=9 post_detect_ms= 35.40 advisory=BRAKE_ADVISORY miss=0
+  HANG    #06/10: pid 1159170->1163266 epoch 71->73 sig=9 post_detect_ms= 34.66 advisory=BRAKE_ADVISORY miss=2
+  HANG    #07/10: pid 1163266->1167362 epoch 73->75 sig=9 post_detect_ms= 37.96 advisory=BRAKE_ADVISORY miss=2
+  HANG    #08/10: pid 1167362->1171458 epoch 75->77 sig=9 post_detect_ms= 36.76 advisory=BRAKE_ADVISORY miss=2
+  HANG    #09/10: pid 1171458->1175554 epoch 77->79 sig=9 post_detect_ms= 36.65 advisory=BRAKE_ADVISORY miss=2
+  HANG    #10/10: pid 1175554->1179650 epoch 79->81 sig=9 post_detect_ms= 36.87 advisory=BRAKE_ADVISORY miss=2
+PHASE 2 SUMMARY: 10/10 RECOVERED (SIGKILL=9) | min=34.66 ms | median=36.82 ms | max=57.46 ms | false_clears=0
+
+--- PHASE 3: 32x Rapid-Fire 5-Crash Storm Cycles (160 SIGSEGVs -> Backoff Ladder + DEGRADED_LOCKED_OUT + 8s Auto-Heal) ---
+  STORM CYCLE #01/32: 5/5 crashes (backoff_ms=[26.4,131.4,287.4,553.6]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.14s | pid=1200130 epoch=91 lockout_ticks=+407 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #02/32: 5/5 crashes (backoff_ms=[25.8,139.7,272.9,539.5]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.08s | pid=1220610 epoch=101 lockout_ticks=+404 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #03/32: 5/5 crashes (backoff_ms=[20.1,123.6,304.0,548.1]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.07s | pid=1241090 epoch=111 lockout_ticks=+403 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #04/32: 5/5 crashes (backoff_ms=[17.1,134.9,286.2,520.7]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.04s | pid=1261570 epoch=121 lockout_ticks=+402 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #05/32: 5/5 crashes (backoff_ms=[15.4,134.7,266.3,532.7]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.06s | pid=1282050 epoch=131 lockout_ticks=+403 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #06/32: 5/5 crashes (backoff_ms=[27.7,130.7,284.0,539.9]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.10s | pid=1302530 epoch=141 lockout_ticks=+405 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #07/32: 5/5 crashes (backoff_ms=[22.6,124.0,282.7,539.2]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.04s | pid=1323010 epoch=151 lockout_ticks=+402 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #08/32: 5/5 crashes (backoff_ms=[21.7,150.4,291.3,524.9]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.05s | pid=1343490 epoch=161 lockout_ticks=+402 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #09/32: 5/5 crashes (backoff_ms=[27.0,143.3,288.1,536.2]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.08s | pid=1363970 epoch=171 lockout_ticks=+404 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #10/32: 5/5 crashes (backoff_ms=[23.2,131.2,287.3,533.2]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.14s | pid=1384450 epoch=181 lockout_ticks=+407 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #11/32: 5/5 crashes (backoff_ms=[17.8,138.9,283.6,538.6]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.10s | pid=1404930 epoch=191 lockout_ticks=+405 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #12/32: 5/5 crashes (backoff_ms=[36.1,122.1,290.4,544.6]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.12s | pid=1425410 epoch=201 lockout_ticks=+406 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #13/32: 5/5 crashes (backoff_ms=[23.6,135.4,299.7,533.0]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.13s | pid=1445890 epoch=211 lockout_ticks=+406 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #14/32: 5/5 crashes (backoff_ms=[24.3,139.8,291.4,539.2]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.13s | pid=1466370 epoch=221 lockout_ticks=+407 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #15/32: 5/5 crashes (backoff_ms=[21.5,136.6,291.7,532.3]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.17s | pid=1568770 epoch=231 lockout_ticks=+409 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #16/32: 5/5 crashes (backoff_ms=[23.7,131.7,279.0,525.3]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.09s | pid=1589250 epoch=241 lockout_ticks=+405 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #17/32: 5/5 crashes (backoff_ms=[24.1,129.3,277.0,520.3]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.15s | pid=1609730 epoch=251 lockout_ticks=+407 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #18/32: 5/5 crashes (backoff_ms=[21.3,128.7,280.6,527.7]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.04s | pid=1630210 epoch=261 lockout_ticks=+402 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #19/32: 5/5 crashes (backoff_ms=[18.1,122.1,268.9,534.4]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.05s | pid=1650690 epoch=271 lockout_ticks=+402 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #20/32: 5/5 crashes (backoff_ms=[29.1,149.9,299.4,539.8]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.09s | pid=1671170 epoch=281 lockout_ticks=+404 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #21/32: 5/5 crashes (backoff_ms=[21.1,127.3,287.7,536.3]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.14s | pid=1691650 epoch=291 lockout_ticks=+406 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #22/32: 5/5 crashes (backoff_ms=[26.1,130.0,294.8,534.4]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.15s | pid=1712130 epoch=301 lockout_ticks=+407 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #23/32: 5/5 crashes (backoff_ms=[27.4,138.3,282.2,529.3]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.10s | pid=1732610 epoch=311 lockout_ticks=+405 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #24/32: 5/5 crashes (backoff_ms=[17.9,150.7,277.3,533.3]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.14s | pid=1753090 epoch=321 lockout_ticks=+407 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #25/32: 5/5 crashes (backoff_ms=[23.9,142.1,277.2,535.7]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.15s | pid=1773570 epoch=331 lockout_ticks=+407 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #26/32: 5/5 crashes (backoff_ms=[24.1,131.2,290.1,545.9]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.14s | pid=1794050 epoch=341 lockout_ticks=+407 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #27/32: 5/5 crashes (backoff_ms=[22.6,129.3,288.2,529.5]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.14s | pid=1814530 epoch=351 lockout_ticks=+406 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #28/32: 5/5 crashes (backoff_ms=[20.6,136.0,295.1,540.8]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.09s | pid=1835010 epoch=361 lockout_ticks=+405 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #29/32: 5/5 crashes (backoff_ms=[23.2,130.2,292.8,540.5]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.12s | pid=1855490 epoch=371 lockout_ticks=+406 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #30/32: 5/5 crashes (backoff_ms=[23.2,143.1,289.9,532.6]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.13s | pid=1875970 epoch=381 lockout_ticks=+406 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #31/32: 5/5 crashes (backoff_ms=[21.7,131.9,292.5,538.3]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.10s | pid=1896450 epoch=391 lockout_ticks=+405 advisory=BRAKE_ADVISORY miss=2
+  STORM CYCLE #32/32: 5/5 crashes (backoff_ms=[19.5,142.2,291.4,541.1]) -> DEGRADED_LOCKED_OUT -> AUTO-HEAL 8.11s | pid=1916930 epoch=401 lockout_ticks=+406 advisory=BRAKE_ADVISORY miss=2
+PHASE 3 SUMMARY: 32/32 STORM LOCKOUTS & AUTO-HEALS (160 SIGSEGVs) | cooldown_min=8.04s | cooldown_median=8.10s | cooldown_max=8.17s | false_clears=0
+
+=== OVERALL CAMPAIGN VERDICT ===
+TOTAL_FAULTS_INJECTED = 200 (30 Isolated SIGSEGV + 10 Hang SIGKILL + 160 Storm-Cycle SIGSEGV across 32 Lockouts)
+ADVISOR_UPTIME        = 100% (advisor_gen=1->1, gen_changes=0, ticks=2006->38078)
+FALSE_CLEAR_ADVISORY  = 0 (fail-conservative hold invariant)
+SIGSEGV_FAST_RECOVERY = min 15.29 ms | median 24.34 ms | p95 28.20 ms | p99 33.02 ms | max 34.80 ms
+HANG_SIGKILL_RECOVERY = min 34.66 ms | median 36.82 ms | max 57.46 ms
+STORM_AUTO_HEAL       = 32/32 cycles | median 8.10 s | max 8.17 s
+QNX_50HZ_METRICS      = missed_deadlines=2 (delta=2) | max_tick_jitter_ms=6.67
+DURATION_S            = 723
+CAMPAIGN_PASS

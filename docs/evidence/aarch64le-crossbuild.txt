@@ -1,6 +1,15 @@
 build-qnx-aarch64le/cits-advisor:           ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=3bf1d5d835176e6e23fd74a46b15752a, with debug_info, not stripped
-build-qnx-aarch64le/cits-baseline-monolith: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=d61368953be1310b36daab3c3a8ce16b, with debug_info, not stripped
+build-qnx-aarch64le/cits-baseline-monolith: ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=e5dd6ab10fb66475b96e05f269f9348b, with debug_info, not stripped
 build-qnx-aarch64le/cits-egosim:            ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=75e5430b3083319f397ecba63e6acddd, with debug_info, not stripped
-build-qnx-aarch64le/cits-parser:            ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=dca24753eaf03c19202ff846ff148f5a, with debug_info, not stripped
-build-qnx-aarch64le/cits-supervisor:        ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=fc2a87887cb08cb961cb5b2f0dc49820, with debug_info, not stripped
-build-qnx-aarch64le/cits-telemetry:         ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=3549c75cf15d45b056561f3adc168ebb, with debug_info, not stripped
+build-qnx-aarch64le/cits-parser:            ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=b3f98aad32bf9f761b2c88659f5015ce, with debug_info, not stripped
+build-qnx-aarch64le/cits-supervisor:        ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=3a14698958ba84807c5d12999c7db321, with debug_info, not stripped
+build-qnx-aarch64le/cits-telemetry:         ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=d1aa9fd8ebe8d1500e4471bf9bc3b5e2, with debug_info, not stripped
+build-qnx-aarch64le/cits-sigbench:          ELF 64-bit LSB pie executable, ARM aarch64, version 1 (SYSV), dynamically linked, interpreter /usr/lib/ldqnx-64.so.2, BuildID[md5/uuid]=c26356f47b676cba7a7daf50e21aeaec, with debug_info, not stripped
+cits-parser NEEDED [libsecpol.so.1]
+cits-parser NEEDED [libslog2.so.1]
+cits-parser NEEDED [libsocket.so.4]
+cits-parser NEEDED [libcrypto.so.3]
+cits-parser NEEDED [libstdc++.so.6]
+cits-parser NEEDED [libm.so.3]
+cits-parser NEEDED [libc.so.6]
+cits-parser NEEDED [libgcc_s.so.1]
