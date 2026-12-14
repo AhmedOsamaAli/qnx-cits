@@ -570,7 +570,7 @@
               <!-- Outer microkernel frame -->
               <rect x="2" y="2" width="856" height="424" rx="4" fill="#ffffff" stroke="#94a3b8" stroke-width="1.2"/>
               <rect x="2" y="2" width="856" height="40" fill="#11161f"/>
-              <text x="18" y="28" fill="#f1f5f9" font-family="IBM Plex Mono, monospace" font-size="18" font-weight="600">QNX OS 8.0 procnto microkernel · immutable secpol 0xd0c05808</text>
+              <text x="18" y="28" fill="#f1f5f9" font-family="IBM Plex Mono, monospace" font-size="18" font-weight="600">QNX OS 8.0 procnto microkernel · immutable secpol 0xba52d72d</text>
 
               <!-- Z-ORDER 1: Trust Zones (behind arrows and nodes) -->
               <rect x="16" y="58" width="250" height="224" rx="6" fill="#fffbeb" fill-opacity="0.55" stroke="#b45309" stroke-width="1.3" stroke-dasharray="6 4"/>
@@ -923,7 +923,7 @@ mount_point 2003:2003 { u::rw g::r o::0 u:2005:w u:0:rw }   /dev/cits/ego;</pre>
           </div>
 
           <h2>Live-captured kernel breakout probes</h2>
-          <p>Select any forbidden operation below to inspect the exact kernel response captured live on QNX OS 8.0 under policy <code>0xd0c05808</code> (full log in <code>docs/evidence/live-qnx-verification.txt</code>):</p>
+          <p>Select any forbidden operation below to inspect the exact kernel response captured live on QNX OS 8.0 under policy <code>0xba52d72d</code> (full log in <code>docs/evidence/live-qnx-verification.txt</code>):</p>
 
           <div class="interactive-section" id="secpol-playground">
             <div class="ctrl-strip">
@@ -942,7 +942,7 @@ mount_point 2003:2003 { u::rw g::r o::0 u:2005:w u:0:rw }   /dev/cits/ego;</pre>
           </div>
 
           <div class="note-block">
-            <strong>Control-arm necessity proof (<code>docs/evidence/secpol-control-arm.txt</code>):</strong> Running the exact same stripped QNX 8.0 binaries on a <code>--secpol=no</code> (<code>policy id:0</code>) image lets SSH <code>root</code> hijack <code>/dev/cits/ingest</code> (<code>rc=0</code>) and lets both <code>cits-advisor</code> and <code>cits-egosim</code> open <code>AF_INET</code> UDP sockets (<code>rc=3</code>). Enabling immutable <code>0xd0c05808</code> blocks all three inside <code>procnto</code> with <code>EPERM</code>.
+            <strong>Control-arm necessity proof (<code>docs/evidence/secpol-control-arm.txt</code>):</strong> Running the exact same stripped QNX 8.0 binaries on a <code>--secpol=no</code> (<code>policy id:0</code>) image lets SSH <code>root</code> hijack <code>/dev/cits/ingest</code> (<code>rc=0</code>) and lets both <code>cits-advisor</code> and <code>cits-egosim</code> open <code>AF_INET</code> UDP sockets (<code>rc=3</code>). Enabling the immutable policy (revision <code>0xd0c05808</code> in that capture) blocks all three inside <code>procnto</code> with <code>EPERM</code>.
           </div>
 
           <div class="quiz" id="secpol-quiz">
@@ -960,11 +960,11 @@ mount_point 2003:2003 { u::rw g::r o::0 u:2005:w u:0:rw }   /dev/cits/ego;</pre>
         <section class="step-panel" data-step="4">
           <h1>Single-reactor pulse supervision and epoch fencing</h1>
 
-          <p>Inside <code>src/supervisor/main.cpp</code>, the supervisor runs one <code>MsgReceivePulse()</code> loop that merges kernel child-death notifications (<code>PROCMGR_EVENT_PROCESS_DEATH</code>) with a 100 ms watchdog timer:</p>
+          <p>Inside <code>src/supervisor/main.cpp</code>, the supervisor runs one <code>MsgReceivePulse()</code> loop that merges kernel child-death notifications (<code>PROCMGR_EVENT_PROCESS_DEATH</code>) with a 20 ms watchdog timer (one advisor tick):</p>
           <ol>
             <li><strong>Reap without blocking:</strong> On a death pulse, call <code>waitpid(-1, &amp;st, WNOHANG)</code>.</li>
-            <li><strong>Fence before spawning:</strong> Send a <code>TimerTimeout</code>-bounded <code>devctl(/dev/cits/ctl, EPOCH_ADVANCE)</code> and wait for the advisor's ACK before spawning, preventing races with stray packets from the dead parser.</li>
-            <li><strong>Respawn in its sandbox:</strong> Launch the new parser with <code>secpol_posix_spawnattr_settypeid()</code> and <code>posix_spawnattr_setcred()</code> so it starts directly as UID 2002 under <code>cits_parser_t</code>.</li>
+            <li><strong>Fence before the replacement runs:</strong> Send a <code>TimerTimeout</code>-bounded <code>devctl(/dev/cits/ctl, EPOCH_ADVANCE)</code> and wait for the advisor's ACK first, preventing races with stray packets from the dead parser.</li>
+            <li><strong>Wake the warm standby:</strong> A standby parser, launched earlier with <code>secpol_posix_spawnattr_settypeid()</code>, <code>posix_spawnattr_setcred()</code> (UID 2006) and <code>posix_spawnattr_setsigmask()</code> (SIGUSR2 blocked from birth), has already loaded OpenSSL and its trust anchors and waits in <code>sigwaitinfo()</code>. <code>sigqueue(SIGUSR2, epoch)</code> wakes it; it switches to UID 2002, binds and enters the W^X run type. Waiting under its own UID means the live parser can neither signal it nor open its <code>/proc</code> memory. With no standby ready, the supervisor cold-spawns a parser instead.</li>
           </ol>
 
           <div class="code-head"><span>Server-side channel flags in src/advisor/main.cpp</span><span class="code-meta"><span class="lang">cpp</span><button class="copy-btn" type="button">Copy</button></span></div>
@@ -1025,7 +1025,7 @@ dispatch_t* dpp = ::dispatch_create_channel(chid, DISPATCH_FLAG_NOLOCK);</pre>
                 <!-- Supervisor -->
                 <rect id="v-sup-box" x="4" y="168" width="578" height="86" rx="3" fill="#ffffff" stroke="#9a3412" stroke-width="1.8"/>
                 <text x="18" y="198" fill="#0f172a" font-family="IBM Plex Mono, monospace" font-size="17.5" font-weight="600">cits-supervisor (MsgReceivePulse)</text>
-                <text id="v-sup-sub" x="18" y="230" fill="#475569" font-family="IBM Plex Sans, sans-serif" font-size="17.5">Watching PROCMGR_EVENT_PROCESS_DEATH + 100 ms watchdog</text>
+                <text id="v-sup-sub" x="18" y="230" fill="#475569" font-family="IBM Plex Sans, sans-serif" font-size="17.5">Watching PROCMGR_EVENT_PROCESS_DEATH + 20 ms watchdog</text>
 
                 <!-- Connectors -->
                 <line x1="120" y1="110" x2="120" y2="168" stroke="#334155" stroke-width="1.5" stroke-dasharray="4 3"/>
@@ -1061,7 +1061,7 @@ dispatch_t* dpp = ::dispatch_create_channel(chid, DISPATCH_FLAG_NOLOCK);</pre>
         <section class="step-panel" data-step="5">
           <h1>Run live proofs and the 200-fault campaign</h1>
 
-          <p>Cross-compile the QNX 8.0 binaries, build the immutable-<code>secpol</code> QEMU image, boot, and run both the L3/L4/L5 verification script and our reproducible 200-fault statistical campaign:</p>
+          <p>Cross-compile the QNX 8.0 binaries, build the immutable-<code>secpol</code> QEMU image, boot, and run both the L3/L4/L5 verification script (plus the L6 ETSI TS 103 097 signature probes: tampered, forged, replayed and unsigned CAMs are dropped inside the sandboxed parser) and our reproducible 200-fault statistical campaign:</p>
 
           <div class="code-head"><span>Build, boot, verify, and launch the live 60 Hz Workbench</span><span class="code-meta"><span class="lang">bash</span><button class="copy-btn" type="button">Copy</button></span></div>
           <div class="code-wrap">
@@ -1082,28 +1082,29 @@ python3 host/scripts/verify_claims.py
           </div>
 
           <h2>Measured 200-fault recovery distribution on QNX OS 8.0</h2>
-          <p>Every number below comes directly from <code>docs/evidence/fault-campaign-qnx8.txt</code> under immutable policy <code>0xd0c05808</code> across 36,997 consecutive 50 Hz ticks:</p>
+          <p>Every number below comes directly from <code>docs/evidence/fault-campaign-qnx8.txt</code> (warm standby, 35,936 consecutive 50 Hz ticks) and <code>docs/evidence/fault-campaign-qnx8-cold-control.txt</code> (the same binaries with the standby disabled), both under immutable policy <code>0xba52d72d</code>:</p>
 
           <div class="metric-row" id="campaign-chart">
-            <div class="m-cell"><span>SIGSEGV median (30/30)</span><strong>15.16 ms</strong></div>
-            <div class="m-cell"><span>Hang SIGKILL (10/10)</span><strong>99.40 ms</strong></div>
-            <div class="m-cell"><span>Storm auto-heals</span><strong>32 / 32</strong></div>
+            <div class="m-cell"><span>SIGSEGV median, warm standby</span><strong>1.18 ms</strong></div>
+            <div class="m-cell"><span>SIGSEGV median, cold restart</span><strong>24.34 ms</strong></div>
+            <div class="m-cell"><span>Hang SIGKILL median (10/10)</span><strong>14.04 ms</strong></div>
             <div class="m-cell"><span>Advisor uptime</span><strong>100%</strong></div>
           </div>
 
           <div class="diagram-block">
-            <svg id="sigsegv-svg" viewBox="0 0 760 236" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Bar chart of 30 measured QNX OS 8.0 SIGSEGV recovery times"></svg>
-            <div class="chart-readout" id="chart-tip">Select or hover any of the 30 measured SIGSEGV trials above to inspect its QNX PID transition and epoch fence.</div>
+            <svg id="sigsegv-svg" viewBox="0 0 760 236" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Paired bars of 30 measured SIGSEGV recovery times per arm on QNX OS 8.0, warm standby versus cold restart, on a logarithmic axis"></svg>
+            <div class="chart-readout" id="chart-tip">Select or hover any trial to compare its warm-standby and cold-restart recovery times.</div>
           </div>
 
           <div class="code-head"><span>Expected campaign verdict</span><span class="lang">stdout</span></div>
           <pre class="expected">TOTAL_FAULTS_INJECTED = 200 (30 Isolated SIGSEGV + 10 Hang SIGKILL + 160 Storm-Cycle SIGSEGV across 32 Lockouts)
-ADVISOR_UPTIME        = 100% (advisor_gen=1-&gt;1, gen_changes=0, ticks=496-&gt;37493)
+ADVISOR_UPTIME        = 100% (advisor_gen=1-&gt;1, gen_changes=0, ticks=2010-&gt;37946)
 FALSE_CLEAR_ADVISORY  = 0 (fail-conservative hold invariant)
-SIGSEGV_FAST_RECOVERY = min 10.73 ms | median 15.16 ms | p95 26.75 ms | p99 32.90 ms | max 34.09 ms
-HANG_SIGKILL_RECOVERY = min 55.48 ms | median 99.40 ms | max 133.27 ms
-STORM_AUTO_HEAL       = 32/32 cycles | median 7.91 s | max 8.24 s
-QNX_50HZ_METRICS      = missed_deadlines=2 (delta=2) | max_tick_jitter_ms=11.15
+SIGSEGV_FAST_RECOVERY = min 0.62 ms | median 1.18 ms | p95 2.34 ms | p99 2.44 ms | max 2.46 ms
+HANG_SIGKILL_RECOVERY = min 11.68 ms | median 14.04 ms | max 16.03 ms
+STORM_AUTO_HEAL       = 32/32 cycles | median 8.13 s | max 8.17 s
+QNX_50HZ_METRICS      = missed_deadlines=5 (delta=4) | max_tick_jitter_ms=8.52
+DURATION_S            = 720
 CAMPAIGN_PASS</pre>
 
           <figure>
@@ -1215,7 +1216,7 @@ file build-qnx-aarch64le/cits-*</pre>
       {
         specs: [
           ['Target OS', 'QNX OS 8.0'],
-          ['Policy ID', '0xd0c05808'],
+          ['Policy ID', '0xba52d72d'],
           ['Safety loop', '50 Hz / 20 ms'],
           ['Processes', '4 isolated'],
         ],
@@ -1253,7 +1254,7 @@ file build-qnx-aarch64le/cits-*</pre>
       },
       {
         specs: [
-          ['Policy hash', '0xd0c05808'],
+          ['Policy hash', '0xba52d72d'],
           ['Enforcement', 'Immutable boot'],
           ['Root probes', '3/3 blocked'],
           ['Sandbox probes', '3/3 EPERM'],
@@ -1279,9 +1280,9 @@ file build-qnx-aarch64le/cits-*</pre>
       {
         specs: [
           ['Total faults', '200 / 200'],
-          ['SIGSEGV med', '15.16 ms (30/30)'],
-          ['Hang SIGKILL', '99.40 ms (10/10)'],
-          ['Storm heals', '32 / 32 (7.91 s)'],
+          ['SIGSEGV med', '1.18 ms warm / 24.34 ms cold'],
+          ['Hang SIGKILL', '14.04 ms (10/10)'],
+          ['Storm heals', '32 / 32 (8.13 s)'],
         ],
         files: [
           'host/scripts/fault_campaign.py',
@@ -1527,7 +1528,7 @@ file build-qnx-aarch64le/cits-*</pre>
         t: 0, pStroke: '#004B8D', pSub: 'ONLINE · Ep 1 · 372759',
         aStroke: '#046C4E', aSub: 'BRAKE_ADVISORY · 0 miss',
         mStroke: '#046C4E', mSub: 'ALIVE · 50 Hz',
-        supSub: 'Watching PROCMGR_EVENT_PROCESS_DEATH and 100 ms watchdog',
+        supSub: 'Watching PROCMGR_EVENT_PROCESS_DEATH and 20 ms watchdog',
         bx: 280, by: 59, bCol: '#004B8D', bLbl: 'Nominal IPC',
         badge: 'NOMINAL · EPOCH 1 · 50 HZ', badgeCls: '',
         hbSummary: 'QNX-CITS: 50 Hz (0 miss) | Monolith: 50 Hz alive',
@@ -1555,18 +1556,18 @@ file build-qnx-aarch64le/cits-*</pre>
           badge: 'FENCING EPOCH 2 · 0 MISS', badgeCls: 'warn',
           hbSummary: 'QNX-CITS: 50 Hz (0 miss) | Monolith: DEAD (0 Hz)',
           hbQnx: 'QNX: 50 Hz OK', hbMono: 'MONO: FLATLINE', hbMonoCol: '#fca5a5',
-          log: '<strong>t = 2.9 ms:</strong> Supervisor reaps the dead parser and advances the advisor epoch synchronously before spawning, preventing races with late packets.',
+          log: '<strong>t &#8776; 1 ms:</strong> The kernel delivers the death notice; the supervisor reaps the parser and advances the advisor epoch synchronously before waking the standby, preventing races with late packets.',
         },
         {
-          t: 1750, pStroke: '#004B8D', pSub: 'ONLINE · Ep 3 · 905218',
+          t: 1750, pStroke: '#004B8D', pSub: 'ONLINE · Ep 3 · 372760',
           aStroke: '#046C4E', aSub: 'BRAKE_ADVISORY · 0 miss',
           mStroke: '#b91c1c', mSub: 'DEAD · 0 HZ',
-          supSub: 'Spawned cits-parser under cits_parser_t (uid 2002)',
-          bx: 280, by: 59, bCol: '#046C4E', bLbl: '15.16 ms med',
+          supSub: 'Woke the warm standby (uid 2006 -> 2002)',
+          bx: 280, by: 59, bCol: '#046C4E', bLbl: '1.18 ms med',
           badge: 'NOMINAL · EPOCH 3 · RECOVERED', badgeCls: '',
           hbSummary: 'QNX-CITS: 50 Hz (0 miss) | Monolith: DEAD (0 Hz)',
           hbQnx: 'QNX: 50 Hz OK', hbMono: 'MONO: FLATLINE', hbMonoCol: '#fca5a5',
-          log: '<strong>t = 15.16 ms median:</strong> Fresh sandboxed parser online on Epoch 3. Advisor stayed online at 50 Hz with zero false clear alerts (30/30 isolated SIGSEGV trials).',
+          log: '<strong>+1.18 ms median:</strong> The pre-verified warm standby is online on Epoch 3 (cold restart on the same build: 24.34 ms). Advisor stayed online at 50 Hz with zero false clear alerts (30/30 isolated SIGSEGV trials).',
         },
       ],
       hang: [
@@ -1590,18 +1591,18 @@ file build-qnx-aarch64le/cits-*</pre>
           badge: 'SIGKILL · FENCING EPOCH', badgeCls: 'fault',
           hbSummary: 'QNX-CITS: 50 Hz (0 miss) | Monolith: WEDGED',
           hbQnx: 'QNX: 50 Hz OK', hbMono: 'MONO: WEDGED', hbMonoCol: '#fca5a5',
-          log: '<strong>t = 260 ms:</strong> Supervisor polls /dev/cits/ctl, terminates the wedged parser with SIGKILL, and fences the dead epoch.',
+          log: '<strong>t &#8776; 250-270 ms:</strong> The supervisor's 20 ms poll of /dev/cits/ctl sees the flag, kills the wedged parser with SIGKILL (reaped in ~2 ms) and fences the dead epoch.',
         },
         {
-          t: 1850, pStroke: '#004B8D', pSub: 'ONLINE · Ep 63 · 1056770',
+          t: 1850, pStroke: '#004B8D', pSub: 'ONLINE · Ep 63 · 1130514',
           aStroke: '#046C4E', aSub: 'BRAKE_ADVISORY · 50 Hz',
           mStroke: '#b91c1c', mSub: 'STILL FROZEN',
           supSub: 'Clean parser online (10/10 hang trials recovered)',
-          bx: 280, by: 59, bCol: '#046C4E', bLbl: '99.40 ms med',
+          bx: 280, by: 59, bCol: '#046C4E', bLbl: '14.04 ms med',
           badge: 'NOMINAL · HANG RECOVERED', badgeCls: '',
           hbSummary: 'QNX-CITS: 50 Hz (0 miss) | Monolith: WEDGED',
           hbQnx: 'QNX: 50 Hz OK', hbMono: 'MONO: WEDGED', hbMonoCol: '#fca5a5',
-          log: '<strong>t = +99.40 ms median:</strong> Clean parser online after supervisor SIGKILL(9). Verified 10/10 in docs/evidence/fault-campaign-qnx8.txt.',
+          log: '<strong>t = +14.04 ms median:</strong> Warm-standby parser online after supervisor SIGKILL(9). Verified 10/10 in docs/evidence/fault-campaign-qnx8.txt.',
         },
       ],
       storm: [
@@ -1609,23 +1610,23 @@ file build-qnx-aarch64le/cits-*</pre>
           t: 0, pStroke: '#b91c1c', pSub: '5 CRASHES IN < 10 s',
           aStroke: '#9a3412', aSub: 'BRAKE_ADVISORY (HOLD)',
           mStroke: '#b91c1c', mSub: 'DEAD ON CRASH #1',
-          supSub: 'Backoff ladder breached (0/50/100/250/500 ms -> LOCKOUT)',
+          supSub: 'Backoff ladder breached (0/100/250/500 ms -> LOCKOUT)',
           bx: 454, by: 138, bCol: '#b91c1c', bLbl: 'Storm lockout',
           badge: 'DEGRADED_LOCKED_OUT (8 s)', badgeCls: 'fault',
-          hbSummary: 'QNX-CITS: +404 ticks during lockout | Monolith: DEAD',
+          hbSummary: 'QNX-CITS: +407 ticks during lockout | Monolith: DEAD',
           hbQnx: 'QNX: 50 Hz OK', hbMono: 'MONO: FLATLINE', hbMonoCol: '#fca5a5',
-          log: '<strong>Crash 5 of 5:</strong> Persistent storm triggers an 8 s respawn lockout to prevent CPU thrashing; advisor delivers +404 uninterrupted 50 Hz ticks while holding BRAKE_ADVISORY.',
+          log: '<strong>Crash 5 of 5:</strong> Persistent storm triggers an 8 s respawn lockout to prevent CPU thrashing; advisor delivers +407 uninterrupted 50 Hz ticks (median) while holding BRAKE_ADVISORY.',
         },
         {
           t: 1550, pStroke: '#004B8D', pSub: 'AUTO-HEALED · Ep 91',
           aStroke: '#046C4E', aSub: 'BRAKE_ADVISORY · 50 Hz',
           mStroke: '#b91c1c', mSub: 'DEAD · MANUAL REBOOT',
-          supSub: '7.91 s median cooldown -> window reset -> clean spawn (32/32)',
-          bx: 280, by: 59, bCol: '#046C4E', bLbl: 'Healed (7.91 s)',
+          supSub: '8.13 s median cooldown -> window reset -> clean spawn (32/32)',
+          bx: 280, by: 59, bCol: '#046C4E', bLbl: 'Healed (8.13 s)',
           badge: 'NOMINAL · AUTO-HEALED', badgeCls: '',
           hbSummary: 'QNX-CITS: 50 Hz (0 miss) | Monolith: DEAD (0 Hz)',
           hbQnx: 'QNX: 50 Hz OK', hbMono: 'MONO: FLATLINE', hbMonoCol: '#fca5a5',
-          log: '<strong>t = +7.91 s median (32/32 cycles):</strong> Cooldown elapsed; supervisor resets the crash window and spawns a clean parser automatically with zero false clear alerts.',
+          log: '<strong>t = +8.13 s median (32/32 cycles):</strong> Cooldown elapsed; supervisor resets the crash window and spawns a clean parser automatically with zero false clear alerts.',
         },
       ],
     };
@@ -1645,39 +1646,40 @@ file build-qnx-aarch64le/cits-*</pre>
       });
     });
 
-    // Step 6: Flat Direct-on-Paper 30-Trial SIGSEGV Recovery Chart (all fonts >= 15px!)
+    // Step 6: warm-standby vs cold-restart SIGSEGV recovery, 30 trials per arm on a log axis (all fonts >= 15px!)
     const CAMPAIGN_TRIALS = [
-      { n: 1, ms: 11.43, pid: '372759->884738', ep: '1->3' },
-      { n: 2, ms: 17.51, pid: '884738->933906', ep: '3->5' },
-      { n: 3, ms: 17.94, pid: '933906->937986', ep: '5->7' },
-      { n: 4, ms: 15.36, pid: '937986->946178', ep: '7->9' },
-      { n: 5, ms: 10.73, pid: '946178->946194', ep: '9->11' },
-      { n: 6, ms: 14.97, pid: '946194->954370', ep: '11->13' },
-      { n: 7, ms: 14.66, pid: '954370->958466', ep: '13->15' },
-      { n: 8, ms: 15.93, pid: '958466->962562', ep: '15->17' },
-      { n: 9, ms: 12.84, pid: '962562->966658', ep: '17->19' },
-      { n: 10, ms: 11.95, pid: '966658->970754', ep: '19->21' },
-      { n: 11, ms: 11.18, pid: '970754->974850', ep: '21->23' },
-      { n: 12, ms: 18.07, pid: '974850->978946', ep: '23->25' },
-      { n: 13, ms: 14.62, pid: '978946->978962', ep: '25->27' },
-      { n: 14, ms: 13.30, pid: '978962->983042', ep: '27->29' },
-      { n: 15, ms: 16.29, pid: '983042->991234', ep: '29->31' },
-      { n: 16, ms: 22.79, pid: '991234->991250', ep: '31->33' },
-      { n: 17, ms: 14.50, pid: '991250->999426', ep: '33->35' },
-      { n: 18, ms: 13.50, pid: '999426->1003522', ep: '35->37' },
-      { n: 19, ms: 20.21, pid: '1003522->1007618', ep: '37->39' },
-      { n: 20, ms: 13.50, pid: '1007618->1011714', ep: '39->41' },
-      { n: 21, ms: 15.92, pid: '1011714->1015810', ep: '41->43' },
-      { n: 22, ms: 29.99, pid: '1015810->1015826', ep: '43->45' },
-      { n: 23, ms: 14.26, pid: '1015826->1024002', ep: '45->47' },
-      { n: 24, ms: 14.82, pid: '1024002->1028098', ep: '47->49' },
-      { n: 25, ms: 17.43, pid: '1028098->1028114', ep: '49->51' },
-      { n: 26, ms: 15.34, pid: '1028114->1036290', ep: '51->53' },
-      { n: 27, ms: 20.18, pid: '1036290->1036306', ep: '53->55' },
-      { n: 28, ms: 34.09, pid: '1036306->1040386', ep: '55->57' },
-      { n: 29, ms: 14.30, pid: '1040386->1044498', ep: '57->59' },
-      { n: 30, ms: 17.10, pid: '1044498->1048578', ep: '59->61' },
+      { n: 1, warm: 0.83, cold: 18.35 },
+      { n: 2, warm: 1.68, cold: 27.62 },
+      { n: 3, warm: 1.26, cold: 23.42 },
+      { n: 4, warm: 1.78, cold: 21.21 },
+      { n: 5, warm: 1.54, cold: 15.29 },
+      { n: 6, warm: 0.72, cold: 23.05 },
+      { n: 7, warm: 2.39, cold: 20.20 },
+      { n: 8, warm: 1.00, cold: 23.20 },
+      { n: 9, warm: 0.62, cold: 34.80 },
+      { n: 10, warm: 1.13, cold: 25.23 },
+      { n: 11, warm: 1.26, cold: 22.94 },
+      { n: 12, warm: 1.56, cold: 19.96 },
+      { n: 13, warm: 1.06, cold: 19.42 },
+      { n: 14, warm: 0.79, cold: 24.96 },
+      { n: 15, warm: 1.24, cold: 26.36 },
+      { n: 16, warm: 1.03, cold: 24.44 },
+      { n: 17, warm: 2.27, cold: 24.62 },
+      { n: 18, warm: 1.02, cold: 28.67 },
+      { n: 19, warm: 1.83, cold: 20.69 },
+      { n: 20, warm: 2.46, cold: 26.89 },
+      { n: 21, warm: 0.83, cold: 22.35 },
+      { n: 22, warm: 1.25, cold: 26.58 },
+      { n: 23, warm: 2.13, cold: 26.25 },
+      { n: 24, warm: 0.82, cold: 19.94 },
+      { n: 25, warm: 0.82, cold: 25.36 },
+      { n: 26, warm: 0.82, cold: 25.64 },
+      { n: 27, warm: 0.83, cold: 26.81 },
+      { n: 28, warm: 1.59, cold: 24.30 },
+      { n: 29, warm: 0.68, cold: 24.37 },
+      { n: 30, warm: 1.30, cold: 23.31 },
     ];
+    const CAMPAIGN_MEDIANS = { warm: 1.18, cold: 24.34 };
     (function renderCampaignChart() {
       const svg = document.getElementById('sigsegv-svg');
       if (!svg) return;
@@ -1688,37 +1690,44 @@ file build-qnx-aarch64le/cits-*</pre>
         if (txt !== undefined) node.textContent = txt;
         return node;
       };
-      const maxVal = 38, baseY = 198, topY = 34, chartH = baseY - topY;
-      const yOf = (ms) => baseY - (ms / maxVal) * chartH;
+      const minVal = 0.1, maxVal = 100, baseY = 198, topY = 34, chartH = baseY - topY;
+      const yOf = (ms) => baseY - (Math.log10(Math.max(ms, minVal) / minVal) / Math.log10(maxVal / minVal)) * chartH;
+      const COLORS = { warm: '#046C4E', cold: '#9a3412' };
+      const MONO = 'IBM Plex Mono, monospace';
 
-      for (const gv of [0, 10, 20, 30]) {
+      for (const gv of [0.1, 1, 10, 100]) {
         const gy = yOf(gv);
-        svg.appendChild(el('line', { x1: 62, y1: gy, x2: 752, y2: gy, stroke: gv === 0 ? '#0f172a' : '#e2e8f0', 'stroke-width': gv === 0 ? 1.5 : 1 }));
-        svg.appendChild(el('text', { x: 52, y: gy + 5, 'text-anchor': 'end', fill: '#475569', 'font-family': 'IBM Plex Mono, monospace', 'font-size': 15 }, `${gv}ms`));
+        svg.appendChild(el('line', { x1: 62, y1: gy, x2: 752, y2: gy, stroke: gv === minVal ? '#0f172a' : '#e2e8f0', 'stroke-width': gv === minVal ? 1.5 : 1 }));
+        svg.appendChild(el('text', { x: 52, y: gy + 5, 'text-anchor': 'end', fill: '#475569', 'font-family': MONO, 'font-size': 15 }, `${gv}ms`));
       }
 
       const tip = document.getElementById('chart-tip');
       CAMPAIGN_TRIALS.forEach((tr, i) => {
-        const bw = 16.5, gap = 6.2;
-        const bx = 70 + i * (bw + gap);
-        const by = yOf(tr.ms);
-        const bh = baseY - by;
-        const fill = tr.ms <= 15.2 ? '#004B8D' : '#4a83b8';
-        const rect = el('rect', { x: bx, y: by, width: bw, height: bh, rx: 2, fill, opacity: 0.9, class: 'bar-rect', 'data-trial': tr.n });
+        const slot = 22.7, bw = 9.5, x0 = 70 + i * slot;
         const show = () => {
-          tip.textContent = `Trial #${String(tr.n).padStart(2, '0')}/30 | SIGSEGV recovery ${tr.ms.toFixed(2)} ms | PID ${tr.pid} | Epoch ${tr.ep} | BRAKE_ADVISORY held | 0 false CLEAR`;
+          tip.textContent = `Trial #${String(tr.n).padStart(2, '0')}/30 | warm standby ${tr.warm.toFixed(2)} ms | cold restart ${tr.cold.toFixed(2)} ms | BRAKE_ADVISORY held | 0 false CLEAR`;
         };
-        rect.addEventListener('mouseenter', show);
-        rect.addEventListener('click', show);
-        svg.appendChild(rect);
+        for (const [arm, dx] of [['warm', 0], ['cold', bw + 1]]) {
+          const by = yOf(tr[arm]);
+          const rect = el('rect', { x: x0 + dx, y: by, width: bw, height: baseY - by, rx: 1.5, fill: COLORS[arm], opacity: 0.9, class: 'bar-rect', 'data-trial': tr.n });
+          rect.addEventListener('mouseenter', show);
+          rect.addEventListener('click', show);
+          svg.appendChild(rect);
+        }
         if (tr.n === 1 || tr.n % 5 === 0) {
-          svg.appendChild(el('text', { x: bx + bw / 2, y: baseY + 21, 'text-anchor': 'middle', fill: '#475569', 'font-family': 'IBM Plex Mono, monospace', 'font-size': 15 }, `#${tr.n}`));
+          svg.appendChild(el('text', { x: x0 + bw, y: baseY + 21, 'text-anchor': 'middle', fill: '#475569', 'font-family': MONO, 'font-size': 15 }, `#${tr.n}`));
         }
       });
 
-      const medY = yOf(15.16);
-      svg.appendChild(el('line', { x1: 62, y1: medY, x2: 752, y2: medY, stroke: '#046C4E', 'stroke-width': 2, 'stroke-dasharray': '6 4' }));
-      svg.appendChild(el('text', { x: 752, y: 18, 'text-anchor': 'end', fill: '#046C4E', 'font-family': 'IBM Plex Mono, monospace', 'font-size': 15, 'font-weight': 600 }, 'Median 15.16 ms · 200/200 faults survived · 0 false CLEAR'));
+      for (const arm of ['warm', 'cold']) {
+        const my = yOf(CAMPAIGN_MEDIANS[arm]);
+        svg.appendChild(el('line', { x1: 62, y1: my, x2: 752, y2: my, stroke: COLORS[arm], 'stroke-width': 2, 'stroke-dasharray': '6 4' }));
+      }
+      [['warm', 'warm standby', 62], ['cold', 'cold restart', 200]].forEach(([arm, label, x]) => {
+        svg.appendChild(el('rect', { x, y: 7, width: 12, height: 12, rx: 2, fill: COLORS[arm] }));
+        svg.appendChild(el('text', { x: x + 18, y: 18, fill: '#0f172a', 'font-family': MONO, 'font-size': 15 }, label));
+      });
+      svg.appendChild(el('text', { x: 752, y: 18, 'text-anchor': 'end', fill: '#0f172a', 'font-family': MONO, 'font-size': 15, 'font-weight': 600 }, `Median ${CAMPAIGN_MEDIANS.warm} vs ${CAMPAIGN_MEDIANS.cold} ms · log`));
     })();
 
     // Knowledge Checks

@@ -1,6 +1,6 @@
 # QNX-CITS Machine-Verified Evidence Ledger
 
-All metrics, transcripts, and checksums below were captured directly from real test executions on **2026-12-08** (host Ubuntu 24.04 WSL2 + native **QNX OS 8.0.0 x86_64** KVM QEMU with boot-launched immutable compiled `secpol` `0xd0c05808`). Raw logs live in [`docs/evidence/`](evidence/).
+Unless a section says otherwise, every metric below was captured on **2026-12-14** on the final build (host Ubuntu 24.04 WSL2 + native **QNX OS 8.0.0 x86_64** KVM QEMU with boot-launched immutable compiled `secpol` `0xba52d72d`). Older artifacts are kept and labelled with their capture date and policy revision (`0xd0c05808`, which lacked only the warm-standby uid 2006 in the supervisor's spawn range). Raw logs live in [`docs/evidence/`](evidence/).
 
 ---
 
@@ -12,11 +12,11 @@ All metrics, transcripts, and checksums below were captured directly from real t
 |---|---|---|
 | **L1 Unit + Recovery + Adversarial Mixed-Signal + 50k-Tick Sim (ASan + UBSan)** | `cits_unit_tests` (GCC 13.3 `-std=c++20 -Werror -fsanitize=address,undefined`; covers kinematics, plausibility, FSM, end-to-end recovery, 8 mixed-signal adversarial attack suites, and 50,000-tick chaotic IDM traffic) | **31/31 test cases (203,145 assertions) PASSED** (0 collisions, 0 false clears, 0 sanitizer errors) |
 | **L2 Envelope Bit-Flip & Malformed Fuzzing (ASan + UBSan)** | `cits_fuzz_harness 100000` (host `AdvisorEngine`) | **100,000 / 100,000 iterations PASSED** (`0` bit-flipped envelopes accepted, `0` crashes/UB) |
-| **L2 Adversarial Vanetza ASN.1 Decoder Fuzzing (ASan + UBSan)** | `cits_decoder_tests` (5,000 malformed/truncated/adversarial GeoNetworking + BTP + CAM/DENM frames) | **5,000+ adversarial cases PASSED** (0 crashes/leaks/UB) |
+| **L2 Adversarial Vanetza ASN.1 Decoder Fuzzing + TS 103 097 Verifier (ASan + UBSan)** | `cits_decoder_tests` (5,000 malformed/truncated/adversarial GeoNetworking + BTP + CAM/DENM frames, plus 9 TS 103 097 cases: forged AT, rogue chain, tamper, stale/future, replay incl. `(r, n−s)` malleation, wrong ITS-AID, trailing bytes, and a test showing stock Vanetza accepts the forged AT) | **12/12 test cases (12,085 assertions) PASSED** (0 crashes/leaks/UB; 12/12 deliberate verifier mutations caught) |
 | **Zero-Heap-Allocation Tripwire** | `cits_zero_alloc_test` (host `AdvisorEngine` with global `operator new` + `-Wl,--wrap=malloc/calloc/realloc`) | **`ZERO_ALLOC_PASS ticks=1000 ingests=10000 violations=0`** (including 3,000 JSON snapshots) |
 | **Static Analysis (`clang-tidy`)** | `bugprone-*,cert-*,performance-*,readability-braces-around-statements --warnings-as-errors='*'` | **0 warnings, 0 errors** across all `src/domain/*.cpp` safety modules |
 | **Workbench / Bridge Security Suite** | `python3 -m unittest discover -s tests/host -v` (CSRF, path traversal, single-Ethernet `0x8947` `.pcap`, RLock safety) | **8/8 tests PASSED** |
-| **QNX 8.0 Cross-Compilation (`x86_64` + `aarch64le`)** | `q++ -Vgcc_ntox86_64_gpp` & `q++ -Vgcc_ntoaarch64le_gpp` (`-std=c++20 -D_QNX_SOURCE -Werror`) | **6/6 native QNX 8.0 ELFs built cleanly on BOTH `x86_64` and `aarch64le`** |
+| **QNX 8.0 Cross-Compilation (`x86_64` + `aarch64le`)** | `q++ -Vgcc_ntox86_64_gpp` & `q++ -Vgcc_ntoaarch64le_gpp` (`-std=c++20 -D_QNX_SOURCE -Werror`) | **7/7 native QNX 8.0 ELFs (incl. `cits-sigbench`) built cleanly on BOTH `x86_64` and `aarch64le`** |
 
 ---
 
@@ -29,11 +29,11 @@ All metrics, transcripts, and checksums below were captured directly from real t
 
 ---
 
-## 3. L4 Immutable `secpol` Security Proofs (Captured Live on Unified Policy `0xd0c05808`)
+## 3. L4 Immutable `secpol` Security Proofs (Captured Live on Policy `0xba52d72d`)
 
-Raw sources: [`docs/evidence/live-qnx-verification.txt`](evidence/live-qnx-verification.txt) & [`docs/evidence/adversarial-full-audit.txt`](evidence/adversarial-full-audit.txt)
+Raw sources: [`docs/evidence/live-qnx-verification.txt`](evidence/live-qnx-verification.txt) & [`docs/evidence/adversarial-full-audit.txt`](evidence/adversarial-full-audit.txt) (the audit was captured 2026-12-12 on `0xd0c05808`)
 
-- **Active Policy:** `policy id:d0c05808 (immutable)` (boot-time launch via `post_start.custom`, derived runtime types `cits_advisor_t__run` and `cits_parser_t__run`, bounded `spawn_setuid:2002-2004`, `cits_monolith_t` isolation)
+- **Active Policy:** `policy id:ba52d72d (immutable)` (boot-time launch via `post_start.custom`, derived runtime types `cits_advisor_t__run` and `cits_parser_t__run`, bounded `spawn_setuid:2002-2004,2006` where 2006 is the warm-standby parser until it is woken, `cits_monolith_t` isolation)
 - **`secpol_resmgr_attach()` Mount Verification (all 6 nodes owned `2003:2003` with POSIX ACLs, `chmod/chown/acl` return `EROFS`):**
   ```text
   crw-rw----+ 1 2003 2003 ctl       (u:2001:rw — cits_supervisor_t only)
@@ -58,32 +58,43 @@ Raw sources: [`docs/evidence/live-qnx-verification.txt`](evidence/live-qnx-verif
 
 ---
 
-## 4. L3 Cross-OS Interop & L5 Live A/B Fault Containment (Captured Live on QNX 8.0 · `0xd0c05808`)
+## 4. L3 Cross-OS Interop & L5 Live A/B Fault Containment (Captured Live on QNX 8.0 · `0xba52d72d`)
 
-Raw source: [`docs/evidence/live-qnx-verification.txt`](evidence/live-qnx-verification.txt) (`2026-12-08T11:48:43Z`)
+Raw source: [`docs/evidence/live-qnx-verification.txt`](evidence/live-qnx-verification.txt) (`2026-12-14T21:14:02Z`)
 
-| Test Scenario | `QNX-CITS` (4-Process `secpol` Microkernel) | `cits-baseline-monolith` (Same Code, 1 Process) |
+| Test Scenario | `QNX-CITS` (4-Process `secpol` Microkernel + Warm Standby) | `cits-baseline-monolith` (Same Code, 1 Process) |
 |---|---|---|
-| **L3.1 Normal Cruise CAM (90 km/h + live `nearest_*` kinematics)** | `NOMINAL` · `CLEAR_NOMINAL` · Stop `89.6 m` · `nearest_distance_m=37.5 m` | `NOMINAL` · `CLEAR_NOMINAL` |
+| **L3.1 Normal Cruise CAM (90 km/h + live `nearest_*` kinematics)** | `NOMINAL` · `CLEAR_NOMINAL` · Stop `89.6 m` · `nearest_distance_m=180.1 m` | `NOMINAL` · `CLEAR_NOMINAL` |
 | **L3.2 ETSI DENM EEBL (Cause 99/1, 60 m)** | `BRAKE_ADVISORY` · `60.0 m` · `TTC 2.40 s` · `25.0 m/s` | `BRAKE_ADVISORY` · `60.0 m` · `TTC 2.40 s` |
-| **L5.1 Simultaneous `SIGSEGV` Crash Injection** | **ALIVE (`advisor_gen=1`, ticks `519 -> 542`, `0` missed deadlines)** · Parser PID `372759 -> 892930`, Epoch `1 -> 2 -> 3`, **`2.98 ms` supervisor spawn dispatch**, **`10.94 ms` true end-to-end fault-to-first-valid-frame recovery** (`14 ms` `slog2` wall clock `11:48:44.081 -> 11:48:44.095`) | **`DEAD_SIGSEGV_CONFIRMED` (exit 139, HTTP :9101 refused + absent from QNX `pidin`)** |
+| **L5.1 Simultaneous `SIGSEGV` Crash Injection** | **ALIVE (`advisor_gen=1`, ticks `1887 -> 1908`, `0` missed deadlines)** · Epoch `1 -> 2 -> 3`, warm standby (PID `372760`) woken **89 µs** after the death notice, **`0.61 ms`** advisor-measured recovery to its first frame; the kernel delivered the death notice 1 ms after the fault (`slog2` `21:14:03.753 -> .754`) | **`DEAD_SIGSEGV_CONFIRMED` (exit 139, HTTP :9101 refused + absent from QNX `pidin`)** |
 | **L5.2 DENM `ActionID` Cancel + Ambulance Approaching** | `hazards_cancelled=1` · `EMERGENCY_VEHICLE` (`111.2 m`, `closing 7.0 m/s`, `TTC 15.88 s`) | Dead |
-| **L5.3 Parser Hang Injection (250 ms Watchdog)** | Advisor flagged hung parser -> Supervisor issued `SIGKILL` (`sig=9`), fenced Epoch `3 -> 4 -> 5`, respawned PID `958466` cleanly (`217.19 ms` post-fault recovery incl. 100 ms backoff) | Dead |
+| **L5.3 Parser Hang Injection (250 ms Watchdog)** | Advisor flagged the hung parser, supervisor `SIGKILL` reaped it in **1.9 ms**, fenced Epoch `3 -> 4 -> 5` and woke the next standby (`135.42 ms` recovery, which includes the 100 ms backoff for a second fault within 10 s) | Dead |
 | **L5.4 10× Malformed ASN.1 + 40× Distant Sybil Flood** | `stations_count` capped at **32** (zero heap growth); close hazard `#42009` (`66.7 m`, `TTC 3.34 s`) **preserved** (`BRAKE_ADVISORY`) | Dead |
-| **50 Hz `cits-advisor` Tick Jitter (Normal Multi-Scenario Traffic, QEMU KVM)** | `max_tick_jitter_us = 1,474 µs` (`1.47 ms`), **`missed_deadlines = 0`** across 671 ticks (`20,000 µs` period; QEMU virtualized timing, not bare-metal WCET) | Dead |
+| **50 Hz `cits-advisor` Tick Jitter (`[L0]`/`[L7]`, QEMU KVM)** | **`0` missed deadlines** before traffic and across all 591 ticks of traffic, faults, signature probes and the bench; `max_tick_jitter_us = 3,547` since boot (`20,000 µs` period; virtualized timing, not bare-metal WCET) | Dead |
+
+### 4.1 Signed V2X Under `--require-signed` (`[L6.1]`, `[L6.2]`)
+
+- **Nine attack probes, each from its own station ID, plus a signed control CAM:** none of the eight rejected stations reaches the advisor, the control CAM and the genuine first copy of the replayed CAM are tracked, and the parser's `SIG_STATS` counts each probe under its own reason: `bad_signature=1 bad_chain=1 untrusted_issuer=1 cert_not_valid=1 aid_port_mismatch=1 stale=1 future=1 replay=1 unsigned_dropped=3`.
+- **On-target cost (`cits-sigbench`, 2,000 frames per case, every frame matched its expected verdict):** full verify + decode `64.7 µs` p50 with the certificate attached and `64.2 µs` with a digest signer (p99 `≤ 124.8 µs`), against `165.6 µs` p50 for stock Vanetza's `verify_digest` alone. Rejecting a replay, tamper or forged AT costs `58.6–65.1 µs` p50; an unsigned CAM is dropped in `0.2 µs`.
+
+### 4.2 Successor Isolation (`[L6.3]`)
+
+- The supervisor reports `warm_standby=1 standby_uid=2006`. One second after it starts, each live parser (uid 2002, `cits_parser_t__run`, the position a compromised parser would hold) scans `/proc`: it sees the uid-2006 standby (`standbys=1`) yet can open **0** other address spaces for writing and signal **0** other processes (`as_rw_open=0 signalable=0`, both parser instances in the run).
 
 ---
 
-## 5. Additional Deep-Verification Evidence (Unified Build · Policy `0xd0c05808`)
+## 5. Additional Deep-Verification Evidence (Final Build · Policy `0xba52d72d` Unless Noted)
 
-### 5.1 30-Second 4-vCPU `SCHED_RR(15)` CPU-Hog Stress Soak + Transparent Per-Tick Deadline Telemetry
-Raw log: [`docs/evidence/stress-soak-qnx8.txt`](evidence/stress-soak-qnx8.txt) (`policy id:d0c05808 (immutable)`):
-- Ran 4 busy-spin threads (`cits-egosim --cpu-hog 4 30`, **31,271,679 iterations**) saturating all 4 vCPUs at priority 15 alongside live Linux Vanetza EEBL frames:
-  - **`cits-advisor` (`SCHED_FIFO 30`)**: **`1,621 / 1,621` 50 Hz ticks across `32,421 ms` (`ratio = 1.0000`)**, remained **`health=NOMINAL` / `advisory=BRAKE_ADVISORY`** throughout (zero starvation lockout thanks to dedicated heartbeat admission slot).
-  - **Honest virtualized timing disclosure:** Under nested Windows 11 WSL2 + KVM virtualization with 100% 4-vCPU saturation, `max_tick_jitter_us = 15,550 µs` (`15.55 ms`, below the 20 ms period) and `170` individual ticks exceeded the strict `5 ms` soft jitter threshold due to host OS preemption. Under normal multi-scenario verification (`docs/evidence/live-qnx-verification.txt`), **`missed_deadlines = 0`** and **`max_tick_jitter_us = 1,474 µs` (`1.47 ms`)**. We report QEMU KVM virtualization jitter transparently and do **not** claim bare-metal WCET.
+### 5.1 30-Second CPU-Saturation Soak With a Crash and a Hang Under Load
+Raw log: [`docs/evidence/stress-soak-qnx8.txt`](evidence/stress-soak-qnx8.txt) · reproducible with [`host/scripts/soak.sh`](../host/scripts/soak.sh):
+- Four busy-spin threads (`cits-egosim --cpu-hog 4 30`, 54,093,313 iterations) saturate all 4 vCPUs at `SCHED_RR 15` for 30 s while signed EEBL frames keep flowing; one parser `SIGSEGV` is injected at ~8 s and one parser hang at ~20 s.
+  - **`cits-advisor` (`SCHED_FIFO 30`)**: **1,516 50 Hz ticks over 30,317 ms (1,515.8 expected, `ratio = 1.0001`)**, 0 ticks over the 5 ms budget, worst tick 4.53 ms since boot, and **`BRAKE_ADVISORY` held throughout**.
+  - **Recovery under load:** the crash was recovered in **0.60 ms** and the hang in **5.24 ms**, with exactly two faults counted (no crash-storm lockout).
+  - **Configuration that made this possible (both found by this soak):** the parser's crash handler exits at once instead of taking the default crash-signal path, which goes through the core-dump service; under this load that path kept the dead parser, and its UDP port, alive until the load ended. And the ego-pose feed runs at `SCHED_RR 22`, so the advisor's own-vehicle input is not starved.
+- Earlier soak (2026-12-08, policy `0xd0c05808`, no faults injected, ego feed at default priority): `1,621 / 1,621` ticks with `170` ticks over 5 ms (worst `15.55 ms`); the file is in git history.
 
 ### 5.2 Native QNX `tracelogger` `.kev` Kernel Trace
-- Binary capture: [`docs/evidence/qnx-cits-fault-recovery.kev`](evidence/qnx-cits-fault-recovery.kev) (captured via `/proc/boot/tracelogger -n 1 -s 2` on `procnto-smp-instr` during live EEBL + `SIGSEGV` crash recovery under policy `0xd0c05808`).
+- Binary capture: [`docs/evidence/qnx-cits-fault-recovery.kev`](evidence/qnx-cits-fault-recovery.kev) (captured 2026-12-08 via `/proc/boot/tracelogger -n 1 -s 2` on `procnto-smp-instr` during live EEBL + `SIGSEGV` crash recovery, on the earlier cold-restart build under policy `0xd0c05808`).
 - Decoded summary via QNX SDP `traceprinter`: [`docs/evidence/kev-trace-summary.txt`](evidence/kev-trace-summary.txt) (**3,125 decoded kernel trace events**, `111` `cits-*` / signal / process lifecycle events).
 
 ### 5.3 Wireshark-Openable ETSI GeoNetworking (`0x8947`) `.pcap` Capture (Single Ethernet II Header)
@@ -91,20 +102,28 @@ Raw log: [`docs/evidence/stress-soak-qnx8.txt`](evidence/stress-soak-qnx8.txt) (
 
 ### 5.4 Portable ARM64 (`aarch64le` — Raspberry Pi 4/5) Full-Stack Cross-Build
 Raw proof: [`docs/evidence/aarch64le-crossbuild.txt`](evidence/aarch64le-crossbuild.txt):
-- Cross-compiled Boost 1.83 (`date_time`, `system`), `riebl/vanetza` v26.09, and **all 6 native QNX-CITS binaries** with `cmake/qnx800-aarch64le.cmake` (`q++ -Vgcc_ntoaarch64le_gpp -std=c++20 -D_QNX_SOURCE`):
-  - `cits-advisor`, `cits-parser`, `cits-supervisor`, `cits-telemetry`, `cits-egosim`, `cits-baseline-monolith` — all verified `ELF 64-bit LSB pie executable, ARM aarch64, interpreter /usr/lib/ldqnx-64.so.2`.
+- Cross-compiled Boost 1.83 (`date_time`, `system`), `riebl/vanetza` v26.09, and **all 7 native QNX-CITS binaries** with `cmake/qnx800-aarch64le.cmake` (`q++ -Vgcc_ntoaarch64le_gpp -std=c++20 -D_QNX_SOURCE`):
+  - `cits-advisor`, `cits-parser`, `cits-supervisor`, `cits-telemetry`, `cits-egosim`, `cits-baseline-monolith`, `cits-sigbench` — all verified `ELF 64-bit LSB pie executable, ARM aarch64, interpreter /usr/lib/ldqnx-64.so.2`; `cits-parser` links QNX's `libcrypto.so.3` for the TS 103 097 verifier.
 
-### 5.5 Live 200-Fault Statistical Recovery Campaign (Policy `0xd0c05808`) & `--secpol=no` Control Arm
-Raw transcripts: [`docs/evidence/fault-campaign-qnx8.txt`](evidence/fault-campaign-qnx8.txt) · [`docs/evidence/secpol-control-arm.txt`](evidence/secpol-control-arm.txt) · Judge route: [`docs/CLAIMS_INDEX.md`](CLAIMS_INDEX.md) · Reproducible harnesses: [`host/scripts/fault_campaign.py`](../host/scripts/fault_campaign.py), [`host/scripts/verify_claims.py`](../host/scripts/verify_claims.py)
-- **Scientific `secpol` necessity control arm (`--secpol=no` vs `0xd0c05808`):** Using the identical stripped QNX 8.0 ELFs on a `--secpol=no` (`policy id:0`) boot image, SSH `root` (`uid=0`) succeeds at hijacking `/dev/cits/ingest` (`rc=0, errno=0`) and both `cits-advisor` (`uid=2003`) and `cits-egosim` (`uid=2005`) open `AF_INET` UDP sockets (`rc=3, errno=0`). Under immutable `0xd0c05808`, all three are denied inside `procnto` with `errno=1 (Operation not permitted)`.
-- **200 real fault injections** (`30×` isolated fast-path `SIGSEGV`, `10×` isolated `250 ms` hang `SIGKILL`, and `32×` rapid-fire 5-crash storm lockouts + 8 s automatic self-heals = `160` crashes) directly on live QNX OS 8.0 (`policy id:d0c05808`) while holding an active ETSI DENM EEBL hazard (`BRAKE_ADVISORY`):
-  - **Advisor continuity:** **100% uptime** (`advisor_gen = 1 -> 1`, **`36,997` consecutive 50 Hz ticks** `496 -> 37,493`), **`99.995%` on-time ticks** (`missed_deadlines = 2` QEMU KVM host-scheduler >5 ms excursions over 12.3 min, `max_tick_jitter_ms = 11.15 ms`), **`false_clear_advisory = 0`**, **401 monotonic epochs**.
-  - **Phase 1 (`30/30` isolated fast-path `SIGSEGV`, `0 ms` backoff):** `min = 10.73 ms`, `median = 15.16 ms`, `p95 = 26.75 ms`, `p99 = 32.90 ms`, `max = 34.09 ms`, `mean = 16.49 ms`.
-  - **Phase 2 (`10/10` isolated `250 ms` hang `SIGKILL=9`):** `min = 55.48 ms`, `median = 99.40 ms`, `max = 133.27 ms` post-detection recovery.
-  - **Phase 3 (`32/32` rapid-fire 5-crash storms = `160` `SIGSEGV`s):** Every cycle traversed the full exponential backoff ladder (`0 / 50 / 100 / 250 / 500 ms`) into `DEGRADED_LOCKED_OUT` (holding `BRAKE_ADVISORY`, `+401–411` uninterrupted 50 Hz ticks during each lockout) and auto-healed cleanly (`median = 7.91 s`, `max = 8.24 s`).
+### 5.5 Live 200-Fault Recovery Campaigns: Warm Standby vs Cold-Restart Control Arm (Policy `0xba52d72d`) & `--secpol=no` Control Arm
+Raw transcripts: [`docs/evidence/fault-campaign-qnx8.txt`](evidence/fault-campaign-qnx8.txt) (warm standby, shipped default) · [`docs/evidence/fault-campaign-qnx8-cold-control.txt`](evidence/fault-campaign-qnx8-cold-control.txt) (same binaries booted with `--no-standby`, built by `CITS_NO_STANDBY=1 qnx_vm.sh build-image`) · [`docs/evidence/secpol-control-arm.txt`](evidence/secpol-control-arm.txt) · Judge route: [`docs/CLAIMS_INDEX.md`](CLAIMS_INDEX.md) · Reproducible harnesses: [`host/scripts/fault_campaign.py`](../host/scripts/fault_campaign.py), [`host/scripts/verify_claims.py`](../host/scripts/verify_claims.py)
+- **Scientific `secpol` necessity control arm (captured 2026-12-12, `--secpol=no` vs `0xd0c05808`):** Using the identical stripped QNX 8.0 ELFs on a `--secpol=no` (`policy id:0`) boot image, SSH `root` (`uid=0`) succeeds at hijacking `/dev/cits/ingest` (`rc=0, errno=0`) and both `cits-advisor` (`uid=2003`) and `cits-egosim` (`uid=2005`) open `AF_INET` UDP sockets (`rc=3, errno=0`). Under the immutable policy all three are denied inside `procnto` with `errno=1 (Operation not permitted)`; the enforced side is re-proven on `0xba52d72d` in Section 3.
+- **Each arm: 200 real fault injections** (`30×` isolated `SIGSEGV`, `10×` isolated `250 ms` hang `SIGKILL`, and `32×` rapid-fire 5-crash storm lockouts + 8 s automatic self-heals = `160` crashes) on live QNX OS 8.0 with signed traffic, while holding an active ETSI DENM EEBL hazard (`BRAKE_ADVISORY`). The headers record the parser and supervisor configuration of each arm.
+
+| Same build, same evening | Warm standby (shipped) | Cold restart (control arm) |
+|---|---|---|
+| Isolated `SIGSEGV` recovery (30) | `min 0.62 / median 1.18 / p95 2.34 / p99 2.44 / max 2.46 ms` | `min 15.29 / median 24.34 / p95 28.20 / p99 33.02 / max 34.80 ms` |
+| Isolated hang `SIGKILL` recovery (10) | `min 11.68 / median 14.04 / max 16.03 ms` | `min 34.66 / median 36.82 / max 57.46 ms` |
+| Storm cycles (5 crashes in 10 s -> lockout -> heal) | `32/32`, heal median `8.13 s` | `32/32`, heal median `8.10 s` |
+| Advisor uptime · false `CLEAR` | `100%` (`gen 1 -> 1`) · `0` | `100%` (`gen 1 -> 1`) · `0` |
+| 50 Hz ticks · missed (>5 ms) · worst tick | `35,936` · `4` · `8.52 ms` | `36,072` · `2` · `6.67 ms` |
+
+- **Conditions:** both arms ran back-to-back in one session on the same laptop, on battery power with the display held awake. Absolute latencies move with host power state and load; running both arms in one session is what isolates the standby's effect.
+- **How recovery is measured:** by the advisor, from the supervisor's death notice (or the advisor's own hang flag) to the first frame of the new parser epoch. The kernel adds about 1 ms between the fault and the death notice (Section 4). Hang recovery is dominated by the gap between the advisor's 50 Hz hang flag and the supervisor's 20 ms poll.
+- **Backoff ladder (both arms):** the 1st fault in a 10 s window respawns at once, then `100 / 250 / 500 ms`, and the 5th fault enters `DEGRADED_LOCKED_OUT` (holding `BRAKE_ADVISORY`) for an 8 s cooldown before a clean restart.
 
 ---
 
 ## 6. Evidence & Artifact SHA-256 Checksums
 
-All 11 evidence artifacts are hash-locked in [`docs/evidence/sha256sums.txt`](evidence/sha256sums.txt) and verified automatically in `<1 s` via `python3 host/scripts/verify_claims.py` (enforced on every push in `.github/workflows/ci.yml`).
+All 12 evidence artifacts are hash-locked in [`docs/evidence/sha256sums.txt`](evidence/sha256sums.txt) and verified automatically in `<1 s` via `python3 host/scripts/verify_claims.py` (enforced on every push in `.github/workflows/ci.yml`).

@@ -25,7 +25,7 @@ In this hands-on codelab you will port `riebl/vanetza` v26.09 natively to **QNX 
 - How to lock the QNX SDP 8.0 C++ ABI (`gcc_ntox86_64_gpp` / `gcc_ntoaarch64le_gpp`) when cross-compiling Boost 1.83 and `riebl/vanetza`.
 - How to design a zero-heap-allocation, exception-free 50 Hz QNX Resource Manager (`/dev/cits/*`) communicating over fixed 96-byte CRC-32C `devctl()` envelopes.
 - How to author and compile an immutable QNX `secpol` policy (`mkqnximage --secpol=secure`) with `secpol_resmgr_attach()` POSIX ACLs, `EROFS` metadata locks, and derived write-xor-execute (`__run`) types that block even an SSH `root` shell.
-- How to build a single-reactor `MsgReceivePulse()` process supervisor with `TimerTimeout`-bounded RPCs, synchronous epoch fencing, 250 ms hang `SIGKILL`, and crash-storm lockout with automatic recovery.
+- How to build a single-reactor `MsgReceivePulse()` process supervisor with `TimerTimeout`-bounded RPCs, synchronous epoch fencing, a uid-isolated warm-standby parser, 250 ms hang `SIGKILL`, and crash-storm lockout with automatic recovery.
 - How to verify everything live on QNX OS 8.0 QEMU (`x86_64`), cross-compile for Raspberry Pi 4/5 (`aarch64le`), and inspect real EtherType `0x8947` frames in Wireshark.
 
 ### What you'll need
@@ -181,7 +181,7 @@ Fail-conservative rule: if cits-parser crashes or goes silent for more than 250 
 ## Step 4: Enforce Boundaries with Compiled Immutable `secpol`
 Duration: 8:00
 
-Instead of relying on discretionary Unix permissions that `root` can bypass, `secpol/cits_rules.secpol` compiles directly into the QNX boot image (`mkqnximage --secpol=secure`, `policy id:d0c05808 (immutable)`):
+Instead of relying on discretionary Unix permissions that `root` can bypass, `secpol/cits_rules.secpol` compiles directly into the QNX boot image (`mkqnximage --secpol=secure`, `policy id:ba52d72d (immutable)`):
 
 ```text
 allow_attach cits_advisor_t {
@@ -197,21 +197,26 @@ Key QNX 8.0 hardening techniques applied in `src/advisor/main.cpp` and `src/pars
 1. **Boot-time launch (`post_start.custom`):** Removes `settypeid:cits_advisor_t` and `settypeid:cits_supervisor_t` from SSH `user_root_t`, blocking root escalation.
 2. **Post-init W^X runtime transition:** Both `cits-advisor` and `cits-parser` call `secpol_transition_type(nullptr, "run", 0)` after mounting/binding, permanently shedding `prot_exec`, `map_fixed`, and `pathspace`.
 3. **Read-only metadata lock:** `io_funcs.{chmod,chown,utime,acl}` return `EROFS` so even `root` cannot tamper with `/dev/cits/*` permissions or trigger `iofunc_acl` heap allocations.
+4. **Trust anchors before the W^X transition:** `cits-parser` loads and checks its ETSI TS 103 097 root and AA certificates (`--trust-dir /proc/boot/cits-pki`) after dropping to `uid 2002` but before `secpol_transition_type(nullptr, "run", 0)`. A missing or tampered anchor makes it exit with code 6 instead of running without signature checks; with `--require-signed`, unsigned CAM/DENM never reach the advisor.
 
 ---
 
 ## Step 5: Build the Single-Reactor Pulse Supervisor
 Duration: 6:00
 
-`cits-supervisor` (`src/supervisor/main.cpp`, `uid 2001`, `SCHED_FIFO 25`) combines kernel death events (`PROCMGR_EVENT_PROCESS_DEATH` via `procmgr_event_notify_add`) and a 100 ms watchdog timer inside a single `MsgReceivePulse()` loop:
+`cits-supervisor` (`src/supervisor/main.cpp`, `uid 2001`, `SCHED_FIFO 25`) combines kernel death events (`PROCMGR_EVENT_PROCESS_DEATH` via `procmgr_event_notify_add`) and a 20 ms watchdog timer (one advisor tick, so a hung parser is killed within 20 ms of the advisor's flag) inside a single `MsgReceivePulse()` loop:
 
 1. Reaps crashed `cits-parser` via non-blocking `waitpid(-1, &st, WNOHANG)`.
-2. Sends a `TimerTimeout`-bounded synchronous `devctl(/dev/cits/ctl, EPOCH_ADVANCE)` to `cits-advisor` and waits for ACK *before* spawning — eliminating stale-frame race conditions.
-3. Spawns the replacement via `secpol_posix_spawnattr_settypeid()` + `posix_spawnattr_setcred()` so the child never executes under the supervisor's UID or type.
-4. Enforces an exponential backoff ladder (`0 / 50 / 100 / 250 / 500 ms`) and enters `DEGRADED_LOCKED_OUT` on 5 faults within 10 s, keeping `cits-advisor` ticking at 50 Hz and auto-healing cleanly after an 8-second cooldown.
+2. Sends a `TimerTimeout`-bounded synchronous `devctl(/dev/cits/ctl, EPOCH_ADVANCE)` to `cits-advisor` and waits for ACK *before* any replacement runs — eliminating stale-frame race conditions.
+3. Wakes a **warm standby** parser with `sigqueue(SIGUSR2, epoch)`. The supervisor launched it earlier via `secpol_posix_spawnattr_settypeid()` + `posix_spawnattr_setcred()` as UID 2006, with `SIGUSR2` blocked from birth by `posix_spawnattr_setsigmask()`; it has already loaded OpenSSL and its trust anchors and waits in `sigwaitinfo()`. On wake it switches to UID 2002, binds and enters the W^X run type. Waiting under its own UID means the live parser can neither signal it nor open its `/proc` memory. With no standby ready, the supervisor cold-spawns a parser instead (same build: `1.18 ms` median recovery warm vs `24.34 ms` cold).
+4. Enforces a backoff ladder (the 1st fault in a 10 s window respawns at once, then `100 / 250 / 500 ms`) and enters `DEGRADED_LOCKED_OUT` on the 5th fault, keeping `cits-advisor` ticking at 50 Hz and auto-healing cleanly after an 8-second cooldown.
 
 <aside class="negative">
 Classic QNX 8.0 channel pitfall: create the advisor's dispatch channel with _NTO_CHF_FIXED_PRIORITY | _NTO_CHF_DISCONNECT | _NTO_CHF_UNBLOCK (not _NTO_CHF_COID_DISCONNECT, which is for client-side disconnects), and open /dev/cits/ctl with O_CLOEXEC so child processes never inherit control descriptors.
+</aside>
+
+<aside class="positive">
+Crash-signal teardown tip: a SIGSEGV's default action hands the dying process to QNX's core-dump service. Under a saturating load that service may not run, so the dead parser and its UDP port linger and every replacement fails to bind. cits-parser installs SIGSEGV/SIGBUS/SIGILL/SIGFPE/SIGABRT handlers on an alternate stack that call _exit(128 + sig), and the supervisor reads exit status 128+N as signal N.
 </aside>
 
 ---
@@ -219,7 +224,7 @@ Classic QNX 8.0 channel pitfall: create the advisor's dispatch channel with _NTO
 ## Step 6: Boot QNX OS 8.0 & Run Live Fault Proofs
 Duration: 7:00
 
-Cross-compile QNX-CITS, build the immutable-`secpol` QEMU image, boot QNX OS 8.0, and run both the L3/L4/L5 verification suite and the 200-fault statistical campaign:
+Cross-compile QNX-CITS, build the immutable-`secpol` QEMU image, boot QNX OS 8.0, and run both the L3/L4/L5 verification suite (plus the L6 ETSI TS 103 097 signature probes and on-target `cits-sigbench`) and the 200-fault statistical campaign:
 
 ```bash
 source ~/qnx800/qnxsdp-env.sh
@@ -229,6 +234,7 @@ cmake --build build-qnx -j"$(nproc)"
 ./host/scripts/qnx_vm.sh build-image
 ./host/scripts/qnx_vm.sh up
 ./host/scripts/qnx_vm.sh verify
+./host/scripts/soak.sh
 python3 host/scripts/fault_campaign.py
 python3 host/scripts/verify_claims.py
 
@@ -239,20 +245,25 @@ python3 host/scripts/verify_claims.py
 Expected verified QNX OS 8.0 output (`docs/evidence/live-qnx-verification.txt`, `docs/evidence/secpol-control-arm.txt` & `docs/evidence/fault-campaign-qnx8.txt`):
 
 ```text
-policy id:d0c05808 (immutable)
+policy id:ba52d72d (immutable)
 on: Operation not permitted (/proc/boot/cits-advisor)
 IMPOSTOR_ATTACH_PROBE uid=0 secpol=1 path=/dev/cits/ingest rc=-1 errno=1 (Operation not permitted)
 chmod: chmod '/dev/cits/ingest' to 200000: Read-only file system
 MONO: DEAD_SIGSEGV_CONFIRMED (HTTP :9101 refused + absent from QNX pidin)
+ASSERT_OK: 0 of 8 rejected probe stations tracked; signed 43010 and the genuine 43009 tracked
+ASSERT_OK: every probe rejected for its own reason
+SIGBENCH_ALL_MATCHED
+ASSERT_OK: 2 parser instances probed with a standby present; 0 writable address spaces, 0 signalable processes
 ALL_LIVE_QNX_VERIFY_ASSERTIONS_PASSED
 
 TOTAL_FAULTS_INJECTED = 200 (30 Isolated SIGSEGV + 10 Hang SIGKILL + 160 Storm-Cycle SIGSEGV across 32 Lockouts)
-ADVISOR_UPTIME        = 100% (advisor_gen=1->1, gen_changes=0, ticks=496->37493)
+ADVISOR_UPTIME        = 100% (advisor_gen=1->1, gen_changes=0, ticks=2010->37946)
 FALSE_CLEAR_ADVISORY  = 0 (fail-conservative hold invariant)
-SIGSEGV_FAST_RECOVERY = min 10.73 ms | median 15.16 ms | p95 26.75 ms | p99 32.90 ms | max 34.09 ms
-HANG_SIGKILL_RECOVERY = min 55.48 ms | median 99.40 ms | max 133.27 ms
-STORM_AUTO_HEAL       = 32/32 cycles | median 7.91 s | max 8.24 s
-QNX_50HZ_METRICS      = missed_deadlines=2 (delta=2) | max_tick_jitter_ms=11.15
+SIGSEGV_FAST_RECOVERY = min 0.62 ms | median 1.18 ms | p95 2.34 ms | p99 2.44 ms | max 2.46 ms
+HANG_SIGKILL_RECOVERY = min 11.68 ms | median 14.04 ms | max 16.03 ms
+STORM_AUTO_HEAL       = 32/32 cycles | median 8.13 s | max 8.17 s
+QNX_50HZ_METRICS      = missed_deadlines=5 (delta=4) | max_tick_jitter_ms=8.52
+DURATION_S            = 720
 CAMPAIGN_PASS
 ```
 
