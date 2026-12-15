@@ -5,7 +5,7 @@
 **Crash-Isolated ETSI C-ITS (Car2X / V2X) Safety Advisory Stack on QNX OS 8.0**
 
 > **Overview & Live Links**
-> - **Demo Video (1080p60):** **[Watch QNX-CITS Demo on YouTube](https://youtu.be/gYIdFPXP95w)**
+> - **Demo Video (1080p60):** **[Watch QNX-CITS Demo on YouTube](https://youtu.be/lBU-Rp76pnE)**
 > - **Interactive Browser Experience (Zero Setup):** **[Live 3D Workbench Replay](https://ahmedosamaali.github.io/qnx-cits/)** · **[7-Step QNX OS 8.0 Codelab](https://ahmedosamaali.github.io/qnx-cits/codelab/)**
 > - **Architectures Verified:** `x86_64` (live QNX OS 8.0 KVM QEMU, immutable `secpol` `0xba52d72d`) + **`aarch64le`** (7/7 Raspberry Pi 4/5 ELFs cross-compiled with Boost 1.83 + Vanetza)
 > - **Signed V2X:** every CAM/DENM is signed per **ETSI TS 103 097 (IEEE 1609.2, ECDSA P-256)** with a throwaway test PKI and verified inside the sandboxed QNX parser, which runs `--require-signed`. Live on QNX, 9 attack probes are each rejected for their own reason, and verify plus decode costs **0.064 ms p50** per CAM, less than stock Vanetza's verify step alone (0.166 ms) ([evidence](docs/evidence/live-qnx-verification.txt))
